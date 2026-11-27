@@ -8,6 +8,7 @@ import { ExpenseRow } from '../components/ExpenseRow';
 import { Ring } from '../components/Ring';
 import { Card, EmptyState, IconCircle, Label, Money } from '../components/ui';
 import { computeBudget, diffDays, fmt, longDate, paidToYou, shortDate, startOfDay, weekSummary } from '../lib/budget';
+import { goalProgress } from '../lib/goal';
 import { useStore } from '../store';
 import { colors, radius, space, type } from '../theme';
 
@@ -120,7 +121,12 @@ export function Today() {
       </FadeInUp>
 
       <FadeInUp delay={90} style={{ gap: space.sm }}>
-        <Label>{"Today's spending"}</Label>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Label>{"Today's spending"}</Label>
+          <Pressable testID="see-history" accessibilityRole="button" accessibilityLabel="See all spending" onPress={() => router.push('/history')} hitSlop={10}>
+            <Text style={styles.seeAll}>See all</Text>
+          </Pressable>
+        </View>
         <Card style={{ paddingVertical: 4 }}>
           {todays.length === 0 ? (
             <EmptyState
@@ -139,6 +145,10 @@ export function Today() {
             ))
           )}
         </Card>
+      </FadeInUp>
+
+      <FadeInUp delay={120}>
+        <GoalCard />
       </FadeInUp>
 
       <FadeInUp delay={140}>
@@ -227,6 +237,48 @@ export function Today() {
   );
 }
 
+function GoalCard() {
+  const { state } = useStore();
+  const p = goalProgress(state);
+  const money = (c: number) => fmt(c, state.settings.currency, { trim: true });
+  if (!p) {
+    return (
+      <Pressable testID="goal-card" accessibilityRole="button" accessibilityLabel="Set a goal" onPress={() => router.push('/goal')} style={styles.goalEmpty}>
+        <IconCircle icon="flag-outline" size={44} />
+        <View style={{ flex: 1 }}>
+          <Text style={[type.body, { fontWeight: '700' }]}>Set a goal</Text>
+          <Text style={type.sub}>Save {money(2000000)} or make {money(2000000)}. Leftover maps out each paycheck.</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+      </Pressable>
+    );
+  }
+  const g = p.goal;
+  return (
+    <Pressable testID="goal-card" accessibilityRole="button" accessibilityLabel="Your goal" onPress={() => router.push('/goal')} style={styles.goal}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+        <Ionicons name={g.kind === 'save' ? 'flag' : 'trending-up'} size={18} color={colors.accent} />
+        <Text style={[type.label, { flex: 1, color: colors.ink }]}>
+          {g.kind === 'save' ? 'Save' : 'Make'} {money(g.targetCents)} by {shortDate(new Date(g.deadline))}
+        </Text>
+        <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+        <Text style={styles.goalValue}>{money(p.total)}</Text>
+        <Text style={type.sub}>{Math.round(p.pct * 100)}% there</Text>
+      </View>
+      <View style={styles.goalTrack}>
+        <View style={[styles.goalFill, { width: `${Math.max(2, p.pct * 100)}%` }]} />
+      </View>
+      <Text style={[type.sub, { fontSize: 13 }, !p.onTrack && { color: colors.coral }]}>
+        {p.done
+          ? 'Goal reached!'
+          : `${p.onTrack ? 'On track' : 'Behind'} · ${g.kind === 'save' ? `${money(p.perPaycheck)} a paycheck` : `${money(p.perMonth)} profit a month`} to finish on time`}
+      </Text>
+    </Pressable>
+  );
+}
+
 function Nudge({
   icon,
   title,
@@ -295,6 +347,12 @@ const styles = StyleSheet.create({
   billRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 12 },
   border: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   billAmount: { fontSize: 17, fontWeight: '700', color: colors.ink, fontVariant: ['tabular-nums'] },
+  seeAll: { fontSize: 14, fontWeight: '700', color: colors.accent },
+  goal: { backgroundColor: colors.card, borderRadius: radius.lg, padding: space.md, gap: 8 },
+  goalEmpty: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.card, borderRadius: radius.lg, padding: space.md },
+  goalValue: { fontSize: 26, fontWeight: '800', color: colors.ink, letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
+  goalTrack: { height: 8, borderRadius: 4, backgroundColor: colors.chip, overflow: 'hidden' },
+  goalFill: { height: 8, borderRadius: 4, backgroundColor: colors.accent },
   payFirst: {
     flexDirection: 'row',
     alignItems: 'center',

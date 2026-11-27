@@ -8,7 +8,7 @@ import { dayLabel, Expense, fmt, startOfDay } from '../lib/budget';
 import { useStore } from '../store';
 import { colors, space, type } from '../theme';
 
-export function History() {
+export function History({ hideTitle }: { hideTitle?: boolean }) {
   const { state } = useStore();
   const currency = state.settings.currency;
 
@@ -23,7 +23,7 @@ export function History() {
 
   return (
     <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-      <Text style={type.title}>History</Text>
+      {hideTitle ? null : <Text style={type.title}>History</Text>}
       {groups.length === 0 ? (
         <Card>
           <EmptyState

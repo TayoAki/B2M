@@ -1,11 +1,11 @@
 import React from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { History } from '../../screens/History';
+import { Business } from '../../screens/Business';
 
-export default function HistoryRoute() {
+export default function BusinessRoute() {
   return (
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-      <History />
+      <Business />
     </SafeAreaView>
   );
 }

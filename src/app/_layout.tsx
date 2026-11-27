@@ -22,6 +22,10 @@ function RootStack() {
         <Stack.Screen name="bills" options={{ presentation: 'modal' }} />
         <Stack.Screen name="audit" options={{ presentation: 'modal' }} />
         <Stack.Screen name="checkin" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="goal" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="lead" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="spend" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="history" options={{ presentation: 'modal' }} />
       </Stack.Protected>
     </Stack>
   );

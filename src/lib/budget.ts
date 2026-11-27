@@ -1,3 +1,6 @@
+import type { Business } from './business';
+import type { Goal } from './goal';
+
 /** How often money comes in. Income and savings are amounts per paycheck. */
 export type PaySchedule =
   | { kind: 'monthly'; day: number } // 31 means the last day of the month
@@ -26,7 +29,13 @@ export type Bill = {
   reviewedAt?: number; // last subscription check
 };
 export type Expense = { id: string; amountCents: number; category: string; note: string; ts: number };
-export type AppState = { settings: Settings; bills: Bill[]; expenses: Expense[] };
+export type AppState = {
+  settings: Settings;
+  bills: Bill[];
+  expenses: Expense[];
+  goal: Goal | null;
+  business: Business | null;
+};
 
 export const DEFAULT_STATE: AppState = {
   settings: {
@@ -42,6 +51,8 @@ export const DEFAULT_STATE: AppState = {
   },
   bills: [],
   expenses: [],
+  goal: null,
+  business: null,
 };
 
 const DAY = 86400000;

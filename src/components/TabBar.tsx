@@ -6,12 +6,12 @@ import { IconName } from '../lib/categories';
 import { colors } from '../theme';
 import { haptic } from '../lib/haptics';
 
-export type Tab = 'index' | 'history' | 'insights' | 'settings';
+export type Tab = 'index' | 'insights' | 'business' | 'settings';
 
 const TABS: { id: Tab; label: string; icon: IconName; iconOn: IconName }[] = [
   { id: 'index', label: 'Today', icon: 'sunny-outline', iconOn: 'sunny' },
-  { id: 'history', label: 'History', icon: 'time-outline', iconOn: 'time' },
   { id: 'insights', label: 'Insights', icon: 'pie-chart-outline', iconOn: 'pie-chart' },
+  { id: 'business', label: 'Business', icon: 'briefcase-outline', iconOn: 'briefcase' },
   { id: 'settings', label: 'Settings', icon: 'settings-outline', iconOn: 'settings' },
 ];
 

@@ -34,6 +34,13 @@ The logic lives in `src/lib/budget.ts`.
 | Three months side by side | Last three paychecks with your average | `src/screens/Insights.tsx` |
 | The seven cash leaks | Leak check: categories up two paychecks in a row, bills unchanged for a year | `src/screens/Insights.tsx` |
 
+## Goals and business mode (from *You Deserve to Be Rich*)
+
+The EYL thesis of wealth is: raise income, lower expenses, invest the difference. Leftover covers both sides.
+
+- **Goal:** save or make a target (default $20,000) by a date. Save goals count your "paid to you first" amount from every paycheck; make goals count business profit. Both accept money you add by hand. `src/screens/GoalScreen.tsx`, `src/lib/goal.ts`
+- **Business mode:** a lite CRM run as a pipeline with five tables: marketing, sales, onboarding, fulfillment and retention. It tracks spend per channel, leads, close rate, cost per sale, return per dollar, and profit after marketing and delivery costs. `src/screens/Business.tsx`, `src/lib/business.ts`
+
 ## Run it
 
 ```bash
