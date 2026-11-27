@@ -43,7 +43,7 @@ export function Onboarding() {
               <Money cents={4250} currency="$" size={56} color={colors.ink} />
             </FadeInUp>
             <View style={styles.halo}>
-              <Mascot size={112} mood="wave" onPress={() => {}} />
+              <Mascot size={150} mood="wave" onPress={() => {}} />
             </View>
           </View>
           <Text style={styles.welcomeTitle}>One number.{'\n'}Every day.</Text>
@@ -135,7 +135,7 @@ export function Onboarding() {
           {step === 4 && (
             <>
               <View style={{ alignItems: 'center', marginBottom: -space.md }}>
-                <Mascot size={110} mood="cheer" onPress={() => {}} />
+                <Mascot size={140} mood="cheer" onPress={() => {}} />
               </View>
               <Text style={type.title}>Here is your number.</Text>
               <Text style={styles.help}>
@@ -198,15 +198,7 @@ const styles = StyleSheet.create({
     paddingVertical: space.md,
     transform: [{ rotate: '-3deg' }],
   },
-  halo: {
-    width: 128,
-    height: 128,
-    borderRadius: 64,
-    backgroundColor: colors.bg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: space.sm,
-  },
+  halo: { marginLeft: space.sm, marginBottom: -6 },
   badgeText: { ...type.label, color: colors.ink },
   welcomeTitle: { color: '#fff', fontSize: 44, fontWeight: '800', letterSpacing: -1.5, lineHeight: 46 },
   welcomeBody: { color: '#fff', opacity: 0.75, fontSize: 17, lineHeight: 25, marginTop: space.md },

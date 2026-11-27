@@ -1,28 +1,29 @@
+import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
+import { Animated, Easing, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { IconName } from '../lib/categories';
 import { haptic } from '../lib/haptics';
 import { colors, radius, space } from '../theme';
 import { NATIVE, useAnimatedValue } from './motion';
 
 /**
- * Nia is the app's mascot: a millennial Black woman with natural hair, gold hoops
- * and a lime sweater, who reacts to how today is going.
+ * Nia is the app's mascot. She is a single illustration (assets/mascot.png), so her
+ * mood shows through motion and a small badge rather than a change of expression.
  * happy: on track. cheer: just logged, or a great day. worried: nearly out.
  * over: past today's number. wave: saying hello.
  */
 export type Mood = 'happy' | 'cheer' | 'worried' | 'over' | 'wave';
 
-const SKIN = '#7B4B2A';
-const SKIN_SHADE = '#693E22';
-const HAIR = '#1F1512';
-const HAIR_LIGHT = '#3A2A22';
-const TOP = '#C8F169';
-const TOP_SHADE = '#A9D645';
-const GOLD = '#E9B949';
-const LIP = '#4A1420';
-const BLUSH = '#C4573F';
-const INK = '#15150F';
+const ART = require('../../assets/mascot.png');
+const RATIO = 407 / 640;
+
+const BADGE: Record<Mood, { icon: IconName; color: string; bg: string } | null> = {
+  happy: null,
+  wave: { icon: 'hand-left', color: '#B7791F', bg: '#FDF1C7' },
+  cheer: { icon: 'sparkles', color: '#B7791F', bg: '#FDF1C7' },
+  worried: { icon: 'alert', color: '#B45309', bg: '#FFE8C2' },
+  over: { icon: 'trending-down', color: '#fff', bg: colors.coral },
+};
 
 export function Mascot({
   size = 96,
@@ -36,67 +37,48 @@ export function Mascot({
   bounceKey?: number;
   onPress?: () => void;
 }) {
-  const k = size / 120;
   const bob = useAnimatedValue(0);
   const jump = useAnimatedValue(0);
-  const blink = useAnimatedValue(1);
-  const wave = useAnimatedValue(0);
-  const arms = useAnimatedValue(mood === 'cheer' ? 1 : 0);
+  const tilt = useAnimatedValue(0);
+  const badge = useAnimatedValue(0);
 
   // Idle breathing.
   useEffect(() => {
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(bob, { toValue: 1, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
-        Animated.timing(bob, { toValue: 0, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
+        Animated.timing(bob, { toValue: 1, duration: 1300, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
+        Animated.timing(bob, { toValue: 0, duration: 1300, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
       ]),
     );
     loop.start();
     return () => loop.stop();
   }, [bob]);
 
-  // Blinking at slightly irregular intervals.
+  // Each mood has its own movement: a friendly sway, a happy wiggle, or a head shake.
   useEffect(() => {
-    let alive = true;
-    const run = () => {
-      Animated.sequence([
-        Animated.delay(2200 + Math.random() * 2600),
-        Animated.timing(blink, { toValue: 0.1, duration: 70, useNativeDriver: NATIVE }),
-        Animated.timing(blink, { toValue: 1, duration: 110, useNativeDriver: NATIVE }),
-      ]).start(({ finished }) => {
-        if (finished && alive) run();
-      });
-    };
-    run();
-    return () => {
-      alive = false;
-      blink.stopAnimation();
-    };
-  }, [blink]);
-
-  // Arms go up for a cheer.
-  useEffect(() => {
-    Animated.spring(arms, { toValue: mood === 'cheer' ? 1 : 0, friction: 5, tension: 120, useNativeDriver: NATIVE }).start();
-  }, [arms, mood]);
-
-  // Waving loop.
-  useEffect(() => {
-    if (mood !== 'wave') {
-      wave.setValue(0);
-      return;
+    const to = (v: number, d: number) =>
+      Animated.timing(tilt, { toValue: v, duration: d, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE });
+    let anim: Animated.CompositeAnimation;
+    if (mood === 'wave') {
+      anim = Animated.loop(Animated.sequence([to(1, 380), to(-1, 380), to(1, 380), to(0, 300), Animated.delay(1600)]));
+    } else if (mood === 'cheer') {
+      anim = Animated.sequence([to(1, 110), to(-1, 110), to(1, 110), to(-1, 110), to(0, 110)]);
+    } else if (mood === 'over') {
+      anim = Animated.sequence([to(-0.7, 90), to(0.7, 90), to(-0.7, 90), to(0.7, 90), to(0, 90)]);
+    } else if (mood === 'worried') {
+      anim = to(-0.6, 400);
+    } else {
+      anim = to(0, 300);
     }
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(wave, { toValue: 1, duration: 260, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE }),
-        Animated.timing(wave, { toValue: 0, duration: 260, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE }),
-        Animated.timing(wave, { toValue: 1, duration: 260, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE }),
-        Animated.timing(wave, { toValue: 0, duration: 260, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE }),
-        Animated.delay(1400),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [wave, mood]);
+    anim.start();
+    return () => anim.stop();
+  }, [tilt, mood]);
+
+  // The mood badge pops in whenever the mood changes.
+  useEffect(() => {
+    badge.setValue(0);
+    Animated.spring(badge, { toValue: 1, friction: 4.5, tension: 170, useNativeDriver: NATIVE }).start();
+  }, [badge, mood]);
 
   const doJump = () => {
     jump.setValue(0);
@@ -116,115 +98,46 @@ export function Mascot({
   }, [bounceKey]);
 
   const translateY = Animated.add(
-    bob.interpolate({ inputRange: [0, 1], outputRange: [0, -2 * k] }),
-    jump.interpolate({ inputRange: [0, 1], outputRange: [0, -22 * k] }),
+    bob.interpolate({ inputRange: [0, 1], outputRange: [0, -size * 0.02] }),
+    jump.interpolate({ inputRange: [0, 1], outputRange: [0, -size * 0.16] }),
   );
   const scaleY = Animated.multiply(
-    bob.interpolate({ inputRange: [0, 1], outputRange: [1, 1.025] }),
-    jump.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0.9, 1.08] }),
+    bob.interpolate({ inputRange: [0, 1], outputRange: [1, 1.015] }),
+    jump.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0.94, 1.05] }),
   );
-  const scaleX = jump.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.08, 0.95] });
-  const shadowScale = jump.interpolate({ inputRange: [0, 1], outputRange: [1, 0.6] });
+  const scaleX = jump.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.05, 0.97] });
+  const rotate = tilt.interpolate({ inputRange: [-1, 1], outputRange: ['-5deg', '5deg'] });
 
-  const leftArm = arms.interpolate({ inputRange: [0, 1], outputRange: ['12deg', '150deg'] });
-  const rightArm =
-    mood === 'wave'
-      ? wave.interpolate({ inputRange: [0, 1], outputRange: ['-135deg', '-165deg'] })
-      : arms.interpolate({ inputRange: [0, 1], outputRange: ['-12deg', '-150deg'] });
-
-  const sad = mood === 'worried' || mood === 'over';
-  const closedHappy = mood === 'cheer';
+  const b = BADGE[mood];
+  const badgeSize = Math.max(20, size * 0.3);
 
   const body = (
-    <View style={{ width: size, height: size }} accessible accessibilityRole="image" accessibilityLabel={`Nia, looking ${label(mood)}`}>
-      <Animated.View style={[styles.shadow, { width: 64 * k, height: 8 * k, borderRadius: 4 * k, left: 28 * k, top: 110 * k, transform: [{ scaleX: shadowScale }] }]} />
-      <Animated.View style={{ width: size, height: size, transform: [{ translateY }, { scaleX }, { scaleY }] }}>
-        {/* Arms sit behind the body and pivot at the shoulder. */}
-        <Animated.View style={[arm(k), { left: 25 * k, top: 90 * k, transformOrigin: 'top center', transform: [{ rotate: leftArm }] }]}>
-          <View style={hand(k)} />
-        </Animated.View>
-        <Animated.View style={[arm(k), { left: 83 * k, top: 90 * k, transformOrigin: 'top center', transform: [{ rotate: rightArm }] }]}>
-          <View style={hand(k)} />
-        </Animated.View>
-
-        <Svg width={size} height={size} viewBox="0 0 120 120" style={StyleSheet.absoluteFill}>
-          {/* natural hair, behind the face */}
-          <Circle cx="60" cy="40" r="33" fill={HAIR} />
-          <Circle cx="31" cy="50" r="15" fill={HAIR} />
-          <Circle cx="89" cy="50" r="15" fill={HAIR} />
-          <Circle cx="38" cy="24" r="14" fill={HAIR} />
-          <Circle cx="82" cy="24" r="14" fill={HAIR} />
-          <Circle cx="60" cy="14" r="14" fill={HAIR} />
-          {/* sweater */}
-          <Path d="M26 116c0-20 14-30 34-30s34 10 34 30z" fill={TOP} />
-          <Path d="M50 87q10 9 20 0l-2-3H52z" fill={TOP_SHADE} />
-          {/* neck */}
-          <Rect x="52" y="72" width="16" height="16" rx="6" fill={SKIN_SHADE} />
-          {/* ears and gold hoops */}
-          <Circle cx="37" cy="56" r="5" fill={SKIN} />
-          <Circle cx="83" cy="56" r="5" fill={SKIN} />
-          <Circle cx="36" cy="66" r="5" fill="none" stroke={GOLD} strokeWidth="2.200" />
-          <Circle cx="84" cy="66" r="5" fill="none" stroke={GOLD} strokeWidth="2.200" />
-          {/* face */}
-          <Ellipse cx="60" cy="54" rx="23" ry="25" fill={SKIN} />
-          {/* curls framing the forehead */}
-          <Circle cx="44" cy="33" r="9" fill={HAIR} />
-          <Circle cx="56" cy="29" r="9" fill={HAIR} />
-          <Circle cx="68" cy="29" r="9" fill={HAIR} />
-          <Circle cx="78" cy="34" r="8" fill={HAIR} />
-          <Circle cx="48" cy="20" r="3" fill={HAIR_LIGHT} />
-          <Circle cx="74" cy="16" r="3" fill={HAIR_LIGHT} />
-          <Circle cx="88" cy="42" r="2.500" fill={HAIR_LIGHT} />
-          {/* blush */}
-          <Circle cx="44" cy="63" r="5" fill={BLUSH} opacity={0.55} />
-          <Circle cx="76" cy="63" r="5" fill={BLUSH} opacity={0.55} />
-          {/* brows */}
-          {sad ? (
-            <>
-              <Path d="M43 47l10-4" stroke={INK} strokeWidth="2.600" strokeLinecap="round" />
-              <Path d="M77 47l-10-4" stroke={INK} strokeWidth="2.600" strokeLinecap="round" />
-            </>
-          ) : (
-            <>
-              <Path d="M43 45q5-4 10-1" stroke={INK} strokeWidth="2.600" strokeLinecap="round" fill="none" />
-              <Path d="M67 44q5-3 10 1" stroke={INK} strokeWidth="2.600" strokeLinecap="round" fill="none" />
-            </>
-          )}
-          {/* eyes when squeezed shut with joy */}
-          {closedHappy ? (
-            <>
-              <Path d="M44 56q5-7 10 0" stroke={INK} strokeWidth="3" strokeLinecap="round" fill="none" />
-              <Path d="M66 56q5-7 10 0" stroke={INK} strokeWidth="3" strokeLinecap="round" fill="none" />
-            </>
-          ) : null}
-          {/* mouth */}
-          {mood === 'cheer' ? (
-            <>
-              <Path d="M51 66q9 13 18 0z" fill={LIP} />
-              <Path d="M53.500 66.500h13q-6.500 4-13 0z" fill="#fff" />
-            </>
-          ) : mood === 'over' ? (
-            <Path d="M53 72q7-6 14 0" stroke={LIP} strokeWidth="3" strokeLinecap="round" fill="none" />
-          ) : mood === 'worried' ? (
-            <Path d="M54 70h12" stroke={LIP} strokeWidth="3" strokeLinecap="round" />
-          ) : (
-            <Path d="M52 67q8 8 16 0" stroke={LIP} strokeWidth="3" strokeLinecap="round" fill="none" />
-          )}
-          {/* a bead of sweat when over */}
-          {mood === 'over' ? <Path d="M90 60c3 5 4 7 4 9a4 4 0 01-8 0c0-2 1-4 4-9z" fill="#8FD3FF" /> : null}
-        </Svg>
-
-        {!closedHappy ? (
-          <>
-            <Animated.View style={[eye(k), { left: 45 * k, top: 49 * k, transform: [{ scaleY: blink }] }]}>
-              <View style={glint(k)} />
-            </Animated.View>
-            <Animated.View style={[eye(k), { left: 67 * k, top: 49 * k, transform: [{ scaleY: blink }] }]}>
-              <View style={glint(k)} />
-            </Animated.View>
-          </>
-        ) : null}
+    <View
+      style={{ width: size, height: size, alignItems: 'center', justifyContent: 'flex-end' }}
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={`Nia, looking ${label(mood)}`}
+    >
+      <Animated.View style={{ transformOrigin: 'bottom center', transform: [{ translateY }, { rotate }, { scaleX }, { scaleY }] }}>
+        <Image source={ART} style={{ height: size, width: size * RATIO }} resizeMode="contain" />
       </Animated.View>
+      {b ? (
+        <Animated.View
+          style={[
+            styles.badge,
+            {
+              width: badgeSize,
+              height: badgeSize,
+              borderRadius: badgeSize / 2,
+              backgroundColor: b.bg,
+              opacity: badge.interpolate({ inputRange: [0, 0.3], outputRange: [0, 1], extrapolate: 'clamp' }),
+              transform: [{ scale: badge }],
+            },
+          ]}
+        >
+          <Ionicons name={b.icon} size={badgeSize * 0.58} color={b.color} />
+        </Animated.View>
+      ) : null}
     </View>
   );
 
@@ -247,39 +160,7 @@ export function Mascot({
 }
 
 const label = (m: Mood) =>
-  ({ happy: 'happy', cheer: 'delighted', worried: 'a little worried', over: 'stressed', wave: 'friendly' })[m];
-
-const arm = (k: number) => ({
-  position: 'absolute' as const,
-  width: 12 * k,
-  height: 24 * k,
-  borderRadius: 6 * k,
-  backgroundColor: TOP_SHADE,
-});
-const hand = (k: number) => ({
-  position: 'absolute' as const,
-  width: 12 * k,
-  height: 11 * k,
-  borderRadius: 6 * k,
-  bottom: -3 * k,
-  backgroundColor: SKIN,
-});
-const eye = (k: number) => ({
-  position: 'absolute' as const,
-  width: 8 * k,
-  height: 11 * k,
-  borderRadius: 5 * k,
-  backgroundColor: INK,
-});
-const glint = (k: number) => ({
-  position: 'absolute' as const,
-  width: 3 * k,
-  height: 3 * k,
-  borderRadius: 2 * k,
-  backgroundColor: '#fff',
-  left: 1.5 * k,
-  top: 2 * k,
-});
+  ({ happy: 'happy', cheer: 'delighted', worried: 'a little worried', over: 'concerned', wave: 'friendly' })[m];
 
 /** Nia with a speech bubble. The bubble pops whenever the message changes. */
 export function MascotSays({
@@ -302,7 +183,7 @@ export function MascotSays({
   }, [pop, message]);
   return (
     <View style={styles.says}>
-      <Mascot size={84} mood={mood} bounceKey={bounceKey} onPress={onPress} />
+      <Mascot size={104} mood={mood} bounceKey={bounceKey} onPress={onPress} />
       <Animated.View
         style={[
           styles.bubble,
@@ -320,7 +201,15 @@ export function MascotSays({
 }
 
 const styles = StyleSheet.create({
-  shadow: { position: 'absolute', backgroundColor: 'rgba(21,21,15,0.14)' },
+  badge: {
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: colors.card,
+  },
   says: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   bubble: {
     flex: 1,

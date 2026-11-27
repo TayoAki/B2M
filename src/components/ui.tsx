@@ -252,7 +252,7 @@ export function Confirm({
 export function EmptyState({ title, body, mood = 'happy' }: { title: string; body: string; mood?: Mood }) {
   return (
     <View style={styles.empty}>
-      <Mascot size={88} mood={mood} />
+      <Mascot size={120} mood={mood} />
       <Text style={[type.h2, { marginTop: space.sm, textAlign: 'center' }]}>{title}</Text>
       <Text style={[type.sub, { marginTop: space.xs, textAlign: 'center', lineHeight: 20 }]}>{body}</Text>
     </View>
