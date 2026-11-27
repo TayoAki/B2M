@@ -1,4 +1,4 @@
-import { router, Stack } from 'expo-router';
+import { router, useNavigation } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { BackHandler, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -22,6 +22,14 @@ export function useDiscardGuard(dirty: boolean) {
   const [asking, setAsking] = useState(false);
   const requestClose = () => (dirty ? setAsking(true) : closeRoute());
 
+  // Hold the swipe-down gesture while there are changes, and always give it back on the way out:
+  // the goal editor and goal view share one route, so the option must not outlive the editor.
+  const navigation = useNavigation();
+  useEffect(() => {
+    navigation.setOptions({ gestureEnabled: !dirty });
+    return () => navigation.setOptions({ gestureEnabled: true });
+  }, [navigation, dirty]);
+
   useEffect(() => {
     if (!dirty) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -33,7 +41,6 @@ export function useDiscardGuard(dirty: boolean) {
 
   const guard = (
     <>
-      <Stack.Screen options={{ gestureEnabled: !dirty }} />
       <Confirm
         visible={asking}
         title="Discard changes?"

@@ -96,7 +96,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           setState({ ...m, streak: settle(m.streak) });
         }
       })
-      .catch(() => {})
+      .catch(async () => {
+        // Unreadable save: keep a copy before the fresh state overwrites it.
+        const raw = await AsyncStorage.getItem(KEY).catch(() => null);
+        if (raw) await AsyncStorage.setItem(KEY + '.unreadable', raw).catch(() => {});
+      })
       .finally(() => {
         loaded.current = true;
         setReady(true);

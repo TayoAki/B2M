@@ -258,6 +258,9 @@ export function computeBudget(state: AppState, now: Date = new Date()) {
   if (prevTracked) {
     const ps = smoothing(state, prev.start, prev.end);
     prevLeft = freeIn(state, prev.start, prev.end) - ps.holdBack + ps.received - spentIn(state, prev.start, prev.end);
+    // Joined partway through: spending before that was never logged, so a "leftover" is not real.
+    // Overspending still carries, since it can only come from what was logged.
+    if (began > addDays(prev.start, 2)) prevLeft = Math.min(0, prevLeft);
   }
   const roll = state.rollovers?.[String(prev.start.getTime())];
   const carry = prevLeft < 0 ? prevLeft : roll?.choice === 'spend' ? prevLeft : 0;

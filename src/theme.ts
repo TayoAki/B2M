@@ -4,7 +4,7 @@ const light = {
   bg: '#F5F3EE',
   card: '#FFFFFF',
   ink: '#15150F', // main text
-  sub: '#6B6A63',
+  sub: '#66655E',
   faint: '#706E65', // quiet text: still at least 4.5:1 on bg and cards
   line: '#E8E5DD',
   chip: '#ECE9E1',

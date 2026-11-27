@@ -24,7 +24,7 @@ const POKES = [
 ];
 
 export function Today() {
-  const { state, pulse, logNoSpend, decideRollover, updateSettings } = useStore();
+  const { state, pulse, logNoSpend, decideRollover, updateSettings, setGoal } = useStore();
   const { settings, bills, expenses } = state;
   const now = new Date();
   const b = computeBudget(state, now);
@@ -74,7 +74,14 @@ export function Today() {
   const snoozed = settings.snoozed ?? {};
   const snooze = (key: string) => {
     haptic.select();
-    updateSettings({ snoozed: { ...snoozed, [key]: now.getTime() + 3 * 86400000 } });
+    // A dismissed payday adjustment is done with, not just hidden for a few days.
+    if (key.startsWith('adjust-') && state.goal?.lastAdjust) {
+      setGoal({ ...state.goal, lastAdjust: { ...state.goal.lastAdjust, seen: true } });
+      return;
+    }
+    // Keep only snoozes that are still running, so old keys do not pile up.
+    const live = Object.fromEntries(Object.entries(snoozed).filter(([, until]) => until > now.getTime()));
+    updateSettings({ snoozed: { ...live, [key]: now.getTime() + 3 * 86400000 } });
   };
   const lowLeft = !over && b.allowanceToday > 0 && b.leftToday / b.allowanceToday < 0.25;
   const mood: Mood = short ? 'worried' : b.leftCycle < 0 || over ? 'over' : flash ? 'cheer' : lowLeft ? 'worried' : 'happy';
