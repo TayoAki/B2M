@@ -1,8 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SuitPreview } from '../components/figures';
+import { Suit3D } from '../components/suit3d/Suit3D';
+import { cachedPhoto, renderPhoto } from '../lib/api';
 import { Button, H2, Segmented, Small } from '../components/ui';
 import { designSpec, designTitle, FABRICS, newDesign } from '../lib/designs';
 import { fmtLen, suitSize } from '../lib/sizing';
@@ -11,6 +13,49 @@ import { MEASUREMENT_KEYS, MEASUREMENT_LABELS, type SuitDesign } from '../lib/ty
 import { c, radius, space } from '../theme';
 
 const STEPS = ['Cloth', 'Jacket', 'Trousers', 'Finish', 'Summary'] as const;
+type View3 = 'drawing' | '3d' | 'photo';
+
+/** AI photo of the design. Made on request, because each one costs money and takes a few seconds. */
+function PhotoPreview({ d, height }: { d: SuitDesign; height: number }) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [, bump] = useState(0);
+  const uri = cachedPhoto(d);
+  const make = async () => {
+    setBusy(true);
+    setFailed(false);
+    const out = await renderPhoto(d);
+    setFailed(!out);
+    setBusy(false);
+    bump((n) => n + 1);
+  };
+  if (uri) {
+    return (
+      <View style={{ alignItems: 'center' }}>
+        <Image source={{ uri }} accessibilityLabel="AI-generated photo of your suit" style={{ height, width: height * 0.75, borderRadius: 8 }} />
+      </View>
+    );
+  }
+  return (
+    <View style={{ height, alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: space.lg }}>
+      {busy ? (
+        <>
+          <ActivityIndicator color={c.ink} />
+          <Small>Making your photo. About 15 seconds.</Small>
+        </>
+      ) : (
+        <>
+          <Small style={{ textAlign: 'center' }}>
+            {failed
+              ? 'The photo could not be made. Check your connection and try again.'
+              : 'See this design as a photo. It is AI-generated, so small details can differ from your choices.'}
+          </Small>
+          <Button kind="secondary" label={failed ? 'Try again' : 'Make photo'} onPress={make} style={{ minHeight: 44 }} />
+        </>
+      )}
+    </View>
+  );
+}
 
 function Option<T extends string>({
   label,
@@ -38,6 +83,7 @@ export default function Builder() {
   const existing = useMemo(() => designs.find((x) => x.id === id), [designs, id]);
   const [d, setD] = useState<SuitDesign>(() => existing ?? newDesign());
   const [step, setStep] = useState(existing ? STEPS.length - 1 : 0);
+  const [view, setView] = useState<View3>('drawing');
   const set = <K extends keyof SuitDesign>(k: K, v: SuitDesign[K]) => setD((x) => ({ ...x, [k]: v }));
 
   const size = profile.measurements ? suitSize(profile.measurements, profile.heightCm, profile.fit) : null;
@@ -89,7 +135,20 @@ export default function Builder() {
       </View>
 
       <View style={s.preview}>
-        <SuitPreview d={d} height={last ? 200 : 250} />
+        {view === 'drawing' && <SuitPreview d={d} height={last ? 200 : 250} />}
+        {view === '3d' && <Suit3D d={d} width={220} height={last ? 200 : 250} />}
+        {view === 'photo' && <PhotoPreview d={d} height={last ? 200 : 250} />}
+        <View style={s.viewSwitch}>
+          <Segmented
+            value={view}
+            onChange={setView}
+            options={[
+              { value: 'drawing', label: 'Drawing' },
+              { value: '3d', label: '3D' },
+              { value: 'photo', label: 'AI photo' },
+            ]}
+          />
+        </View>
       </View>
 
       <View style={s.steps} accessibilityRole="tablist">
@@ -239,7 +298,8 @@ const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: c.paper },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.md, height: 44 },
   close: { minWidth: 60, minHeight: 44, justifyContent: 'center' },
-  preview: { alignItems: 'center', paddingVertical: space.sm, backgroundColor: '#EFEBE3' },
+  preview: { alignItems: 'center', paddingTop: space.sm, backgroundColor: '#EFEBE3' },
+  viewSwitch: { width: 260, marginVertical: space.sm },
   steps: { flexDirection: 'row', paddingHorizontal: space.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line },
   step: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
   stepOn: { borderBottomColor: c.ink },

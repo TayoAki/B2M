@@ -1,6 +1,7 @@
 // B2M measurement API. No dependencies: `node server/index.mjs`.
 import http from 'node:http';
 import { measure } from './measure.mjs';
+import { render } from './render.mjs';
 
 const PORT = Number(process.env.PORT || 8787);
 const MAX_BODY = 6 * 1024 * 1024;
@@ -48,7 +49,9 @@ const isB64Jpeg = (s) => typeof s === 'string' && s.length > 1000 && s.startsWit
 export const server = http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return send(res, 204, {});
   if (req.method === 'GET' && req.url === '/health') return send(res, 200, { ok: true });
-  if (req.method !== 'POST' || req.url !== '/v1/measure') return send(res, 404, { ok: false, reason: 'not_found' });
+  if (req.method !== 'POST' || !['/v1/measure', '/v1/render'].includes(req.url)) {
+    return send(res, 404, { ok: false, reason: 'not_found' });
+  }
 
   const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').toString().split(',')[0].trim();
   if (!allowed(ip)) return send(res, 429, { ok: false, reason: 'rate_limited' });
@@ -59,6 +62,18 @@ export const server = http.createServer(async (req, res) => {
   } catch (e) {
     return send(res, e.message === 'too_large' ? 413 : 400, { ok: false, reason: 'bad_request' });
   }
+  if (req.url === '/v1/render') {
+    try {
+      const result = await render(input.design);
+      console.log(new Date().toISOString(), 'render', result.ok ? 'ok' : result.reason);
+      if (result.ok) return send(res, 200, result);
+      return send(res, result.reason === 'bad_request' ? 400 : 502, { ok: false, reason: result.reason });
+    } catch (e) {
+      console.error('render failed', e?.name);
+      return send(res, 502, { ok: false, reason: 'upstream' });
+    }
+  }
+
   const heightCm = Number(input.heightCm);
   const weightKg = Number(input.weightKg);
   if (

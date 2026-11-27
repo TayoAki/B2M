@@ -83,13 +83,15 @@ export default function Capture() {
 
   useEffect(() => {
     if (count === null) return;
-    if (count === 0) {
-      setCount(null);
-      shoot(pose);
-      return;
-    }
     if (count <= 3) say(String(count));
-    const t = setTimeout(() => setCount((n) => (n === null ? null : n - 1)), 1000);
+    const t = setTimeout(() => {
+      if (count <= 1) {
+        setCount(null);
+        shoot(pose);
+      } else {
+        setCount(count - 1);
+      }
+    }, 1000);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [count]);

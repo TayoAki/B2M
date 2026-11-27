@@ -39,6 +39,8 @@ The camera needs a development build or a real device (`npx expo run:ios`, or `e
 2. `server/` (plain Node, no dependencies) sends them to a vision model through any OpenAI-compatible endpoint and validates the reply. Photos are held in memory only.
 3. The app blends the model's reading with a height-and-weight estimate (`src/lib/estimate.ts`) so one bad reading cannot produce an absurd size, then maps measurements to sizes (`src/lib/sizing.ts`).
 
+The suit builder has three previews: the flat drawing, a real-time 3D model built in code with three.js (`src/components/suit3d/`), and an AI-generated photo (`POST /v1/render`, design choices only). The 3D view is an experiment and has only been run in a browser so far.
+
 Results are estimates, and the app says so. Sizing is men's US suit sizing (chest in inches plus S/R/L/XL length) with EU and UK equivalents.
 
 ## Before you submit to the App Store

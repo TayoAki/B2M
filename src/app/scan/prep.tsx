@@ -70,8 +70,7 @@ export default function Prep() {
         <Small style={{ fontSize: 14, lineHeight: 20, marginTop: 4 }}>
           Your two photos, height and weight are sent to our AI service, which reads your
           measurements from them. The photos are deleted as soon as that is done. They are never
-          saved, shared or used to train AI. Only the measurements stay, on this phone. Tapping "Agree and open camera" means you agree
-          to this.
+          saved, shared or used to train AI. Only the measurements stay, on this phone. Tapping{' “Agree and open camera” '}means you agree to this.
         </Small>
       </Card>
 

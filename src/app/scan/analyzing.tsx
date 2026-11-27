@@ -23,7 +23,6 @@ export default function Analyzing() {
 
   useEffect(() => {
     let live = true;
-    setFailed(null);
     analyzeScan(profile.heightCm, profile.weightKg).then((r) => {
       if (!live) return;
       if (r.ok) {
@@ -59,7 +58,10 @@ export default function Analyzing() {
             {photos ? (
               <Button label="Retake photos" onPress={retake} />
             ) : (
-              <Button label="Try again" onPress={() => setAttempt((n) => n + 1)} />
+              <Button label="Try again" onPress={() => {
+                  setFailed(null);
+                  setAttempt((n) => n + 1);
+                }} />
             )}
             <Button kind="ghost" label="Use an estimate from height and weight" onPress={useEstimate} />
           </>

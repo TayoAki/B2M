@@ -26,6 +26,7 @@ export const privacy: Section[] = [
       'The photos are processed in memory and are not written to storage or logs by us. We do not use them to train AI models, and our agreement with the AI provider does not permit them to do so.',
       'Only the resulting measurements are sent back to your phone. Our server keeps no copy of them. To limit abuse, it briefly holds the network address of the request in memory.',
       'You can use the app without the camera by typing your measurements or by using the height and weight estimate.',
+      'If you ask for an AI photo of a suit design, only the design choices (colour, cloth, cut) are sent to the AI provider to make the picture. No photos of you and no measurements are sent.',
     ],
   },
   {

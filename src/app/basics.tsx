@@ -114,7 +114,7 @@ export default function Basics() {
         <Small style={{ marginTop: space.sm }}>{FIT_HELP[fit]}</Small>
         {!valid && (
           <Small style={{ marginTop: space.md, color: c.warn }}>
-            Enter a height between 4'7" and 7'0" (140–215 cm) and a weight between 88 and 440 lb (40–200 kg).
+            {'Enter a height between 4\'7" and 7\'0" (140–215 cm) and a weight between 88 and 440 lb (40–200 kg).'}
           </Small>
         )}
       </Screen>

@@ -1,5 +1,6 @@
 import { config } from './config';
-import type { Measurements } from './types';
+import { fabricName } from './designs';
+import type { Measurements, SuitDesign } from './types';
 
 export type ScanResult =
   | { ok: true; measurements: Measurements; observations: string[]; confidence: 'low' | 'medium' | 'high' }
@@ -31,5 +32,36 @@ export async function analyzeScan(heightCm: number, weightKg: number): Promise<S
     return { ok: false, reason: 'unavailable' };
   } catch {
     return { ok: false, reason: 'unavailable' };
+  }
+}
+
+const photos = new Map<string, string>();
+
+/** The parts of a design that change how it looks. Also the cache key for its AI photo. */
+export function renderKey(d: SuitDesign) {
+  const { pattern, cloth, closure, lapel, pockets, front, leg, hem, buttons, vest } = d;
+  return JSON.stringify({ colorName: fabricName(d.color), pattern, cloth, closure, lapel, pockets, front, leg, hem, buttons, vest });
+}
+
+export const cachedPhoto = (d: SuitDesign) => photos.get(renderKey(d)) ?? null;
+
+/** Ask the image model for a photo-style picture of this design. Sends design choices only. */
+export async function renderPhoto(d: SuitDesign): Promise<string | null> {
+  const key = renderKey(d);
+  const hit = photos.get(key);
+  if (hit) return hit;
+  if (!config.apiUrl) return null;
+  try {
+    const res = await fetch(`${config.apiUrl}/v1/render`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ design: JSON.parse(key) }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) return null;
+    photos.set(key, data.image);
+    return data.image as string;
+  } catch {
+    return null;
   }
 }
