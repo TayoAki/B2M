@@ -41,6 +41,12 @@ The EYL thesis of wealth is: raise income, lower expenses, invest the difference
 - **Goal:** save or make a target (default $20,000) by a date. Save goals count your "paid to you first" amount from every paycheck; make goals count business profit. Both accept money you add by hand. `src/screens/GoalScreen.tsx`, `src/lib/goal.ts`
 - **Business mode:** a lite CRM run as a pipeline with five tables: marketing, sales, onboarding, fulfillment and retention. It tracks spend per channel, leads, close rate, cost per sale, return per dollar, and profit after marketing and delivery costs. `src/screens/Business.tsx`, `src/lib/business.ts`
 
+### Also from the book
+
+- **Money plan:** the 55 / 20 / 15 / 10 split (spend, invest, save, share), adjustable in 5% steps, with a warning when bills don't fit the spending bucket. Giving logged under the Giving category comes out of the sharing budget. `src/screens/MoneyPlan.tsx`
+- **Ready to go full-time?** Six checks: profit covers your cost of living, three steady months, six months of cushion, customers keep finding you, health coverage and a plan B. `src/screens/Readiness.tsx`, `readiness()` in `src/lib/business.ts`
+- **Waiting list:** park a purchase for 48 or 72 hours, then buy it or skip it. Skipped money can go toward your goal. `src/screens/WaitList.tsx`
+
 ## Run it
 
 ```bash

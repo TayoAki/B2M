@@ -12,6 +12,8 @@ export type Settings = {
   incomeCents: number; // take-home per paycheck
   pay: PaySchedule;
   savingsCents: number; // paid to yourself first, per paycheck
+  investCents: number; // set aside to invest, per paycheck
+  shareCents: number; // set aside for giving, per paycheck
   cushionCents: number; // savings already in the bank
   onboarded: boolean;
   startedAt: number;
@@ -29,10 +31,23 @@ export type Bill = {
   reviewedAt?: number; // last subscription check
 };
 export type Expense = { id: string; amountCents: number; category: string; note: string; ts: number };
+/** Something you want to buy, parked for 48 or 72 hours before you decide. */
+export type WishItem = {
+  id: string;
+  name: string;
+  amountCents: number;
+  category: string;
+  addedAt: number;
+  waitHours: number;
+  status: 'waiting' | 'bought' | 'skipped';
+  decidedAt?: number;
+  toGoal?: boolean;
+};
 export type AppState = {
   settings: Settings;
   bills: Bill[];
   expenses: Expense[];
+  wishlist: WishItem[];
   goal: Goal | null;
   business: Business | null;
 };
@@ -43,6 +58,8 @@ export const DEFAULT_STATE: AppState = {
     incomeCents: 0,
     pay: { kind: 'semimonthly' },
     savingsCents: 0,
+    investCents: 0,
+    shareCents: 0,
     cushionCents: 0,
     onboarded: false,
     startedAt: 0,
@@ -51,6 +68,7 @@ export const DEFAULT_STATE: AppState = {
   },
   bills: [],
   expenses: [],
+  wishlist: [],
   goal: null,
   business: null,
 };
@@ -153,12 +171,19 @@ export function computeBudget(state: AppState, now: Date = new Date()) {
   const daysLeft = Math.max(1, diffDays(today, end)); // includes today
   const due = billsIn(bills, start, end);
   const billsTotal = due.reduce((s, d) => s + d.bill.amountCents, 0);
-  const spendable = settings.incomeCents - billsTotal - settings.savingsCents;
+  const setAside = settings.savingsCents + settings.investCents + settings.shareCents;
+  const spendable = settings.incomeCents - billsTotal - setAside;
 
   let spentCycle = 0;
   let spentToday = 0;
+  let sharingSpent = 0;
   for (const e of expenses) {
     if (e.ts >= start.getTime() && e.ts < end.getTime()) {
+      // Giving comes out of the sharing budget, not the daily number, once one is set.
+      if (settings.shareCents > 0 && e.category === 'giving') {
+        sharingSpent += e.amountCents;
+        continue;
+      }
       spentCycle += e.amountCents;
       if (e.ts >= today.getTime() && e.ts < tomorrow.getTime()) spentToday += e.amountCents;
     }
@@ -176,6 +201,9 @@ export function computeBudget(state: AppState, now: Date = new Date()) {
     daysLeft,
     due,
     billsTotal,
+    setAside,
+    sharingSpent,
+    sharingLeft: settings.shareCents - sharingSpent,
     spendable,
     spentCycle,
     spentToday,
@@ -212,7 +240,8 @@ export function recentCycles(state: AppState, now: Date, n: number) {
 
 /** Pay yourself first: how much has been set aside since the user started. */
 export function paidToYou(state: AppState, now: Date = new Date()) {
-  const { savingsCents, startedAt, pay } = state.settings;
+  const { startedAt, pay } = state.settings;
+  const savingsCents = state.settings.savingsCents + state.settings.investCents;
   if (savingsCents <= 0) return { perCheck: 0, total: 0, checks: 0 };
   const first = startOfDay(startedAt || now);
   let checks = 0;
@@ -242,12 +271,12 @@ export function runway(state: AppState, now: Date = new Date()) {
 
 /** What the next few paychecks look like once their bills and savings are taken out. */
 export function lookAhead(state: AppState, now: Date, n: number) {
-  const { incomeCents, savingsCents, pay } = state.settings;
+  const { incomeCents, savingsCents, investCents, shareCents, pay } = state.settings;
   return nextPaydays(now, pay, n).map((start) => {
     const { end } = cycleBounds(start, pay);
     const due = billsIn(state.bills, start, end);
     const billsTotal = due.reduce((s, d) => s + d.bill.amountCents, 0);
-    return { start, end, due, billsTotal, free: incomeCents - billsTotal - savingsCents };
+    return { start, end, due, billsTotal, free: incomeCents - billsTotal - savingsCents - investCents - shareCents };
   });
 }
 
@@ -378,3 +407,6 @@ export function toCsv(state: AppState) {
     );
   return ['date,amount,category,note', ...rows].join('\n');
 }
+
+/** Roughly how many paychecks land in a month, for monthly comparisons. */
+export const paychecksPerMonth = (pay: PaySchedule) => (pay.kind === 'biweekly' ? 26 / 12 : pay.kind === 'semimonthly' ? 2 : 1);

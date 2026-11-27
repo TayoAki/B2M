@@ -13,6 +13,7 @@ export const CATEGORIES: Category[] = [
   { id: 'fun', label: 'Fun', icon: 'ticket', color: '#7A54D8' },
   { id: 'health', label: 'Health', icon: 'medkit', color: '#D8544F' },
   { id: 'home', label: 'Home', icon: 'home', color: '#3C8A8A' },
+  { id: 'giving', label: 'Giving', icon: 'gift', color: '#B7791F' },
   { id: 'other', label: 'Other', icon: 'sparkles', color: '#77756C' },
 ];
 

@@ -76,6 +76,24 @@ export function Settings() {
           <Label>Money habits</Label>
           <Card style={{ paddingVertical: 4 }}>
             <Row
+              testID="row-split"
+              icon="pie-chart-outline"
+              title="Money plan"
+              subtitle={
+                settings.investCents + settings.shareCents > 0
+                  ? `${money(settings.savingsCents)} saved · ${money(settings.investCents)} invested · ${money(settings.shareCents)} shared`
+                  : 'Try the 55 / 20 / 15 / 10 split'
+              }
+              onPress={() => router.push('/split')}
+            />
+            <Row
+              testID="row-wait"
+              icon="hourglass-outline"
+              title="Waiting list"
+              subtitle={`${state.wishlist.filter((w) => w.status === 'waiting').length} waiting · ${money(state.wishlist.filter((w) => w.status === 'skipped').reduce((t, w) => t + w.amountCents, 0))} saved by waiting`}
+              onPress={() => router.push('/wait')}
+            />
+            <Row
               testID="row-checkin"
               icon="calendar-outline"
               title="Weekly check-in"
@@ -137,7 +155,8 @@ export function Settings() {
           <ScrollView contentContainerStyle={styles.sheetBody}>
             <Card style={{ gap: 12 }}>
               <Line label="This paycheck" value={money(settings.incomeCents)} />
-              <Line label="Paid to you first" value={'-' + money(settings.savingsCents)} />
+              <Line label="Paid to you first" value={'-' + money(settings.savingsCents + settings.investCents)} />
+              {settings.shareCents > 0 ? <Line label="Set aside to share" value={'-' + money(settings.shareCents)} /> : null}
               <Line label="Bills before next payday" value={'-' + money(b.billsTotal)} />
               <Line label="Spent so far this paycheck" value={'-' + fmt(b.spentCycle - b.spentToday, settings.currency)} />
               <View style={{ height: 1, backgroundColor: colors.line }} />

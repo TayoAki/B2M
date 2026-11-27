@@ -6,8 +6,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { applyKey, Keypad } from '../components/Keypad';
 import { NATIVE, useAnimatedValue } from '../components/motion';
 import { Button, SheetHeader, tap } from '../components/ui';
-import { addDays, computeBudget, diffDays, fmt, parseCents, startOfDay } from '../lib/budget';
-import { CATEGORIES } from '../lib/categories';
+import { addDays, computeBudget, diffDays, fmt, parseCents, startOfDay, uid } from '../lib/budget';
+import { CATEGORIES, categoryById } from '../lib/categories';
 import { haptic } from '../lib/haptics';
 import { useStore } from '../store';
 import { colors, radius, space } from '../theme';
@@ -16,7 +16,7 @@ const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
 export function ExpenseEditor() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { state, addExpense, updateExpense, deleteExpense } = useStore();
+  const { state, addExpense, updateExpense, deleteExpense, updateWishlist } = useStore();
   const currency = state.settings.currency;
   const editing = useMemo(() => state.expenses.find((e) => e.id === id) ?? null, [state.expenses, id]);
   const seeded = useRef(false);
@@ -159,7 +159,40 @@ export function ExpenseEditor() {
 
         <View style={styles.bottom}>
           <Keypad onKey={onKey} />
-          <Button testID="save-expense" title={editing ? 'Save changes' : 'Add expense'} disabled={cents <= 0} onPress={save} />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {!editing ? (
+              <Button
+                testID="wait-instead"
+                title="Wait 48h"
+                variant="ghost"
+                disabled={cents <= 0}
+                style={{ paddingHorizontal: 18 }}
+                onPress={() => {
+                  updateWishlist((l) => [
+                    ...l,
+                    {
+                      id: uid(),
+                      name: note.trim() || categoryById(category).label,
+                      amountCents: cents,
+                      category,
+                      addedAt: Date.now(),
+                      waitHours: 48,
+                      status: 'waiting',
+                    },
+                  ]);
+                  haptic.success();
+                  router.replace('/wait');
+                }}
+              />
+            ) : null}
+            <Button
+              testID="save-expense"
+              title={editing ? 'Save changes' : 'Add expense'}
+              disabled={cents <= 0}
+              onPress={save}
+              style={{ flex: 1 }}
+            />
+          </View>
           <Text style={[styles.preview, preview < 0 && { color: colors.coral }]}>
             {preview >= 0
               ? `Leaves ${fmt(preview, currency)} for today`

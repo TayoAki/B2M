@@ -71,6 +71,8 @@ export function Today() {
   const weekend = now.getDay() === 5 || now.getDay() === 6 || now.getDay() === 0;
   const subs = bills.filter((x) => x.kind === 'subscription');
   const staleSubs = subs.filter((x) => !x.reviewedAt || now.getTime() - x.reviewedAt > 30 * 86400000);
+  const waiting = state.wishlist.filter((w) => w.status === 'waiting');
+  const readyToDecide = waiting.filter((w) => w.addedAt + w.waitHours * 3600000 <= now.getTime());
 
   return (
     <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
@@ -168,7 +170,10 @@ export function Today() {
               <>
                 <Text style={styles.payValue}>{money(paid.perCheck)} this paycheck</Text>
                 <Text style={styles.paySub}>
-                  {money(paid.total)} set aside over {paid.checks} {paid.checks === 1 ? 'paycheck' : 'paychecks'}
+                  {settings.investCents > 0
+                    ? `${money(settings.savingsCents)} saved · ${money(settings.investCents)} invested`
+                    : `${money(paid.total)} set aside over ${paid.checks} ${paid.checks === 1 ? 'paycheck' : 'paychecks'}`}
+                  {settings.shareCents > 0 ? ` · ${money(Math.max(0, b.sharingLeft))} left to share` : ''}
                 </Text>
               </>
             ) : (
@@ -182,7 +187,7 @@ export function Today() {
         </Pressable>
       </FadeInUp>
 
-      {(weekend && !week.done) || (staleSubs.length > 0) ? (
+      {(weekend && !week.done) || staleSubs.length > 0 || waiting.length > 0 ? (
         <View style={{ gap: space.sm }}>
           <Label>For you</Label>
           {weekend && !week.done ? (
@@ -201,6 +206,19 @@ export function Today() {
               title="Check your subscriptions"
               body={`${subs.length} ${subs.length === 1 ? 'subscription' : 'subscriptions'}, ${money(subs.reduce((t, x) => t + x.amountCents, 0) * 12)} a year. Still using them all?`}
               onPress={() => router.push('/audit')}
+            />
+          ) : null}
+          {waiting.length > 0 ? (
+            <Nudge
+              testID="nudge-wait"
+              icon="hourglass-outline"
+              title={readyToDecide.length ? 'Ready to decide' : 'Waiting list'}
+              body={
+                readyToDecide.length
+                  ? `${readyToDecide.length} ${readyToDecide.length === 1 ? 'thing has' : 'things have'} waited long enough. Still want ${readyToDecide.length === 1 ? 'it' : 'them'}?`
+                  : `${waiting.length} ${waiting.length === 1 ? 'thing' : 'things'} cooling off, ${money(waiting.reduce((t, w) => t + w.amountCents, 0))} in all.`
+              }
+              onPress={() => router.push('/wait')}
             />
           ) : null}
         </View>

@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Bill, DEFAULT_STATE, Expense, Settings, uid } from './lib/budget';
+import { AppState, Bill, DEFAULT_STATE, Expense, Settings, uid, WishItem } from './lib/budget';
 import type { Business } from './lib/business';
 import type { Goal } from './lib/goal';
 
@@ -21,6 +21,7 @@ function migrate(saved: Partial<AppState> & { settings?: Partial<Settings> & { p
     },
     bills: (saved.bills ?? []).map((b) => ({ ...b, kind: b.kind ?? 'bill', updatedAt: b.updatedAt ?? now })),
     expenses: saved.expenses ?? [],
+    wishlist: saved.wishlist ?? [],
     goal: saved.goal ?? null,
     business: saved.business ?? null,
   };
@@ -42,6 +43,7 @@ type Store = {
   reviewBill: (id: string) => void;
   markCheckin: (weekStart: number) => void;
   setGoal: (goal: Goal | null) => void;
+  updateWishlist: (change: (list: WishItem[]) => WishItem[]) => void;
   /** Changes the business with a function, or sets it (null turns business mode off). */
   updateBusiness: (change: Business | null | ((b: Business) => Business)) => void;
   reset: () => void;
@@ -135,6 +137,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       })),
     [],
   );
+  const updateWishlist = useCallback(
+    (change: (list: WishItem[]) => WishItem[]) => setState((s) => ({ ...s, wishlist: change(s.wishlist) })),
+    [],
+  );
   const reset = useCallback(() => setState(DEFAULT_STATE), []);
 
   const value = useMemo(
@@ -151,10 +157,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       reviewBill,
       markCheckin,
       setGoal,
+      updateWishlist,
       updateBusiness,
       reset,
     }),
-    [state, ready, pulse, updateSettings, addExpense, updateExpense, deleteExpense, saveBill, deleteBill, reviewBill, markCheckin, setGoal, updateBusiness, reset],
+    [state, ready, pulse, updateSettings, addExpense, updateExpense, deleteExpense, saveBill, deleteBill, reviewBill, markCheckin, setGoal, updateWishlist, updateBusiness, reset],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

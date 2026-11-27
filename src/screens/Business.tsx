@@ -208,6 +208,21 @@ function Pipeline({ business: b, onEdit }: { business: BusinessT; onEdit: () => 
         </View>
       </FadeInUp>
 
+      <Pressable
+        testID="open-ready"
+        accessibilityRole="button"
+        accessibilityLabel="Ready to go full-time?"
+        onPress={() => router.push('/ready')}
+        style={({ pressed }) => [styles.ready, pressed && { opacity: 0.8 }]}
+      >
+        <IconCircle icon="rocket-outline" size={44} />
+        <View style={{ flex: 1 }}>
+          <Text style={[type.body, { fontWeight: '700' }]}>Ready to go full-time?</Text>
+          <Text style={type.sub}>Six checks before you leave a paycheck behind.</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+      </Pressable>
+
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
         {TABLES.map((t) => {
           const on = t.id === table;
@@ -546,6 +561,7 @@ function Ratio({ label, value }: { label: string; value: string }) {
 const styles = StyleSheet.create({
   body: { padding: space.md, gap: space.lg, paddingBottom: 120 },
   head: { flexDirection: 'row', alignItems: 'flex-end', gap: space.md },
+  ready: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.card, borderRadius: radius.lg, padding: space.md },
   iconBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   periods: { flexDirection: 'row', backgroundColor: colors.chip, borderRadius: radius.pill, padding: 3, alignSelf: 'flex-start' },
   period: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: radius.pill },

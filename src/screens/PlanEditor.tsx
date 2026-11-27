@@ -13,6 +13,8 @@ export function PlanEditor() {
   const { settings } = state;
   const [income, setIncome] = useState(centsToInput(settings.incomeCents));
   const [savings, setSavings] = useState(centsToInput(settings.savingsCents));
+  const [invest, setInvest] = useState(centsToInput(settings.investCents));
+  const [share, setShare] = useState(centsToInput(settings.shareCents));
   const [cushion, setCushion] = useState(centsToInput(settings.cushionCents));
   const [pay, setPay] = useState(settings.pay);
   const [currency, setCurrency] = useState(settings.currency);
@@ -21,6 +23,8 @@ export function PlanEditor() {
     updateSettings({
       incomeCents: parseCents(income),
       savingsCents: parseCents(savings),
+      investCents: parseCents(invest),
+      shareCents: parseCents(share),
       cushionCents: parseCents(cushion),
       pay,
       currency,
@@ -44,6 +48,8 @@ export function PlanEditor() {
         keyboardType="decimal-pad"
         placeholder="0"
       />
+      <Field label="Invested, each paycheck" prefix={currency} value={invest} onChangeText={setInvest} keyboardType="decimal-pad" placeholder="0" />
+      <Field label="Set aside to share, each paycheck" prefix={currency} value={share} onChangeText={setShare} keyboardType="decimal-pad" placeholder="0" />
       <Field
         label="Savings you already have"
         prefix={currency}

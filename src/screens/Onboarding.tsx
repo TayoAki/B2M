@@ -124,6 +124,25 @@ export function Onboarding() {
                 autoFocus
                 testID="savings"
               />
+              <Pressable
+                testID="save-eyl"
+                accessibilityRole="button"
+                accessibilityLabel="Use the 55 20 15 10 plan"
+                onPress={() => {
+                  const inc = parseCents(income);
+                  setSavings(centsToInput(Math.round(inc * 0.15)));
+                  updateSettings({ investCents: Math.round(inc * 0.2), shareCents: Math.round(inc * 0.1) });
+                }}
+                style={[styles.eyl, settings.investCents > 0 && styles.eylOn]}
+              >
+                <Text style={[styles.eylTitle, settings.investCents > 0 && { color: '#fff' }]}>Use the 55 / 20 / 15 / 10 plan</Text>
+                <Text style={[styles.eylBody, settings.investCents > 0 && { color: '#fff', opacity: 0.75 }]}>
+                  {settings.investCents > 0
+                    ? `${fmt(settings.investCents, settings.currency, { trim: true })} to invest and ${fmt(settings.shareCents, settings.currency, { trim: true })} to share are set aside too. Fine-tune it later in Settings.`
+                    : '15% saved, 20% invested, 10% shared, 55% to live on. From You Deserve to Be Rich.'}
+                </Text>
+              </Pressable>
+              <Text style={[type.label, { marginTop: -4 }]}>Or just save</Text>
               <View style={styles.quick}>
                 {[5, 10, 15].map((pct) => {
                   const cents = Math.round((parseCents(income) * pct) / 100);
@@ -133,7 +152,10 @@ export function Onboarding() {
                       testID={`save-${pct}`}
                       accessibilityRole="button"
                       accessibilityLabel={`${pct} percent`}
-                      onPress={() => setSavings(centsToInput(cents))}
+                      onPress={() => {
+                        setSavings(centsToInput(cents));
+                        updateSettings({ investCents: 0, shareCents: 0 });
+                      }}
                       style={[styles.quickChip, parseCents(savings) === cents && cents > 0 && styles.quickOn]}
                     >
                       <Text style={[styles.quickPct, parseCents(savings) === cents && cents > 0 && { color: '#fff' }]}>{pct}%</Text>
@@ -175,7 +197,10 @@ export function Onboarding() {
               </Card>
               <Card style={{ gap: 12 }}>
                 <Line label="This paycheck" value={fmt(settings.incomeCents, settings.currency, { trim: true })} />
-                <Line label="Paid to you first" value={'-' + fmt(settings.savingsCents, settings.currency, { trim: true })} />
+                <Line label="Paid to you first" value={'-' + fmt(settings.savingsCents + settings.investCents, settings.currency, { trim: true })} />
+                {settings.shareCents > 0 ? (
+                  <Line label="Set aside to share" value={'-' + fmt(settings.shareCents, settings.currency, { trim: true })} />
+                ) : null}
                 <Line label="Bills before next payday" value={'-' + fmt(b.billsTotal, settings.currency, { trim: true })} />
                 <View style={{ height: 1, backgroundColor: colors.line }} />
                 <Line label="Free to spend this paycheck" value={fmt(b.spendable, settings.currency, { trim: true })} bold />
@@ -240,6 +265,10 @@ const styles = StyleSheet.create({
   body: { padding: space.lg, gap: space.lg, paddingBottom: space.xl },
   help: { ...type.sub, fontSize: 16, lineHeight: 23, marginTop: -space.sm },
   quick: { flexDirection: 'row', gap: space.sm },
+  eyl: { padding: space.md, borderRadius: radius.lg, backgroundColor: colors.greenSoft, gap: 4, borderWidth: 1.5, borderColor: colors.greenSoft },
+  eylOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+  eylTitle: { fontSize: 16, fontWeight: '800', color: colors.ink },
+  eylBody: { ...type.sub, fontSize: 13, lineHeight: 18 },
   quickChip: {
     flex: 1,
     alignItems: 'center',

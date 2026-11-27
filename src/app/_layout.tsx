@@ -26,6 +26,9 @@ function RootStack() {
         <Stack.Screen name="lead" options={{ presentation: 'modal' }} />
         <Stack.Screen name="spend" options={{ presentation: 'modal' }} />
         <Stack.Screen name="history" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="split" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="ready" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="wait" options={{ presentation: 'modal' }} />
       </Stack.Protected>
     </Stack>
   );
