@@ -1,0 +1,155 @@
+import { router } from 'expo-router';
+import React from 'react';
+import { Share, StyleSheet, Text, View } from 'react-native';
+import { BodyFigure } from '../../components/figures';
+import { Body, Button, Card, Display, Eyebrow, H2, Screen, Small } from '../../components/ui';
+import { dropAdvice, fmtHeight, fmtLen, fmtWeight, suitSize, tailorNotes } from '../../lib/sizing';
+import { useStore } from '../../lib/store';
+import { MEASUREMENT_KEYS, MEASUREMENT_LABELS, type Source } from '../../lib/types';
+import { c, serif, space } from '../../theme';
+
+const SOURCE: Record<Source, { label: string; note: string }> = {
+  scan: {
+    label: 'From your photo scan',
+    note: 'Photo estimates are usually within an inch. Check with a tape before ordering made-to-measure.',
+  },
+  estimate: {
+    label: 'Estimated from height and weight',
+    note: 'This is a starting point for your build. Scan with the camera for sizes based on your own shape.',
+  },
+  manual: { label: 'From measurements you entered', note: '' },
+};
+
+export default function Sizes() {
+  const { profile, units } = useStore();
+  const m = profile.measurements;
+
+  if (!m || !profile.source) {
+    return (
+      <Screen footer={<Button label="Scan with camera" onPress={() => router.push('/basics')} />}>
+        <Eyebrow>My sizes</Eyebrow>
+        <Display style={{ marginTop: space.sm }}>No sizes yet</Display>
+        <Body style={{ marginTop: space.sm }}>
+          Take two photos and your jacket, trouser and shirt sizes will show up here.
+        </Body>
+        <View style={{ alignItems: 'center', marginTop: space.xl }}>
+          <BodyFigure height={280} />
+        </View>
+      </Screen>
+    );
+  }
+
+  const size = suitSize(m, profile.heightCm, profile.fit);
+  const advice = dropAdvice(size);
+  const notes = tailorNotes(size, m);
+  const src = SOURCE[profile.source];
+
+  const share = () => {
+    const lines = [
+      'My suit sizes (B2M)',
+      `Jacket: ${size.jacketLabel} (EU ${size.eu})`,
+      `Trousers: ${size.trouserWaist}W ${size.trouserInseam}L`,
+      `Shirt: ${size.shirtNeck}" neck, ${size.shirtSleeve}" sleeve`,
+      `Fit: ${profile.fit}`,
+      '',
+      ...MEASUREMENT_KEYS.map((k) => `${MEASUREMENT_LABELS[k]}: ${fmtLen(m[k], units)}`),
+      `Height: ${fmtHeight(profile.heightCm, units)}`,
+    ];
+    Share.share({ message: lines.join('\n') }).catch(() => {});
+  };
+
+  return (
+    <Screen>
+      <Eyebrow>My sizes</Eyebrow>
+      <View style={s.heroRow}>
+        <View style={{ flex: 1 }}>
+          <Small>Jacket</Small>
+          <Text style={s.hero} accessibilityLabel={`Jacket size ${size.jacketLabel}`}>{size.jacketLabel}</Text>
+        </View>
+        <BodyFigure height={150} />
+      </View>
+      <View style={s.pair}>
+        <Card style={{ flex: 1 }}>
+          <Small>Trousers</Small>
+          <Text style={s.big}>{size.trouserLabel}</Text>
+          <Small>waist × inseam</Small>
+        </Card>
+        <Card style={{ flex: 1 }}>
+          <Small>Dress shirt</Small>
+          <Text style={s.big}>{size.shirtLabel}</Text>
+          <Small>neck / sleeve</Small>
+        </Card>
+      </View>
+      <Small style={{ marginTop: space.sm }}>
+        Also sold as EU {size.eu} · UK {size.jacketChest}{size.jacketLength} · {size.alpha} · {profile.fit} fit
+      </Small>
+
+      <View style={[s.advice, { backgroundColor: advice.tone === 'good' ? c.goodBg : c.warnBg }]}>
+        <H2 style={{ color: advice.tone === 'good' ? c.good : c.warn }}>{advice.title}</H2>
+        <Body style={{ fontSize: 15, lineHeight: 21, marginTop: 4 }}>{advice.body}</Body>
+      </View>
+
+      <View style={s.sectionHead}>
+        <H2>Body measurements</H2>
+        <Text accessibilityRole="link" onPress={() => router.push('/measurements')} style={s.link}>Edit</Text>
+      </View>
+      <Card style={{ paddingVertical: 4 }}>
+        {MEASUREMENT_KEYS.map((k, i) => (
+          <View key={k} style={[s.row, i > 0 && s.rowLine]}>
+            <Text style={s.rowLabel}>{MEASUREMENT_LABELS[k]}</Text>
+            <Text style={s.rowValue}>{fmtLen(m[k], units)}</Text>
+          </View>
+        ))}
+        <View style={[s.row, s.rowLine]}>
+          <Text style={s.rowLabel}>Height · weight</Text>
+          <Text style={s.rowValue}>
+            {fmtHeight(profile.heightCm, units)} · {fmtWeight(profile.weightKg, units)}
+          </Text>
+        </View>
+      </Card>
+      <Small style={{ marginTop: space.sm }}>
+        {src.label}. {src.note}
+      </Small>
+
+      <H2 style={{ marginTop: space.lg, marginBottom: space.sm }}>Tell your tailor</H2>
+      <Card style={{ gap: 10 }}>
+        {[...profile.observations, ...notes].map((n) => (
+          <View key={n} style={{ flexDirection: 'row', gap: 10 }}>
+            <Text style={{ color: c.chalk, fontSize: 15, lineHeight: 21 }}>•</Text>
+            <Body style={{ flex: 1, fontSize: 15, lineHeight: 21 }}>{n}</Body>
+          </View>
+        ))}
+      </Card>
+
+      <View style={{ gap: space.sm, marginTop: space.lg }}>
+        <Button label="Build a suit in these sizes" onPress={() => router.push('/builder')} />
+        <Button kind="secondary" label="Share my size card" onPress={share} />
+        <Button
+          kind="ghost"
+          label={profile.source === 'scan' ? 'Scan again' : 'Scan with camera'}
+          onPress={() => router.push('/scan/prep')}
+        />
+      </View>
+    </Screen>
+  );
+}
+
+const s = StyleSheet.create({
+  heroRow: { flexDirection: 'row', alignItems: 'flex-end', marginTop: space.sm },
+  hero: { fontFamily: serif, fontSize: 104, lineHeight: 108, color: c.ink, letterSpacing: -2 },
+  pair: { flexDirection: 'row', gap: space.sm, marginTop: space.sm },
+  big: { fontFamily: serif, fontSize: 32, lineHeight: 38, color: c.ink },
+  advice: { borderRadius: 16, padding: space.md, marginTop: space.md },
+  sectionHead: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: space.lg,
+    marginBottom: space.sm,
+  },
+  link: { fontSize: 15, fontWeight: '600', color: c.chalk, padding: 8, margin: -8 },
+  row: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 12 },
+  rowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
+  rowLabel: { fontSize: 15, color: c.body },
+  rowValue: { fontSize: 15, fontWeight: '600', color: c.ink, fontVariant: ['tabular-nums'] },
+});

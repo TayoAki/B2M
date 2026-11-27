@@ -1,0 +1,86 @@
+import { config } from './config.ts';
+
+export type Section = { title: string; body: string[] };
+
+export const privacy: Section[] = [
+  {
+    title: 'The short version',
+    body: [
+      `${config.appName} works without an account. Your measurements, sizes and suit designs are stored only on your phone. If you use the camera scan, two photos are sent to our measuring service and deleted as soon as your measurements are worked out.`,
+    ],
+  },
+  {
+    title: 'What we collect',
+    body: [
+      'Height, weight and fit preference that you type in. Stored on your phone.',
+      'Body measurements, either read from your scan or typed in by you. Stored on your phone.',
+      'Suit designs you save. Stored on your phone.',
+      'Scan photos: one front and one side photo, taken only when you tap the camera button and only after you agree on the screen before the camera.',
+      'We do not collect your name, email address, contacts, location or advertising identifiers, and the app contains no analytics or advertising trackers.',
+    ],
+  },
+  {
+    title: 'How scan photos are handled',
+    body: [
+      'When you finish a scan, the two photos, your height and your weight are sent over an encrypted connection to our server. The server passes them to a third-party AI model provider, which returns estimated measurements.',
+      'The photos are processed in memory and are not written to storage or logs by us. We do not use them to train AI models, and our agreement with the AI provider does not permit them to do so.',
+      'Only the resulting measurements are sent back to your phone. Our server keeps no copy of them. To limit abuse, it briefly holds the network address of the request in memory.',
+      'You can use the app without the camera by typing your measurements or by using the height and weight estimate.',
+    ],
+  },
+  {
+    title: 'Sharing',
+    body: [
+      'We do not sell or share your data with advertisers or data brokers. Data leaves your phone only for the scan described above, or when you choose to share your size card or a design using your phone\'s share sheet.',
+    ],
+  },
+  {
+    title: 'Deleting your data',
+    body: [
+      'Open Settings and tap "Delete all my data" to erase everything the app has stored. Deleting the app does the same. Because nothing is kept on our servers, there is nothing further to remove.',
+    ],
+  },
+  {
+    title: 'Children',
+    body: ['The app is intended for adults and is not directed at children under 13. Do not scan anyone under 18.'],
+  },
+  {
+    title: 'Changes and contact',
+    body: [
+      `If this policy changes, the new version will appear here with a new date. Questions: ${config.supportEmail}.`,
+    ],
+  },
+];
+
+export const terms: Section[] = [
+  {
+    title: 'Using the app',
+    body: [
+      `${config.appName} is provided by ${config.company} free of charge for personal use. By using it you agree to these terms.`,
+    ],
+  },
+  {
+    title: 'Sizes are estimates',
+    body: [
+      'Measurements from photos, and from height and weight, are estimates. Sizing also varies between brands. Check a brand\'s own size chart, and confirm measurements with a tape or a tailor before placing a made-to-measure or non-returnable order.',
+      'The app does not sell suits and is not responsible for purchases you make elsewhere.',
+    ],
+  },
+  {
+    title: 'Scans',
+    body: [
+      'Only scan yourself, or an adult who has agreed to it. Stay clothed for scan photos. Do not submit photos of anyone under 18.',
+      'This is not a medical or health app. Do not use its measurements for medical purposes.',
+    ],
+  },
+  {
+    title: 'Liability',
+    body: [
+      'The app is provided "as is", without warranties of any kind. To the extent the law allows, we are not liable for losses arising from use of the app, including garments that do not fit.',
+    ],
+  },
+  {
+    title: 'Contact',
+    body: [`Questions about these terms: ${config.supportEmail}.`],
+  },
+];

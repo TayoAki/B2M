@@ -1,0 +1,57 @@
+{
+  "expo": {
+    "name": "B2M",
+    "slug": "b2m",
+    "scheme": "b2m",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.b2m.app",
+      "buildNumber": "1",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSCameraUsageDescription": "B2M uses the camera to take a front and a side photo of you so it can estimate your suit measurements."
+      }
+    },
+    "android": {
+      "package": "com.b2m.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#14171F",
+        "foregroundImage": "./assets/android-icon-foreground.png"
+      },
+      "permissions": [
+        "android.permission.CAMERA"
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "B2M uses the camera to take a front and a side photo of you so it can estimate your suit measurements.",
+          "recordAudioAndroid": false,
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 220,
+          "resizeMode": "contain",
+          "backgroundColor": "#F6F3EE"
+        }
+      ]
+    ]
+  }
+}

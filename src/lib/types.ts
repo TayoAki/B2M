@@ -1,0 +1,77 @@
+export type Fit = 'slim' | 'regular' | 'relaxed';
+export type Units = 'imperial' | 'metric';
+
+/** All lengths in centimetres. */
+export type Measurements = {
+  chest: number;
+  waist: number;
+  hips: number;
+  shoulders: number;
+  sleeve: number;
+  neck: number;
+  inseam: number;
+};
+
+export const MEASUREMENT_KEYS: (keyof Measurements)[] = [
+  'chest',
+  'waist',
+  'hips',
+  'shoulders',
+  'sleeve',
+  'neck',
+  'inseam',
+];
+
+export const MEASUREMENT_LABELS: Record<keyof Measurements, string> = {
+  chest: 'Chest',
+  waist: 'Waist',
+  hips: 'Hips',
+  shoulders: 'Shoulder width',
+  sleeve: 'Sleeve',
+  neck: 'Neck',
+  inseam: 'Inseam',
+};
+
+export const MEASUREMENT_HELP: Record<keyof Measurements, string> = {
+  chest: 'Around the fullest part, tape under the armpits.',
+  waist: 'Around the natural waist, at navel height.',
+  hips: 'Around the widest part of the seat.',
+  shoulders: 'Across the back, shoulder point to shoulder point.',
+  sleeve: 'Shoulder point down to the wrist bone.',
+  neck: 'Around the base of the neck.',
+  inseam: 'Crotch seam down to the ankle bone.',
+};
+
+export type Source = 'scan' | 'estimate' | 'manual';
+
+export type Profile = {
+  heightCm: number;
+  weightKg: number;
+  fit: Fit;
+  measurements: Measurements | null;
+  source: Source | null;
+  /** Things the scan noticed about posture or build. */
+  observations: string[];
+  updatedAt: number | null;
+};
+
+export type SuitDesign = {
+  id: string;
+  name: string;
+  color: string;
+  pattern: 'solid' | 'pinstripe' | 'windowpane';
+  cloth: 'wool' | 'flannel' | 'linen';
+  closure: 'one' | 'two' | 'three' | 'double';
+  lapel: 'notch' | 'peak' | 'shawl';
+  pockets: 'flap' | 'jetted' | 'patch';
+  vents: 'center' | 'side' | 'none';
+  front: 'flat' | 'single' | 'double';
+  hem: 'plain' | 'cuffed';
+  leg: 'slim' | 'tapered' | 'straight';
+  waistband: 'loops' | 'adjusters';
+  vest: boolean;
+  lining: 'full' | 'half' | 'unlined';
+  buttons: 'dark' | 'light' | 'brass';
+  monogram: string;
+  updatedAt: number;
+};

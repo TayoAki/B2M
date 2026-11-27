@@ -1,0 +1,7 @@
+{
+  "name": "b2m-server",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node index.mjs" },
+  "engines": { "node": ">=20" }
+}

@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { validate, parseJson, measure } from './measure.mjs';
+
+const good = { chest: 100, waist: 86, hips: 98, shoulders: 46, sleeve: 63, neck: 39, inseam: 80 };
+
+test('accepts a well-formed reading', () => {
+  const r = validate({ usable: true, measurements: good, observations: ['a', 2], confidence: 'high' });
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.observations, ['a']);
+});
+
+test('rejects impossible numbers and missing fields', () => {
+  assert.equal(validate({ usable: true, measurements: { ...good, chest: 400 } }).ok, false);
+  assert.equal(validate({ usable: true, measurements: { chest: 100 } }).ok, false);
+  assert.equal(validate(null).ok, false);
+});
+
+test('passes on an actionable message for unusable photos', () => {
+  const r = validate({ usable: false, problem: 'Feet are cut off.', measurements: null });
+  assert.deepEqual(r, { ok: false, reason: 'unusable_photos', message: 'Feet are cut off.' });
+});
+
+test('parses JSON wrapped in a code fence', () => {
+  assert.deepEqual(parseJson('```json\n{"a":1}\n```'), { a: 1 });
+  assert.equal(parseJson('nope'), null);
+});
+
+test('measure handles upstream failure and success', async () => {
+  const fail = await measure({ front: 'x', side: 'y', heightCm: 180, weightKg: 80 }, async () => ({ ok: false, status: 500 }));
+  assert.equal(fail.reason, 'upstream');
+  const body = { choices: [{ message: { content: JSON.stringify({ usable: true, measurements: good, observations: [], confidence: 'medium' }) } }] };
+  const ok = await measure({ front: 'x', side: 'y', heightCm: 180, weightKg: 80 }, async () => ({ ok: true, json: async () => body }));
+  assert.equal(ok.ok, true);
+  assert.equal(ok.measurements.chest, 100);
+});
