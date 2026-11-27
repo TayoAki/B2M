@@ -1,12 +1,30 @@
+/** How often money comes in. Income and savings are amounts per paycheck. */
+export type PaySchedule =
+  | { kind: 'monthly'; day: number } // 31 means the last day of the month
+  | { kind: 'semimonthly' } // the 15th and the last day of the month
+  | { kind: 'biweekly'; anchor: number }; // any one payday, as a timestamp
+
 export type Settings = {
   currency: string;
-  incomeCents: number;
-  payday: number; // day of month the cycle starts on (1-31, clamped to month length)
-  savingsCents: number;
+  incomeCents: number; // take-home per paycheck
+  pay: PaySchedule;
+  savingsCents: number; // paid to yourself first, per paycheck
+  cushionCents: number; // savings already in the bank
   onboarded: boolean;
+  startedAt: number;
   lastCategory: string;
+  checkins: number[]; // start-of-week timestamps of finished weekly check-ins
 };
-export type Bill = { id: string; name: string; amountCents: number; day: number };
+export type BillKind = 'bill' | 'subscription';
+export type Bill = {
+  id: string;
+  name: string;
+  amountCents: number;
+  day: number; // day of the month it is due (29-31 fall back to the last day)
+  kind: BillKind;
+  updatedAt: number; // last time the amount changed
+  reviewedAt?: number; // last subscription check
+};
 export type Expense = { id: string; amountCents: number; category: string; note: string; ts: number };
 export type AppState = { settings: Settings; bills: Bill[]; expenses: Expense[] };
 
@@ -14,10 +32,13 @@ export const DEFAULT_STATE: AppState = {
   settings: {
     currency: '$',
     incomeCents: 0,
-    payday: 1,
+    pay: { kind: 'semimonthly' },
     savingsCents: 0,
+    cushionCents: 0,
     onboarded: false,
+    startedAt: 0,
     lastCategory: 'food',
+    checkins: [],
   },
   bills: [],
   expenses: [],
@@ -37,29 +58,90 @@ export const addDays = (d: Date, n: number) => {
   x.setDate(x.getDate() + n);
   return x;
 };
-const daysInMonth = (y: number, m: number) => new Date(y, m + 1, 0).getDate();
-const paydayIn = (y: number, m: number, payday: number) =>
-  new Date(y, m, Math.min(payday, daysInMonth(y, m)));
+export const daysInMonth = (y: number, m: number) => new Date(y, m + 1, 0).getDate();
+/** A day of the month, falling back to the last day in shorter months. */
+export const dayIn = (y: number, m: number, day: number) => new Date(y, m, Math.min(day, daysInMonth(y, m)));
+export const sameDay = (a: Date, b: Date) => diffDays(a, b) === 0;
 
-/** Current pay cycle as [start, end). */
-export function cycleBounds(now: Date, payday: number) {
+/** Monday of the week containing d. */
+export const startOfWeek = (d: Date | number) => {
+  const x = startOfDay(d);
+  return addDays(x, -((x.getDay() + 6) % 7));
+};
+
+/** Current pay cycle as [start, end): from the last payday up to the next one. */
+export function cycleBounds(now: Date, pay: PaySchedule) {
   const today = startOfDay(now);
   const y = today.getFullYear();
   const m = today.getMonth();
-  const thisMonth = paydayIn(y, m, payday);
-  const start = today >= thisMonth ? thisMonth : paydayIn(y, m - 1, payday);
-  const end = paydayIn(start.getFullYear(), start.getMonth() + 1, payday);
-  return { start, end };
+  if (pay.kind === 'semimonthly') {
+    const mid = new Date(y, m, 15);
+    const last = new Date(y, m, daysInMonth(y, m));
+    if (today >= last) return { start: last, end: new Date(y, m + 1, 15) };
+    if (today >= mid) return { start: mid, end: last };
+    return { start: new Date(y, m, 0), end: mid };
+  }
+  if (pay.kind === 'biweekly') {
+    const anchor = startOfDay(pay.anchor);
+    const k = Math.floor(diffDays(anchor, today) / 14);
+    const start = addDays(anchor, 14 * k);
+    return { start, end: addDays(start, 14) };
+  }
+  const thisMonth = dayIn(y, m, pay.day);
+  const start = today >= thisMonth ? thisMonth : dayIn(y, m - 1, pay.day);
+  return { start, end: dayIn(start.getFullYear(), start.getMonth() + 1, pay.day) };
+}
+
+/** The next n paydays after today. */
+export function nextPaydays(now: Date, pay: PaySchedule, n: number) {
+  const out: Date[] = [];
+  let d = cycleBounds(now, pay).end;
+  while (out.length < n) {
+    out.push(d);
+    d = cycleBounds(d, pay).end;
+  }
+  return out;
+}
+
+export function describePay(pay: PaySchedule) {
+  if (pay.kind === 'semimonthly') return 'Twice a month, on the 15th and last day';
+  if (pay.kind === 'biweekly') return `Every other ${WEEKDAYS[new Date(pay.anchor).getDay()]}`;
+  return pay.day >= 31 ? 'Monthly, on the last day' : `Monthly, on the ${ordinal(pay.day)}`;
+}
+
+/** Dates a bill falls due inside [start, end). */
+export function billDates(bill: Bill, start: Date, end: Date) {
+  const out: Date[] = [];
+  for (let y = start.getFullYear(), m = start.getMonth(); new Date(y, m, 1) < end; m++) {
+    const d = dayIn(y, m, bill.day);
+    if (d >= start && d < end) out.push(d);
+  }
+  return out;
+}
+
+/** The next time a bill is due, today included. */
+export function nextDue(bill: Bill, now: Date = new Date()) {
+  const today = startOfDay(now);
+  const d = dayIn(today.getFullYear(), today.getMonth(), bill.day);
+  return d >= today ? d : dayIn(today.getFullYear(), today.getMonth() + 1, bill.day);
+}
+
+/** Bills that come out of one pay cycle. */
+export function billsIn(bills: Bill[], start: Date, end: Date) {
+  return bills
+    .flatMap((bill) => billDates(bill, start, end).map((date) => ({ bill, date })))
+    .sort((a, z) => a.date.getTime() - z.date.getTime());
 }
 
 export function computeBudget(state: AppState, now: Date = new Date()) {
   const { settings, bills, expenses } = state;
-  const { start, end } = cycleBounds(now, settings.payday);
+  const { start, end } = cycleBounds(now, settings.pay);
   const today = startOfDay(now);
   const tomorrow = addDays(today, 1);
   const daysTotal = Math.max(1, diffDays(start, end));
   const daysLeft = Math.max(1, diffDays(today, end)); // includes today
-  const billsTotal = bills.reduce((s, b) => s + b.amountCents, 0);
+  const due = billsIn(bills, start, end);
+  const billsTotal = due.reduce((s, d) => s + d.bill.amountCents, 0);
   const spendable = settings.incomeCents - billsTotal - settings.savingsCents;
 
   let spentCycle = 0;
@@ -81,6 +163,7 @@ export function computeBudget(state: AppState, now: Date = new Date()) {
     end,
     daysTotal,
     daysLeft,
+    due,
     billsTotal,
     spendable,
     spentCycle,
@@ -91,6 +174,150 @@ export function computeBudget(state: AppState, now: Date = new Date()) {
     tomorrowAllowance,
     baseDaily: Math.floor(spendable / daysTotal),
   };
+}
+
+const sumIn = (expenses: Expense[], start: Date, end: Date) => {
+  let total = 0;
+  const byCat = new Map<string, number>();
+  for (const e of expenses) {
+    if (e.ts < start.getTime() || e.ts >= end.getTime()) continue;
+    total += e.amountCents;
+    byCat.set(e.category, (byCat.get(e.category) ?? 0) + e.amountCents);
+  }
+  return { total, byCat };
+};
+
+/** The current cycle and the ones before it, newest first. */
+export function recentCycles(state: AppState, now: Date, n: number) {
+  const out: { start: Date; end: Date; days: number; total: number; byCat: Map<string, number>; current: boolean }[] = [];
+  let at = now;
+  for (let i = 0; i < n; i++) {
+    const { start, end } = cycleBounds(at, state.settings.pay);
+    out.push({ start, end, days: Math.max(1, diffDays(start, end)), current: i === 0, ...sumIn(state.expenses, start, end) });
+    at = addDays(start, -1);
+  }
+  return out;
+}
+
+/** Pay yourself first: how much has been set aside since the user started. */
+export function paidToYou(state: AppState, now: Date = new Date()) {
+  const { savingsCents, startedAt, pay } = state.settings;
+  if (savingsCents <= 0) return { perCheck: 0, total: 0, checks: 0 };
+  const first = startOfDay(startedAt || now);
+  let checks = 0;
+  let at = now;
+  // Count every cycle from the one the user started in up to today.
+  for (let i = 0; i < 400; i++) {
+    const { start, end } = cycleBounds(at, pay);
+    if (end <= first) break;
+    checks++;
+    at = addDays(start, -1);
+  }
+  return { perCheck: savingsCents, total: checks * savingsCents, checks };
+}
+
+/** Days the cushion would cover at the current cost of living. */
+export function runway(state: AppState, now: Date = new Date()) {
+  const monthlyBills = state.bills.reduce((s, b) => s + b.amountCents, 0);
+  const cycles = recentCycles(state, now, 3);
+  const spent = cycles.reduce((s, c) => s + c.total, 0);
+  const days = cycles.reduce((s, c) => s + (c.current ? Math.max(1, diffDays(c.start, now) + 1) : c.days), 0);
+  const b = computeBudget(state, now);
+  const dailySpend = spent > 0 ? spent / days : Math.max(0, b.baseDaily);
+  const dailyCost = monthlyBills / 30.44 + dailySpend;
+  const covered = dailyCost > 0 ? Math.floor(state.settings.cushionCents / dailyCost) : 0;
+  return { dailyCost: Math.round(dailyCost), days: covered, goal: 90 };
+}
+
+/** What the next few paychecks look like once their bills and savings are taken out. */
+export function lookAhead(state: AppState, now: Date, n: number) {
+  const { incomeCents, savingsCents, pay } = state.settings;
+  return nextPaydays(now, pay, n).map((start) => {
+    const { end } = cycleBounds(start, pay);
+    const due = billsIn(state.bills, start, end);
+    const billsTotal = due.reduce((s, d) => s + d.bill.amountCents, 0);
+    return { start, end, due, billsTotal, free: incomeCents - billsTotal - savingsCents };
+  });
+}
+
+export type Leak = { id: string; title: string; body: string; kind: 'trend' | 'bill' };
+
+/**
+ * The leak check. A category is flagged only when its daily spend rose two
+ * completed paychecks in a row: one bad cycle is noise, two is a pattern.
+ */
+export function findLeaks(state: AppState, now: Date, label: (id: string) => string): Leak[] {
+  const leaks: Leak[] = [];
+  const done = recentCycles(state, now, 4).slice(1).reverse(); // oldest first, completed only
+  if (done.length === 3 && done.every((c) => c.total > 0)) {
+    const ids = new Set(done.flatMap((c) => [...c.byCat.keys()]));
+    for (const id of ids) {
+      const r = done.map((c) => (c.byCat.get(id) ?? 0) / c.days);
+      if (r[0] < r[1] && r[1] < r[2] && r[2] > r[0] * 1.15 && r[2] * done[2].days >= 1000) {
+        const pct = r[0] > 0 ? Math.round((r[2] / r[0] - 1) * 100) : 100;
+        leaks.push({
+          id: `trend-${id}`,
+          kind: 'trend',
+          title: `${label(id)} is creeping up`,
+          body: `Up two paychecks in a row, about ${pct}% more per day than three paychecks ago.`,
+        });
+      }
+    }
+  }
+  const yearAgo = now.getTime() - 365 * DAY;
+  for (const b of state.bills) {
+    if (b.kind === 'bill' && b.updatedAt && b.updatedAt < yearAgo) {
+      leaks.push({
+        id: `bill-${b.id}`,
+        kind: 'bill',
+        title: `${b.name} hasn't changed in a year`,
+        body: 'Worth a call to ask for a better rate, or to shop around.',
+      });
+    }
+  }
+  return leaks;
+}
+
+/** Summary of one week, Monday to Sunday, for the weekly check-in. */
+export function weekSummary(state: AppState, now: Date = new Date()) {
+  const ws = startOfWeek(now);
+  const today = startOfDay(now);
+  const b = computeBudget(state, now);
+  const target = Math.max(0, b.baseDaily);
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(ws, i);
+    return { date: d, total: sumIn(state.expenses, d, addDays(d, 1)).total, future: d > today };
+  });
+  const elapsed = days.filter((d) => !d.future);
+  const { total, byCat } = sumIn(state.expenses, ws, addDays(ws, 7));
+  const last = sumIn(state.expenses, addDays(ws, -7), ws).total;
+  const top = [...byCat.entries()].sort((a, z) => z[1] - a[1])[0];
+  return {
+    weekStart: ws,
+    days,
+    total,
+    lastWeek: last,
+    target,
+    plan: target * 7,
+    daysUnder: elapsed.filter((d) => d.total <= target).length,
+    daysElapsed: elapsed.length,
+    top: top ? { id: top[0], total: top[1] } : null,
+    done: state.settings.checkins.includes(ws.getTime()),
+    streak: checkinStreak(state.settings.checkins, now),
+  };
+}
+
+/** Consecutive weeks checked in, counting back from this week (or last week if this one is still open). */
+export function checkinStreak(checkins: number[], now: Date = new Date()) {
+  const set = new Set(checkins);
+  let w = startOfWeek(now);
+  if (!set.has(w.getTime())) w = addDays(w, -7);
+  let n = 0;
+  while (set.has(w.getTime())) {
+    n++;
+    w = addDays(w, -7);
+  }
+  return n;
 }
 
 export function fmtParts(cents: number, currency: string) {

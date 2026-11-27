@@ -1,10 +1,12 @@
+import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import React from 'react';
-import { Animated, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { FadeInUp, useGrow } from '../components/motion';
 import { Ring } from '../components/Ring';
-import { Card, CategoryIcon, EmptyState, Label, Money } from '../components/ui';
-import { addDays, computeBudget, diffDays, fmt, shortDate, startOfDay } from '../lib/budget';
-import { CATEGORIES } from '../lib/categories';
+import { Card, CategoryIcon, EmptyState, IconCircle, Label, Money } from '../components/ui';
+import { addDays, computeBudget, diffDays, findLeaks, fmt, lookAhead, recentCycles, runway, shortDate, startOfDay } from '../lib/budget';
+import { CATEGORIES, categoryById } from '../lib/categories';
 import { useStore } from '../store';
 import { colors, space, type } from '../theme';
 
@@ -15,6 +17,16 @@ export function Insights() {
   const currency = state.settings.currency;
   const now = new Date();
   const b = computeBudget(state, now);
+  const money = (c: number) => fmt(c, currency, { trim: true });
+  const ahead = lookAhead(state, now, 3);
+  const pace = b.spentCycle / Math.max(1, diffDays(b.start, startOfDay(now)) + 1);
+  const projected = Math.round(b.spendable - pace * b.daysTotal);
+  const cushion = runway(state, now);
+  const history = recentCycles(state, now, 3).reverse();
+  const histMax = Math.max(1, ...history.map((c) => c.total));
+  const done = history.filter((c) => !c.current && c.total > 0);
+  const histAvg = done.length ? Math.round(done.reduce((t, c) => t + c.total, 0) / done.length) : 0;
+  const leaks = findLeaks(state, now, (id) => categoryById(id).label);
 
   const { byCat, byDay } = (() => {
     const cat = new Map<string, number>();
@@ -43,7 +55,7 @@ export function Insights() {
         <Text style={type.sub}>
           {shortDate(b.start)} to {shortDate(addDays(b.end, -1))}
         </Text>
-        <Text style={type.title}>This cycle</Text>
+        <Text style={type.title}>This paycheck</Text>
       </View>
 
       {b.spentCycle === 0 ? (
@@ -138,6 +150,164 @@ export function Insights() {
           </FadeInUp>
         </>
       )}
+      <Pressable
+        testID="open-checkin"
+        accessibilityRole="button"
+        accessibilityLabel="Weekly check-in"
+        onPress={() => router.push('/checkin')}
+        style={({ pressed }) => [styles.link, pressed && { opacity: 0.7 }]}
+      >
+        <IconCircle icon="calendar" size={40} />
+        <View style={{ flex: 1 }}>
+          <Text style={[type.body, { fontWeight: '700' }]}>Weekly check-in</Text>
+          <Text style={type.sub}>See this week at a glance</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+      </Pressable>
+
+      <FadeInUp delay={120} style={{ gap: space.sm }}>
+        <Label>Looking ahead</Label>
+        <Card style={{ paddingVertical: 4 }}>
+          <View style={[styles.aheadRow, styles.border]}>
+            <View style={{ flex: 1 }}>
+              <Text style={[type.body, { fontWeight: '700' }]}>This paycheck</Text>
+              <Text style={type.sub}>
+                {b.spentCycle > 0 ? 'At your current pace, you finish with' : 'Free to spend until payday'}
+              </Text>
+            </View>
+            <Text style={[styles.aheadValue, (b.spentCycle > 0 ? projected : b.spendable) < 0 && { color: colors.coral }]}>
+              {money(b.spentCycle > 0 ? projected : b.spendable)}
+            </Text>
+          </View>
+          {ahead.map((c, i) => (
+            <View key={c.start.getTime()} style={[styles.aheadRow, i < ahead.length - 1 && styles.border]}>
+              <View style={{ flex: 1 }}>
+                <Text style={[type.body, { fontWeight: '700' }]}>Payday {shortDate(c.start)}</Text>
+                <Text style={type.sub} numberOfLines={2}>
+                  {c.due.length
+                    ? `${c.due.map((d) => d.bill.name).slice(0, 3).join(', ')}${c.due.length > 3 ? ` and ${c.due.length - 3} more` : ''}: ${money(c.billsTotal)}`
+                    : 'No bills due'}
+                </Text>
+              </View>
+              <View style={{ alignItems: 'flex-end' }}>
+                <Text style={[styles.aheadValue, c.free < 0 && { color: colors.coral }]}>{money(c.free)}</Text>
+                <Text style={[type.sub, { fontSize: 12 }]}>free to spend</Text>
+              </View>
+            </View>
+          ))}
+        </Card>
+        {ahead.some((c) => c.free < 0) ? (
+          <Text style={[type.sub, { fontSize: 13, color: colors.coral }]}>
+            One paycheck coming up has more bills than pay. Leave a little extra this time to cover it.
+          </Text>
+        ) : null}
+      </FadeInUp>
+
+      <FadeInUp delay={180} style={{ gap: space.sm }}>
+        <Label>Your cushion</Label>
+        <Pressable testID="open-cushion" accessibilityRole="button" onPress={() => router.push('/plan')}>
+          <Card style={{ gap: space.sm }}>
+            {state.settings.cushionCents > 0 ? (
+              <>
+                <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+                  <Text style={styles.runway}>{cushion.days}</Text>
+                  <Text style={[type.body, { fontWeight: '700' }]}>{cushion.days === 1 ? 'day' : 'days'} covered</Text>
+                </View>
+                <Text style={type.sub}>
+                  If money stopped coming in, your {money(state.settings.cushionCents)} in savings would cover about{' '}
+                  {cushion.days} days at {money(cushion.dailyCost)} a day.
+                </Text>
+                <View style={styles.track}>
+                  <View
+                    style={{
+                      width: `${Math.min(100, (cushion.days / cushion.goal) * 100)}%`,
+                      height: 8,
+                      borderRadius: 4,
+                      backgroundColor: cushion.days >= cushion.goal ? colors.accent : colors.ink,
+                    }}
+                  />
+                </View>
+                <Text style={[type.sub, { fontSize: 13 }]}>
+                  {cushion.days >= cushion.goal ? 'Three months covered. Strong.' : `${cushion.goal - cushion.days} days to a three-month cushion`}
+                </Text>
+              </>
+            ) : (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+                <IconCircle icon="umbrella-outline" size={44} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[type.body, { fontWeight: '700' }]}>How long would your savings last?</Text>
+                  <Text style={type.sub}>Add what you have saved and see how many days it covers.</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+              </View>
+            )}
+          </Card>
+        </Pressable>
+      </FadeInUp>
+
+      {history.some((c) => c.total > 0) ? (
+        <FadeInUp delay={220} style={{ gap: space.sm }}>
+          <Label>Last three paychecks</Label>
+          <Card style={{ gap: space.md }}>
+            <View style={{ height: 120, flexDirection: 'row', alignItems: 'flex-end', gap: space.lg, paddingHorizontal: space.md }}>
+              {histAvg > 0 ? <View style={[styles.avgLine, { bottom: (histAvg / histMax) * 90 }]} /> : null}
+              {history.map((c) => (
+                <View key={c.start.getTime()} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
+                  <Text style={[type.sub, { fontSize: 12, fontWeight: '700', color: colors.ink }]}>{money(c.total)}</Text>
+                  <Animated.View
+                    style={{
+                      width: '100%',
+                      height: Animated.multiply(grow, Math.max(4, (c.total / histMax) * 90)),
+                      borderRadius: 8,
+                      backgroundColor: c.current ? colors.ink : colors.accent,
+                      opacity: c.current ? 0.85 : 1,
+                    }}
+                  />
+                </View>
+              ))}
+            </View>
+            <View style={{ flexDirection: 'row', gap: space.lg, paddingHorizontal: space.md }}>
+              {history.map((c) => (
+                <Text key={c.start.getTime()} style={[type.sub, { flex: 1, textAlign: 'center', fontSize: 12 }]}>
+                  {c.current ? 'So far' : shortDate(c.start)}
+                </Text>
+              ))}
+            </View>
+            {histAvg > 0 ? (
+              <Text style={[type.sub, { fontSize: 13 }]}>Dotted line: your average, {money(histAvg)} a paycheck</Text>
+            ) : null}
+          </Card>
+        </FadeInUp>
+      ) : null}
+
+      <FadeInUp delay={260} style={{ gap: space.sm }}>
+        <Label>Leak check</Label>
+        <Card style={{ paddingVertical: 4 }}>
+          {leaks.length === 0 ? (
+            <View style={styles.leakRow}>
+              <IconCircle icon="water-outline" size={40} color={colors.accent} />
+              <View style={{ flex: 1 }}>
+                <Text style={[type.body, { fontWeight: '700' }]}>No leaks spotted</Text>
+                <Text style={type.sub}>
+                  {done.length < 2
+                    ? 'After three paychecks, this flags any category that creeps up two paychecks in a row.'
+                    : 'Nothing has crept up two paychecks in a row.'}
+                </Text>
+              </View>
+            </View>
+          ) : (
+            leaks.map((l, i) => (
+              <View key={l.id} style={[styles.leakRow, i < leaks.length - 1 && styles.border]}>
+                <IconCircle icon={l.kind === 'trend' ? 'trending-up' : 'call-outline'} size={40} color={colors.coral} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[type.body, { fontWeight: '700' }]}>{l.title}</Text>
+                  <Text style={type.sub}>{l.body}</Text>
+                </View>
+              </View>
+            ))
+          )}
+        </Card>
+      </FadeInUp>
     </ScrollView>
   );
 }
@@ -159,5 +329,11 @@ const styles = StyleSheet.create({
   catRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 12 },
   border: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   catAmount: { fontSize: 16, fontWeight: '700', color: colors.ink, fontVariant: ['tabular-nums'] },
+  link: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.card, borderRadius: 26, padding: space.md },
+  aheadRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 12 },
+  aheadValue: { fontSize: 18, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] },
+  runway: { fontSize: 44, fontWeight: '800', color: colors.ink, letterSpacing: -1.5 },
+  avgLine: { position: 'absolute', left: 0, right: 0, borderTopWidth: 1.5, borderColor: colors.faint, borderStyle: 'dotted' },
+  leakRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 12 },
   track: { height: 6, borderRadius: 3, backgroundColor: colors.chip, overflow: 'hidden' },
 });

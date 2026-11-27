@@ -2,6 +2,26 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Bill, DEFAULT_STATE, Expense, Settings, uid } from './lib/budget';
 
+type BillInput = Pick<Bill, 'name' | 'amountCents' | 'day' | 'kind'> & { id?: string };
+
+/** Brings data saved by older versions up to date. */
+function migrate(saved: Partial<AppState> & { settings?: Partial<Settings> & { payday?: number } }): AppState {
+  const old: Partial<Settings> & { payday?: number } = saved.settings ?? {};
+  const { payday, ...rest } = old;
+  const now = Date.now();
+  return {
+    settings: {
+      ...DEFAULT_STATE.settings,
+      ...rest,
+      pay: rest.pay ?? (payday ? { kind: 'monthly', day: payday } : DEFAULT_STATE.settings.pay),
+      startedAt: rest.startedAt || (rest.onboarded ? now : 0),
+      checkins: rest.checkins ?? [],
+    },
+    bills: (saved.bills ?? []).map((b) => ({ ...b, kind: b.kind ?? 'bill', updatedAt: b.updatedAt ?? now })),
+    expenses: saved.expenses ?? [],
+  };
+}
+
 const KEY = 'leftover/v1';
 
 type Store = {
@@ -13,9 +33,10 @@ type Store = {
   addExpense: (e: Omit<Expense, 'id'>) => void;
   updateExpense: (e: Expense) => void;
   deleteExpense: (id: string) => void;
-  saveBill: (b: Omit<Bill, 'id'> & { id?: string }) => void;
+  saveBill: (b: BillInput) => void;
   deleteBill: (id: string) => void;
-  setBills: (bills: Bill[]) => void;
+  reviewBill: (id: string) => void;
+  markCheckin: (weekStart: number) => void;
   reset: () => void;
 };
 
@@ -30,14 +51,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     AsyncStorage.getItem(KEY)
       .then((raw) => {
-        if (raw) {
-          const saved = JSON.parse(raw) as Partial<AppState>;
-          setState({
-            settings: { ...DEFAULT_STATE.settings, ...saved.settings },
-            bills: saved.bills ?? [],
-            expenses: saved.expenses ?? [],
-          });
-        }
+        if (raw) setState(migrate(JSON.parse(raw)));
       })
       .catch(() => {})
       .finally(() => {
@@ -74,20 +88,37 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [],
   );
   const saveBill = useCallback(
-    (b: Omit<Bill, 'id'> & { id?: string }) =>
-      setState((s) => ({
-        ...s,
-        bills: b.id
-          ? s.bills.map((x) => (x.id === b.id ? ({ ...b, id: b.id } as Bill) : x))
-          : [...s.bills, { ...b, id: uid() }],
-      })),
+    (b: BillInput) =>
+      setState((s) => {
+        const now = Date.now();
+        if (!b.id) return { ...s, bills: [...s.bills, { ...b, id: uid(), updatedAt: now }] };
+        return {
+          ...s,
+          bills: s.bills.map((x) =>
+            x.id === b.id ? { ...x, ...b, id: x.id, updatedAt: x.amountCents !== b.amountCents ? now : x.updatedAt } : x,
+          ),
+        };
+      }),
     [],
   );
   const deleteBill = useCallback(
     (id: string) => setState((s) => ({ ...s, bills: s.bills.filter((x) => x.id !== id) })),
     [],
   );
-  const setBills = useCallback((bills: Bill[]) => setState((s) => ({ ...s, bills })), []);
+  const reviewBill = useCallback(
+    (id: string) =>
+      setState((s) => ({ ...s, bills: s.bills.map((x) => (x.id === id ? { ...x, reviewedAt: Date.now() } : x)) })),
+    [],
+  );
+  const markCheckin = useCallback(
+    (weekStart: number) =>
+      setState((s) =>
+        s.settings.checkins.includes(weekStart)
+          ? s
+          : { ...s, settings: { ...s.settings, checkins: [...s.settings.checkins, weekStart] } },
+      ),
+    [],
+  );
   const reset = useCallback(() => setState(DEFAULT_STATE), []);
 
   const value = useMemo(
@@ -101,10 +132,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       deleteExpense,
       saveBill,
       deleteBill,
-      setBills,
+      reviewBill,
+      markCheckin,
       reset,
     }),
-    [state, ready, pulse, updateSettings, addExpense, updateExpense, deleteExpense, saveBill, deleteBill, setBills, reset],
+    [state, ready, pulse, updateSettings, addExpense, updateExpense, deleteExpense, saveBill, deleteBill, reviewBill, markCheckin, reset],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

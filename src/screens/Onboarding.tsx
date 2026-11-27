@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BillsEditor } from '../components/BillsEditor';
 import { Mascot } from '../components/Mascot';
 import { FadeInUp } from '../components/motion';
-import { CurrencyPicker, PaydayPicker } from '../components/PlanFields';
+import { CurrencyPicker, PaySchedulePicker } from '../components/PlanFields';
 import { Button, Card, Field, Money } from '../components/ui';
 import { centsToInput, computeBudget, fmt, parseCents } from '../lib/budget';
 import { useStore } from '../store';
@@ -27,8 +27,8 @@ export function Onboarding() {
 
   const onContinue = () => {
     if (step === 1) updateSettings({ incomeCents: parseCents(income) });
-    if (step === 3) updateSettings({ savingsCents: parseCents(savings) });
-    if (step === STEPS - 1) updateSettings({ onboarded: true });
+    if (step === 2) updateSettings({ savingsCents: parseCents(savings) });
+    if (step === STEPS - 1) updateSettings({ onboarded: true, startedAt: Date.now() });
     else next();
   };
 
@@ -91,37 +91,31 @@ export function Onboarding() {
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           {step === 1 && (
             <>
-              <Text style={type.title}>What do you take home each month?</Text>
-              <Text style={styles.help}>After tax. A rough number is fine, and you can change it any time.</Text>
+              <Text style={type.title}>What do you take home each paycheck?</Text>
+              <Text style={styles.help}>After tax. Use a typical paycheck. You can change it any time.</Text>
               <Field
-                label="Monthly income"
+                label="Take-home pay per paycheck"
                 prefix={settings.currency}
                 value={income}
                 onChangeText={setIncome}
-                placeholder="3,000"
+                placeholder="1,600"
                 keyboardType="decimal-pad"
                 autoFocus
                 testID="income"
               />
+              <PaySchedulePicker value={settings.pay} onChange={(pay) => updateSettings({ pay })} />
               <CurrencyPicker value={settings.currency} onChange={(c) => updateSettings({ currency: c })} />
-              <PaydayPicker value={settings.payday} onChange={(d) => updateSettings({ payday: d })} />
             </>
           )}
           {step === 2 && (
             <>
-              <Text style={type.title}>Which bills come out every month?</Text>
+              <Text style={type.title}>Pay yourself first.</Text>
               <Text style={styles.help}>
-                These are set aside first, so your daily number only covers money you can actually spend.
+                Before any bill or purchase, decide what goes to future you. It comes off the top of every paycheck, so
+                your daily number never touches it. Even a little counts.
               </Text>
-              <BillsEditor />
-            </>
-          )}
-          {step === 3 && (
-            <>
-              <Text style={type.title}>Want to put some aside?</Text>
-              <Text style={styles.help}>Optional. Anything you save is kept out of your daily number.</Text>
               <Field
-                label="Save each month"
+                label="Paid to you, each paycheck"
                 prefix={settings.currency}
                 value={savings}
                 onChangeText={setSavings}
@@ -130,6 +124,36 @@ export function Onboarding() {
                 autoFocus
                 testID="savings"
               />
+              <View style={styles.quick}>
+                {[5, 10, 15].map((pct) => {
+                  const cents = Math.round((parseCents(income) * pct) / 100);
+                  return (
+                    <Pressable
+                      key={pct}
+                      testID={`save-${pct}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${pct} percent`}
+                      onPress={() => setSavings(centsToInput(cents))}
+                      style={[styles.quickChip, parseCents(savings) === cents && cents > 0 && styles.quickOn]}
+                    >
+                      <Text style={[styles.quickPct, parseCents(savings) === cents && cents > 0 && { color: '#fff' }]}>{pct}%</Text>
+                      <Text style={[styles.quickAmt, parseCents(savings) === cents && cents > 0 && { color: '#fff' }]}>
+                        {fmt(cents, settings.currency, { trim: true })}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </>
+          )}
+          {step === 3 && (
+            <>
+              <Text style={type.title}>Which bills come out every month?</Text>
+              <Text style={styles.help}>
+                Each bill is set aside from the paycheck it falls in, so your daily number only covers money you can
+                actually spend. Mark subscriptions so you can check them later.
+              </Text>
+              <BillsEditor />
             </>
           )}
           {step === 4 && (
@@ -150,11 +174,11 @@ export function Onboarding() {
                 </Text>
               </Card>
               <Card style={{ gap: 12 }}>
-                <Line label="Monthly income" value={fmt(settings.incomeCents, settings.currency, { trim: true })} />
-                <Line label="Bills" value={'-' + fmt(b.billsTotal, settings.currency, { trim: true })} />
-                <Line label="Savings" value={'-' + fmt(settings.savingsCents, settings.currency, { trim: true })} />
+                <Line label="This paycheck" value={fmt(settings.incomeCents, settings.currency, { trim: true })} />
+                <Line label="Paid to you first" value={'-' + fmt(settings.savingsCents, settings.currency, { trim: true })} />
+                <Line label="Bills before next payday" value={'-' + fmt(b.billsTotal, settings.currency, { trim: true })} />
                 <View style={{ height: 1, backgroundColor: colors.line }} />
-                <Line label="Free to spend this cycle" value={fmt(b.spendable, settings.currency, { trim: true })} bold />
+                <Line label="Free to spend this paycheck" value={fmt(b.spendable, settings.currency, { trim: true })} bold />
               </Card>
               {b.spendable <= 0 ? (
                 <Text style={[styles.help, { color: colors.coral }]}>
@@ -168,7 +192,7 @@ export function Onboarding() {
         <View style={styles.footer}>
           <Button
             testID="continue"
-            title={step === STEPS - 1 ? 'Start using Leftover' : step === 2 && state.bills.length === 0 ? 'Skip for now' : 'Continue'}
+            title={step === STEPS - 1 ? 'Start using Leftover' : step === 3 && state.bills.length === 0 ? 'Skip for now' : step === 2 && parseCents(savings) === 0 ? 'Not right now' : 'Continue'}
             onPress={onContinue}
             disabled={!canContinue}
           />
@@ -215,5 +239,18 @@ const styles = StyleSheet.create({
   progressFill: { height: 6, borderRadius: 3, backgroundColor: colors.ink },
   body: { padding: space.lg, gap: space.lg, paddingBottom: space.xl },
   help: { ...type.sub, fontSize: 16, lineHeight: 23, marginTop: -space.sm },
+  quick: { flexDirection: 'row', gap: space.sm },
+  quickChip: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderRadius: radius.md,
+    backgroundColor: colors.card,
+    borderWidth: 1.5,
+    borderColor: colors.line,
+  },
+  quickOn: { backgroundColor: colors.ink, borderColor: colors.ink },
+  quickPct: { fontSize: 16, fontWeight: '800', color: colors.ink },
+  quickAmt: { ...type.sub, fontSize: 13, marginTop: 2 },
   footer: { paddingHorizontal: space.lg, paddingBottom: space.md, paddingTop: space.sm },
 });

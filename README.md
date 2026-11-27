@@ -11,14 +11,28 @@ Logging a purchase is plus button, amount, done.
 
 ## How the number works
 
+Money runs from one payday to the next. Pay can be every other week, twice a month (the 15th and the last day), or once a month.
+
 ```
-free this cycle = monthly income - monthly bills - savings
-today's number  = (free this cycle - spent before today) / days until payday
-left today      = today's number - spent today
+free this paycheck = paycheck - paid to you first - bills due before next payday
+today's number     = (free this paycheck - spent before today) / days until payday
+left today         = today's number - spent today
 ```
 
 Underspending rolls forward across the remaining days. Overspending is absorbed the same way.
 The logic lives in `src/lib/budget.ts`.
+
+## Features from *Own or Be Owned*
+
+| Teaching | Feature | Where |
+| --- | --- | --- |
+| Pay yourself first | Savings step comes before bills in onboarding; "Paid to you first" card on Today | `src/screens/Onboarding.tsx`, `src/screens/Today.tsx` |
+| Surprise subscriptions | Subscription check: one at a time, keep or cancel, shows the daily boost | `src/screens/SubscriptionCheck.tsx` |
+| Financial Fridays | Weekly check-in with a streak, nudged on Today from Friday to Sunday | `src/screens/WeeklyCheckin.tsx` |
+| Thirteen-week cash flow | Looking ahead: what each of the next paychecks leaves after its bills | `src/screens/Insights.tsx` |
+| Days of cash | Your cushion: how many days your savings would cover | `src/screens/Insights.tsx` |
+| Three months side by side | Last three paychecks with your average | `src/screens/Insights.tsx` |
+| The seven cash leaks | Leak check: categories up two paychecks in a row, bills unchanged for a year | `src/screens/Insights.tsx` |
 
 ## Run it
 
@@ -44,7 +58,9 @@ npm run lint
 
 | Flow | Where |
 | --- | --- |
-| Onboarding: welcome, income + currency + payday, bills, savings, reveal | `src/screens/Onboarding.tsx` |
+| Onboarding: welcome, paycheck + pay schedule, pay yourself first, bills, reveal | `src/screens/Onboarding.tsx` |
+| Paycheck and payday editor, with calendar | `src/screens/PlanEditor.tsx`, `src/components/PlanFields.tsx` |
+| Bills and subscriptions, with due-date calendar | `src/screens/BillsScreen.tsx`, `src/components/BillsEditor.tsx` |
 | Today: left-today ring, cycle stats, today's spending, upcoming bills | `src/screens/Today.tsx` |
 | Add / edit / delete expense: keypad sheet with category chips | `src/screens/ExpenseEditor.tsx` |
 | History grouped by day | `src/screens/History.tsx` |

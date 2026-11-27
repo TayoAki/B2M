@@ -18,6 +18,10 @@ function RootStack() {
       <Stack.Protected guard={onboarded}>
         <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
         <Stack.Screen name="expense" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="plan" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="bills" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="audit" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="checkin" options={{ presentation: 'modal' }} />
       </Stack.Protected>
     </Stack>
   );

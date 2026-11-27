@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MascotSays, Mood } from '../components/Mascot';
 import { FadeInUp, useCountUp } from '../components/motion';
 import { ExpenseRow } from '../components/ExpenseRow';
 import { Ring } from '../components/Ring';
 import { Card, EmptyState, IconCircle, Label, Money } from '../components/ui';
-import { computeBudget, diffDays, fmt, longDate, ordinal, shortDate, startOfDay } from '../lib/budget';
+import { computeBudget, diffDays, fmt, longDate, paidToYou, shortDate, startOfDay, weekSummary } from '../lib/budget';
 import { useStore } from '../store';
 import { colors, radius, space, type } from '../theme';
 
@@ -52,7 +53,7 @@ export function Today() {
   const message =
     flash ??
     (b.leftCycle < 0
-      ? 'We are past this cycle\'s money. Let\'s keep it tiny until payday.'
+      ? 'This paycheck is spent. Let\'s keep it tiny until payday.'
       : over
         ? `Over by ${money(-b.leftToday)} today. No stress, tomorrow adjusts.`
         : b.spentToday === 0
@@ -63,23 +64,12 @@ export function Today() {
   const hero = over ? colors.coral : colors.lime;
   const ringValue = over ? b.allowanceToday : Math.max(0, b.leftToday);
 
-  const upcoming = bills
-    .map((bill) => {
-      const d = now.getDate();
-      const dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-      const due = Math.min(bill.day, dim);
-      const date =
-        due >= d
-          ? new Date(now.getFullYear(), now.getMonth(), due)
-          : new Date(
-              now.getFullYear(),
-              now.getMonth() + 1,
-              Math.min(bill.day, new Date(now.getFullYear(), now.getMonth() + 2, 0).getDate()),
-            );
-      return { bill, inDays: diffDays(now, date) };
-    })
-    .sort((a, z) => a.inDays - z.inDays)
-    .slice(0, 3);
+  const upcoming = b.due.filter((d) => d.date.getTime() >= todayStart);
+  const paid = paidToYou(state, now);
+  const week = weekSummary(state, now);
+  const weekend = now.getDay() === 5 || now.getDay() === 6 || now.getDay() === 0;
+  const subs = bills.filter((x) => x.kind === 'subscription');
+  const staleSubs = subs.filter((x) => !x.reviewedAt || now.getTime() - x.reviewedAt > 30 * 86400000);
 
   return (
     <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
@@ -112,7 +102,7 @@ export function Today() {
         <View style={[styles.pill, { backgroundColor: over ? 'rgba(232,84,62,0.22)' : 'rgba(200,241,105,0.16)' }]}>
           <Text style={[styles.pillText, { color: hero }]}>
             {b.leftCycle < 0
-              ? `You are ${fmt(-b.leftCycle, settings.currency, { trim: true })} over for this cycle`
+              ? `You are ${fmt(-b.leftCycle, settings.currency, { trim: true })} over for this paycheck`
               : over
                 ? `Tomorrow adjusts to ${fmt(b.tomorrowAllowance, settings.currency, { trim: true })}`
                 : b.daysLeft > 1
@@ -121,7 +111,7 @@ export function Today() {
           </Text>
         </View>
         <View style={styles.stats}>
-          <Stat label="Left this cycle" value={fmt(b.leftCycle, settings.currency, { trim: true })} />
+          <Stat label="Left this paycheck" value={fmt(b.leftCycle, settings.currency, { trim: true })} />
           <View style={styles.divider} />
           <Stat label="Payday" value={`${b.daysLeft} ${b.daysLeft === 1 ? 'day' : 'days'}`} />
           <View style={styles.divider} />
@@ -151,32 +141,120 @@ export function Today() {
         </Card>
       </FadeInUp>
 
+      <FadeInUp delay={140}>
+        <Pressable
+          testID="pay-first"
+          accessibilityRole="button"
+          accessibilityLabel="Pay yourself first"
+          onPress={() => router.push('/plan')}
+          style={({ pressed }) => [styles.payFirst, pressed && { opacity: 0.85 }]}
+        >
+          <View style={styles.payIcon}>
+            <Ionicons name="shield-checkmark" size={22} color={colors.ink} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[type.label, { color: colors.ink }]}>Paid to you first</Text>
+            {paid.perCheck > 0 ? (
+              <>
+                <Text style={styles.payValue}>{money(paid.perCheck)} this paycheck</Text>
+                <Text style={styles.paySub}>
+                  {money(paid.total)} set aside over {paid.checks} {paid.checks === 1 ? 'paycheck' : 'paychecks'}
+                </Text>
+              </>
+            ) : (
+              <>
+                <Text style={styles.payValue}>Nothing yet</Text>
+                <Text style={styles.paySub}>Set aside even a little from every paycheck, before anything else.</Text>
+              </>
+            )}
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.ink} />
+        </Pressable>
+      </FadeInUp>
+
+      {(weekend && !week.done) || (staleSubs.length > 0) ? (
+        <View style={{ gap: space.sm }}>
+          <Label>For you</Label>
+          {weekend && !week.done ? (
+            <Nudge
+              testID="nudge-checkin"
+              icon="calendar"
+              title="Your Friday check-in"
+              body={`Thirty seconds to look back at the week.${week.streak ? ` Keep your ${week.streak}-week streak.` : ''}`}
+              onPress={() => router.push('/checkin')}
+            />
+          ) : null}
+          {staleSubs.length > 0 ? (
+            <Nudge
+              testID="nudge-audit"
+              icon="cut-outline"
+              title="Check your subscriptions"
+              body={`${subs.length} ${subs.length === 1 ? 'subscription' : 'subscriptions'}, ${money(subs.reduce((t, x) => t + x.amountCents, 0) * 12)} a year. Still using them all?`}
+              onPress={() => router.push('/audit')}
+            />
+          ) : null}
+        </View>
+      ) : null}
+
       {upcoming.length > 0 ? (
         <View style={{ gap: space.sm }}>
-          <Label>Bills coming up</Label>
+          <Label>Bills before payday</Label>
           <Card style={{ paddingVertical: 4 }}>
-            {upcoming.map(({ bill, inDays }, i) => (
-              <View key={bill.id} style={[styles.billRow, i < upcoming.length - 1 && styles.border]}>
-                <IconCircle icon="receipt-outline" />
-                <View style={{ flex: 1 }}>
-                  <Text style={[type.body, { fontWeight: '600' }]}>{bill.name}</Text>
-                  <Text style={type.sub}>
-                    {inDays === 0 ? 'Due today' : inDays === 1 ? 'Due tomorrow' : `Due in ${inDays} days`} · the{' '}
-                    {ordinal(bill.day)}
-                  </Text>
+            {upcoming.map(({ bill, date }, i) => {
+              const inDays = diffDays(now, date);
+              return (
+                <View key={bill.id + date.getTime()} style={[styles.billRow, i < upcoming.length - 1 && styles.border]}>
+                  <IconCircle icon={bill.kind === 'subscription' ? 'repeat' : 'receipt-outline'} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[type.body, { fontWeight: '600' }]}>{bill.name}</Text>
+                    <Text style={type.sub}>
+                      {inDays === 0 ? 'Due today' : inDays === 1 ? 'Due tomorrow' : `Due in ${inDays} days`} · {shortDate(date)}
+                    </Text>
+                  </View>
+                  <Text style={styles.billAmount}>{money(bill.amountCents)}</Text>
                 </View>
-                <Text style={styles.billAmount}>{fmt(bill.amountCents, settings.currency, { trim: true })}</Text>
-              </View>
-            ))}
+              );
+            })}
           </Card>
-          <Text style={[type.sub, { fontSize: 13 }]}>Already set aside. Bills never come out of your daily number.</Text>
+          <Text style={[type.sub, { fontSize: 13 }]}>Already set aside from this paycheck. They never come out of your daily number.</Text>
         </View>
       ) : null}
 
       <Text style={styles.cycle}>
-        Cycle {shortDate(b.start)} to {shortDate(new Date(b.end.getTime() - 86400000))}
+        This paycheck runs {shortDate(b.start)} to {shortDate(new Date(b.end.getTime() - 86400000))} · next payday {shortDate(b.end)}
       </Text>
     </ScrollView>
+  );
+}
+
+function Nudge({
+  icon,
+  title,
+  body,
+  onPress,
+  testID,
+}: {
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  title: string;
+  body: string;
+  onPress: () => void;
+  testID?: string;
+}) {
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      onPress={onPress}
+      style={({ pressed }) => [styles.nudge, pressed && { opacity: 0.7 }]}
+    >
+      <IconCircle icon={icon} size={44} />
+      <View style={{ flex: 1 }}>
+        <Text style={[type.body, { fontWeight: '700' }]}>{title}</Text>
+        <Text style={[type.sub, { marginTop: 2 }]}>{body}</Text>
+      </View>
+      <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+    </Pressable>
   );
 }
 
@@ -217,5 +295,17 @@ const styles = StyleSheet.create({
   billRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 12 },
   border: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   billAmount: { fontSize: 17, fontWeight: '700', color: colors.ink, fontVariant: ['tabular-nums'] },
+  payFirst: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    backgroundColor: colors.lime,
+    borderRadius: radius.lg,
+    padding: space.md,
+  },
+  payIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.55)', alignItems: 'center', justifyContent: 'center' },
+  payValue: { fontSize: 18, fontWeight: '800', color: colors.ink, marginTop: 2 },
+  paySub: { fontSize: 13, color: colors.ink, opacity: 0.75, marginTop: 2 },
+  nudge: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.card, borderRadius: radius.lg, padding: space.md },
   cycle: { ...type.sub, fontSize: 13, textAlign: 'center' },
 });

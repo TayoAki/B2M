@@ -1,35 +1,24 @@
+import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Linking, Modal, Platform, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { Linking, Modal, Platform, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BillsEditor } from '../components/BillsEditor';
-import { CurrencyPicker, PaydayPicker } from '../components/PlanFields';
-import { Button, Card, Confirm, Field, Label, Row, SheetHeader } from '../components/ui';
+import { Button, Card, Confirm, Label, Row, SheetHeader } from '../components/ui';
 import { APP_NAME, APP_VERSION, PRIVACY_URL, SUPPORT_EMAIL } from '../config';
-import { centsToInput, computeBudget, fmt, ordinal, parseCents, toCsv } from '../lib/budget';
+import { computeBudget, describePay, fmt, toCsv } from '../lib/budget';
 import { useStore } from '../store';
 import { colors, space, type } from '../theme';
 
-type Sheet = null | 'plan' | 'bills' | 'privacy' | 'how';
+type Sheet = null | 'privacy' | 'how';
 
 export function Settings() {
-  const { state, updateSettings, reset } = useStore();
+  const { state, reset } = useStore();
   const { settings } = state;
   const b = computeBudget(state);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [confirm, setConfirm] = useState(false);
-  const [income, setIncome] = useState('');
-  const [savings, setSavings] = useState('');
   const [notice, setNotice] = useState('');
-
-  const openPlan = () => {
-    setIncome(centsToInput(settings.incomeCents));
-    setSavings(centsToInput(settings.savingsCents));
-    setSheet('plan');
-  };
-  const savePlan = () => {
-    updateSettings({ incomeCents: parseCents(income), savingsCents: parseCents(savings) });
-    setSheet(null);
-  };
+  const money = (c: number) => fmt(c, settings.currency, { trim: true });
+  const subs = state.bills.filter((x) => x.kind === 'subscription');
 
   const exportCsv = async () => {
     const csv = toCsv(state);
@@ -68,18 +57,39 @@ export function Settings() {
             <Row
               testID="row-plan"
               icon="wallet-outline"
-              title="Income and payday"
-              subtitle={`${fmt(settings.incomeCents, settings.currency, { trim: true })} a month · paid on the ${settings.payday === 31 ? 'last day' : ordinal(settings.payday)}`}
-              onPress={openPlan}
+              title="Paycheck and payday"
+              subtitle={`${money(settings.incomeCents)} per paycheck · ${describePay(settings.pay)}`}
+              onPress={() => router.push('/plan')}
             />
             <Row
               testID="row-bills"
               icon="receipt-outline"
-              title="Monthly bills"
-              subtitle={`${state.bills.length} ${state.bills.length === 1 ? 'bill' : 'bills'} · ${fmt(b.billsTotal, settings.currency, { trim: true })}`}
-              onPress={() => setSheet('bills')}
+              title="Bills and subscriptions"
+              subtitle={`${state.bills.length} ${state.bills.length === 1 ? 'item' : 'items'} · ${money(state.bills.reduce((s, x) => s + x.amountCents, 0))} a month`}
+              onPress={() => router.push('/bills')}
             />
             <Row icon="help-circle-outline" title="How your number is worked out" onPress={() => setSheet('how')} last />
+          </Card>
+        </View>
+
+        <View style={{ gap: space.sm }}>
+          <Label>Money habits</Label>
+          <Card style={{ paddingVertical: 4 }}>
+            <Row
+              testID="row-checkin"
+              icon="calendar-outline"
+              title="Weekly check-in"
+              subtitle="Thirty seconds every Friday"
+              onPress={() => router.push('/checkin')}
+            />
+            <Row
+              testID="row-audit"
+              icon="cut-outline"
+              title="Subscription check"
+              subtitle={subs.length ? `${subs.length} ${subs.length === 1 ? 'subscription' : 'subscriptions'}` : 'Nothing to check yet'}
+              onPress={() => router.push('/audit')}
+              last
+            />
           </Card>
         </View>
 
@@ -121,57 +131,29 @@ export function Settings() {
         </Text>
       </ScrollView>
 
-      <Modal visible={sheet === 'plan'} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setSheet(null)}>
-        <SafeAreaView style={styles.sheet}>
-          <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-            <SheetHeader title="Income and payday" onClose={() => setSheet(null)} />
-            <ScrollView contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled">
-              <Field label="Monthly income" prefix={settings.currency} value={income} onChangeText={setIncome} keyboardType="decimal-pad" placeholder="0" />
-              <Field label="Save each month" prefix={settings.currency} value={savings} onChangeText={setSavings} keyboardType="decimal-pad" placeholder="0" />
-              <CurrencyPicker value={settings.currency} onChange={(c) => updateSettings({ currency: c })} />
-              <PaydayPicker value={settings.payday} onChange={(d) => updateSettings({ payday: d })} />
-            </ScrollView>
-            <View style={styles.sheetFooter}>
-              <Button title="Save" onPress={savePlan} disabled={parseCents(income) <= 0} />
-            </View>
-          </KeyboardAvoidingView>
-        </SafeAreaView>
-      </Modal>
-
-      <Modal visible={sheet === 'bills'} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setSheet(null)}>
-        <SafeAreaView style={styles.sheet}>
-          <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-            <SheetHeader title="Monthly bills" onClose={() => setSheet(null)} />
-            <ScrollView contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled">
-              <Text style={[type.sub, { fontSize: 15, lineHeight: 22 }]}>
-                Bills are set aside before your daily number is worked out. Tap a bill to change or remove it.
-              </Text>
-              <BillsEditor />
-            </ScrollView>
-          </KeyboardAvoidingView>
-        </SafeAreaView>
-      </Modal>
-
       <Modal visible={sheet === 'how'} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setSheet(null)}>
         <SafeAreaView style={styles.sheet}>
           <SheetHeader title="How your number works" onClose={() => setSheet(null)} />
           <ScrollView contentContainerStyle={styles.sheetBody}>
             <Card style={{ gap: 12 }}>
-              <Line label="Monthly income" value={fmt(settings.incomeCents, settings.currency, { trim: true })} />
-              <Line label="Bills" value={'-' + fmt(b.billsTotal, settings.currency, { trim: true })} />
-              <Line label="Savings" value={'-' + fmt(settings.savingsCents, settings.currency, { trim: true })} />
-              <Line label="Spent so far this cycle" value={'-' + fmt(b.spentCycle - b.spentToday, settings.currency)} />
+              <Line label="This paycheck" value={money(settings.incomeCents)} />
+              <Line label="Paid to you first" value={'-' + money(settings.savingsCents)} />
+              <Line label="Bills before next payday" value={'-' + money(b.billsTotal)} />
+              <Line label="Spent so far this paycheck" value={'-' + fmt(b.spentCycle - b.spentToday, settings.currency)} />
               <View style={{ height: 1, backgroundColor: colors.line }} />
-              <Line label={`Split over ${b.daysLeft} ${b.daysLeft === 1 ? 'day' : 'days'} left`} value={fmt(b.allowanceToday, settings.currency) + ' today'} bold />
+              <Line
+                label={`Split over ${b.daysLeft} ${b.daysLeft === 1 ? 'day' : 'days'} left`}
+                value={fmt(b.allowanceToday, settings.currency) + ' today'}
+                bold
+              />
             </Card>
             <Text style={styles.para}>
-              Each morning Leftover takes what you have left for the cycle and divides it by the days until payday.
-              That is your number for the day.
+              Your money runs from one payday to the next. Leftover pays you first, then sets aside every bill that is due
+              before your next payday. What remains is split across the days until then. That is your number for the day.
             </Text>
             <Text style={styles.para}>
-              Spend less than your number and the difference is shared across the days that remain, so tomorrow goes
-              up a little. Spend more and the following days go down a little. You never have to move money between
-              categories.
+              Spend less than your number and the difference is shared across the days that remain, so tomorrow goes up a
+              little. Spend more and the following days go down a little.
             </Text>
             <Text style={styles.para}>
               Leftover is a planning aid. It does not connect to your bank and it does not provide financial advice.
@@ -187,8 +169,7 @@ export function Settings() {
             <Text style={type.h2}>We do not collect your data.</Text>
             <Text style={styles.para}>
               {APP_NAME} stores your income, bills and expenses on your device only. There is no account, no bank
-              connection, no advertising and no analytics or tracking. Nothing you enter is sent to us or to anyone
-              else.
+              connection, no advertising and no analytics or tracking. Nothing you enter is sent to us or to anyone else.
             </Text>
             <Text style={type.h2}>Export and deletion</Text>
             <Text style={styles.para}>
@@ -236,6 +217,5 @@ const styles = StyleSheet.create({
   footer: { ...type.sub, fontSize: 13, textAlign: 'center', lineHeight: 19 },
   sheet: { flex: 1, backgroundColor: colors.bg },
   sheetBody: { padding: space.md, gap: space.lg, paddingBottom: space.xl },
-  sheetFooter: { paddingHorizontal: space.md, paddingBottom: space.md, paddingTop: space.sm },
   para: { ...type.sub, fontSize: 16, lineHeight: 24, color: colors.ink, marginTop: -space.sm },
 });

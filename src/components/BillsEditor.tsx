@@ -1,12 +1,25 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Bill, centsToInput, fmt, ordinal, parseCents } from '../lib/budget';
+import { Bill, BillKind, centsToInput, fmt, nextDue, ordinal, parseCents, shortDate, startOfDay } from '../lib/budget';
+import { haptic } from '../lib/haptics';
 import { useStore } from '../store';
 import { colors, radius, space, type } from '../theme';
-import { Button, Card, Field, IconCircle, tap } from './ui';
+import { CalendarPicker } from './CalendarPicker';
+import { Button, Card, Field, IconCircle, Label, tap } from './ui';
 
-const SUGGESTIONS = ['Rent', 'Phone', 'Internet', 'Electricity', 'Insurance', 'Streaming', 'Gym', 'Loan'];
+const SUGGESTIONS: { name: string; kind: BillKind }[] = [
+  { name: 'Rent', kind: 'bill' },
+  { name: 'Phone', kind: 'bill' },
+  { name: 'Internet', kind: 'bill' },
+  { name: 'Electricity', kind: 'bill' },
+  { name: 'Insurance', kind: 'bill' },
+  { name: 'Car payment', kind: 'bill' },
+  { name: 'Streaming', kind: 'subscription' },
+  { name: 'Music', kind: 'subscription' },
+  { name: 'Gym', kind: 'subscription' },
+  { name: 'Cloud storage', kind: 'subscription' },
+];
 
 export function BillsEditor() {
   const { state, saveBill, deleteBill } = useStore();
@@ -14,51 +27,58 @@ export function BillsEditor() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
-  const [day, setDay] = useState('1');
+  const [due, setDue] = useState<Date | null>(null);
+  const [kind, setKind] = useState<BillKind>('bill');
   const [open, setOpen] = useState(false);
 
   const total = state.bills.reduce((s, b) => s + b.amountCents, 0);
-  const unused = SUGGESTIONS.filter((s) => !state.bills.some((b) => b.name.toLowerCase() === s.toLowerCase()));
-  const valid = name.trim().length > 0 && parseCents(amount) > 0;
+  const unused = SUGGESTIONS.filter((s) => !state.bills.some((b) => b.name.toLowerCase() === s.name.toLowerCase()));
+  const valid = name.trim().length > 0 && parseCents(amount) > 0 && !!due;
+  const sorted = [...state.bills].sort((a, z) => nextDue(a).getTime() - nextDue(z).getTime());
 
-  const startNew = (preset = '') => {
+  const startNew = (preset?: { name: string; kind: BillKind }) => {
     tap();
     setEditingId(null);
-    setName(preset);
+    setName(preset?.name ?? '');
+    setKind(preset?.kind ?? 'bill');
     setAmount('');
-    setDay('1');
+    setDue(null);
     setOpen(true);
   };
   const startEdit = (b: Bill) => {
     tap();
     setEditingId(b.id);
     setName(b.name);
+    setKind(b.kind);
     setAmount(centsToInput(b.amountCents));
-    setDay(String(b.day));
+    setDue(nextDue(b));
     setOpen(true);
   };
   const commit = () => {
-    const d = Math.min(31, Math.max(1, parseInt(day, 10) || 1));
-    saveBill({ id: editingId ?? undefined, name: name.trim(), amountCents: parseCents(amount), day: d });
+    if (!due) return;
+    saveBill({ id: editingId ?? undefined, name: name.trim(), amountCents: parseCents(amount), day: due.getDate(), kind });
+    haptic.success();
     setOpen(false);
   };
 
   return (
     <View style={{ gap: space.md }}>
-      {state.bills.length > 0 ? (
+      {sorted.length > 0 ? (
         <Card style={{ paddingVertical: 4 }}>
-          {state.bills.map((b, i) => (
+          {sorted.map((b, i) => (
             <Pressable
               key={b.id}
               accessibilityRole="button"
               accessibilityLabel={`Edit ${b.name}`}
               onPress={() => startEdit(b)}
-              style={[styles.bill, i < state.bills.length - 1 && styles.border]}
+              style={[styles.bill, i < sorted.length - 1 && styles.border]}
             >
-              <IconCircle icon="receipt-outline" />
+              <IconCircle icon={b.kind === 'subscription' ? 'repeat' : 'receipt-outline'} />
               <View style={{ flex: 1 }}>
                 <Text style={[type.body, { fontWeight: '600' }]}>{b.name}</Text>
-                <Text style={type.sub}>Every month on the {ordinal(b.day)}</Text>
+                <Text style={type.sub}>
+                  {b.kind === 'subscription' ? 'Subscription · ' : ''}Due the {ordinal(b.day)}, next {shortDate(nextDue(b))}
+                </Text>
               </View>
               <Text style={styles.billAmount}>{fmt(b.amountCents, currency, { trim: true })}</Text>
             </Pressable>
@@ -72,22 +92,44 @@ export function BillsEditor() {
 
       {open ? (
         <Card style={{ gap: space.md }}>
-          <Field label="Bill name" value={name} onChangeText={setName} placeholder="Rent" autoFocus={!name} maxLength={30} />
-          <View style={{ flexDirection: 'row', gap: space.sm }}>
-            <View style={{ flex: 2 }}>
-              <Field
-                label="Amount"
-                prefix={currency}
-                value={amount}
-                onChangeText={setAmount}
-                placeholder="0"
-                keyboardType="decimal-pad"
-                testID="bill-amount"
-              />
+          <Field label="Name" value={name} onChangeText={setName} placeholder="Rent" autoFocus={!name} maxLength={30} />
+          <Field
+            label="Amount each month"
+            prefix={currency}
+            value={amount}
+            onChangeText={setAmount}
+            placeholder="0"
+            keyboardType="decimal-pad"
+            testID="bill-amount"
+          />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {(['bill', 'subscription'] as const).map((k) => (
+              <Pressable
+                key={k}
+                testID={`bill-kind-${k}`}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: kind === k }}
+                onPress={() => {
+                  tap();
+                  setKind(k);
+                }}
+                style={[styles.kind, kind === k && styles.kindOn]}
+              >
+                <Ionicons name={k === 'bill' ? 'receipt-outline' : 'repeat'} size={16} color={kind === k ? '#fff' : colors.ink} />
+                <Text style={[styles.kindText, kind === k && { color: '#fff' }]}>{k === 'bill' ? 'Bill' : 'Subscription'}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <View style={{ gap: space.xs }}>
+            <Label>When is it next due?</Label>
+            <View style={styles.calWrap}>
+              <CalendarPicker testPrefix="bill-cal" selected={due} minDate={startOfDay(new Date())} onSelect={setDue} />
             </View>
-            <View style={{ flex: 1 }}>
-              <Field label="Day due" value={day} onChangeText={setDay} keyboardType="number-pad" maxLength={2} />
-            </View>
+            <Text style={[type.sub, { fontSize: 13 }]}>
+              {due
+                ? `Repeats every month on the ${ordinal(due.getDate())}.${due.getDate() > 28 ? ' In shorter months it is due on the last day.' : ''}`
+                : 'Tap the date it next comes out. It repeats every month after that.'}
+            </Text>
           </View>
           <View style={{ flexDirection: 'row', gap: space.sm }}>
             {editingId ? (
@@ -103,16 +145,22 @@ export function BillsEditor() {
             ) : (
               <Button title="Cancel" variant="ghost" style={{ flex: 1 }} onPress={() => setOpen(false)} />
             )}
-            <Button title="Save bill" style={{ flex: 1 }} disabled={!valid} onPress={commit} testID="save-bill" />
+            <Button title="Save" style={{ flex: 1 }} disabled={!valid} onPress={commit} testID="save-bill" />
           </View>
         </Card>
       ) : (
         <>
           <View style={styles.chips}>
             {unused.map((s) => (
-              <Pressable key={s} accessibilityRole="button" accessibilityLabel={`Add ${s}`} onPress={() => startNew(s)} style={styles.chip}>
+              <Pressable
+                key={s.name}
+                accessibilityRole="button"
+                accessibilityLabel={`Add ${s.name}`}
+                onPress={() => startNew(s)}
+                style={styles.chip}
+              >
                 <Ionicons name="add" size={16} color={colors.ink} />
-                <Text style={styles.chipText}>{s}</Text>
+                <Text style={styles.chipText}>{s.name}</Text>
               </Pressable>
             ))}
           </View>
@@ -140,4 +188,18 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
   },
   chipText: { fontSize: 14, fontWeight: '600', color: colors.ink },
+  kind: {
+    flex: 1,
+    flexDirection: 'row',
+    gap: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 44,
+    borderRadius: radius.pill,
+    borderWidth: 1.5,
+    borderColor: colors.line,
+  },
+  kindOn: { backgroundColor: colors.ink, borderColor: colors.ink },
+  kindText: { fontSize: 14, fontWeight: '700', color: colors.ink },
+  calWrap: { borderWidth: 1.5, borderColor: colors.line, borderRadius: radius.lg, overflow: 'hidden' },
 });
