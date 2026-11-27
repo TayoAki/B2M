@@ -7,6 +7,7 @@ import { DEFAULT_TOOLS, type Tools } from './lib/toolsData';
 import { DEFAULT_NOTIFY, type NotifyPrefs } from './lib/notifyData';
 import { markActive, markActiveFor, settle } from './lib/streak';
 import { DEFAULT_STREAK } from './lib/streakData';
+import { DEFAULT_PORTFOLIO, type Portfolio } from './lib/portfolioData';
 
 type BillInput = Pick<Bill, 'name' | 'amountCents' | 'day' | 'kind'> & { id?: string };
 
@@ -39,6 +40,7 @@ export function migrate(saved: Partial<AppState> & { settings?: Partial<Settings
     },
     streak: { ...DEFAULT_STREAK, ...saved.streak },
     notify: { ...DEFAULT_NOTIFY, ...saved.notify },
+    portfolio: { ...DEFAULT_PORTFOLIO, ...saved.portfolio },
   };
 }
 
@@ -67,6 +69,7 @@ type Store = {
   updateWishlist: (change: (list: WishItem[]) => WishItem[]) => void;
   /** Changes the money tools (debts, credit, giving, year plan, windfalls). */
   updateTools: (change: (t: Tools) => Tools) => void;
+  updatePortfolio: (change: (p: Portfolio) => Portfolio) => void;
   /** Marks today as a day you showed up, even if you spent nothing. */
   logNoSpend: () => void;
   updateNotify: (patch: Partial<NotifyPrefs>) => void;
@@ -228,6 +231,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     (change: (t: Tools) => Tools) => setState((s) => ({ ...s, tools: change(s.tools) })),
     [],
   );
+  const updatePortfolio = useCallback(
+    (change: (p: Portfolio) => Portfolio) => setState((s) => ({ ...s, portfolio: change(s.portfolio) })),
+    [],
+  );
   const logNoSpend = useCallback(() => {
     setPulse((n) => n + 1);
     setState((s) => ({ ...s, streak: markActive(s.streak) }));
@@ -265,6 +272,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       applyGoalPlan,
       updateWishlist,
       updateTools,
+      updatePortfolio,
       logNoSpend,
       updateNotify,
       celebrate,
@@ -272,7 +280,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       reset,
       restore,
     }),
-    [state, ready, pulse, lastAdded, updateSettings, addExpense, updateExpense, deleteExpense, saveBill, deleteBill, reviewBill, markCheckin, setGoal, decideRollover, applyGoalPlan, updateWishlist, updateTools, logNoSpend, updateNotify, celebrate, updateBusiness, reset, restore],
+    [state, ready, pulse, lastAdded, updateSettings, addExpense, updateExpense, deleteExpense, saveBill, deleteBill, reviewBill, markCheckin, setGoal, decideRollover, applyGoalPlan, updateWishlist, updateTools, updatePortfolio, logNoSpend, updateNotify, celebrate, updateBusiness, reset, restore],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

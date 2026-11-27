@@ -6,6 +6,7 @@ import { RouteSheet } from '../components/RouteSheet';
 import { IconCircle } from '../components/ui';
 import { fmt } from '../lib/budget';
 import { IconName } from '../lib/categories';
+import { portfolioSummary } from '../lib/portfolio';
 import { baseline, emergency, givingYear, utilization, yearProgress } from '../lib/tools';
 import { useStore } from '../store';
 import { colors, radius, space, type } from '../theme';
@@ -20,8 +21,10 @@ export function Toolkit() {
   const give = givingYear(state);
   const base = baseline(state);
   const credit = state.tools.credit;
+  const inv = { holdings: state.portfolio.holdings.length, total: portfolioSummary(state).total };
   const subs = state.bills.filter((b) => b.kind === 'subscription');
   const tools: { href: Href; icon: IconName; title: string; status: string; id: string }[] = [
+    { id: 'invest', href: '/invest', icon: 'trending-up-outline', title: 'Investing', status: inv.holdings ? `${money(inv.total)} · crypto live` : 'Track crypto, stocks and your 401(k)' },
     { id: 'year', href: '/year', icon: 'map-outline', title: 'Your year', status: y ? `Month ${y.month} · ${y.done} of ${y.total} steps` : 'A 12-month plan, one step at a time' },
     { id: 'split', href: '/split', icon: 'pie-chart-outline', title: 'Money plan', status: s.investCents ? `${money(s.investCents)} invested each paycheck` : '55 / 20 / 15 / 10' },
     { id: 'baseline', href: '/baseline', icon: 'calculator-outline', title: 'Your baseline', status: `${money(base.beforeTaxYear)} a year covers your plan` },

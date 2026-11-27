@@ -7,6 +7,7 @@ import { Ring } from '../components/Ring';
 import { Card, CategoryIcon, EmptyState, IconCircle, Label, Money } from '../components/ui';
 import { addDays, computeBudget, diffDays, findLeaks, fmt, lookAhead, recentCycles, runway, shortDate, startOfDay } from '../lib/budget';
 import { CATEGORIES, categoryById } from '../lib/categories';
+import { portfolioSummary } from '../lib/portfolio';
 import { useStore } from '../store';
 import { colors, space, type } from '../theme';
 
@@ -26,6 +27,8 @@ export function Insights() {
   const histMax = Math.max(1, ...history.map((c) => c.total));
   const done = history.filter((c) => !c.current && c.total > 0);
   const histAvg = done.length ? Math.round(done.reduce((t, c) => t + c.total, 0) / done.length) : 0;
+  const invSummary = portfolioSummary(state, now);
+  const inv = { holdings: state.portfolio.holdings.length, total: invSummary.total, gain: invSummary.gain };
   const leaks = findLeaks(state, now, (id) => categoryById(id).label);
 
   const { byCat, byDay } = (() => {
@@ -203,6 +206,31 @@ export function Insights() {
             One paycheck coming up has more bills than pay. Leave a little extra this time to cover it.
           </Text>
         ) : null}
+      </FadeInUp>
+
+      <FadeInUp delay={170} style={{ gap: space.sm }}>
+        <Label>Investing</Label>
+        <Pressable testID="open-invest" accessibilityRole="button" accessibilityLabel="Investing" onPress={() => router.push('/invest')}>
+          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+            <IconCircle icon="trending-up-outline" size={44} color={colors.accent} />
+            <View style={{ flex: 1 }}>
+              {inv.holdings ? (
+                <>
+                  <Text style={[type.body, { fontWeight: '800', fontSize: 20 }]}>{money(inv.total)}</Text>
+                  <Text style={type.sub}>
+                    {inv.gain !== null ? `${inv.gain >= 0 ? 'Up' : 'Down'} ${money(Math.abs(inv.gain))} on what you paid` : `${inv.holdings} ${inv.holdings === 1 ? 'holding' : 'holdings'}`}
+                  </Text>
+                </>
+              ) : (
+                <>
+                  <Text style={[type.body, { fontWeight: '700' }]}>Track what you own</Text>
+                  <Text style={type.sub}>Crypto with live prices, plus stocks and your 401(k).</Text>
+                </>
+              )}
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+          </Card>
+        </Pressable>
       </FadeInUp>
 
       <FadeInUp delay={180} style={{ gap: space.sm }}>

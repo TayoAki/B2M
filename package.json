@@ -39,7 +39,7 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "build:web": "expo export -p web",
-    "serve:web": "serve dist -s -l ${PORT:-3000}",
+    "serve:web": "node server.js",
     "lint": "expo lint"
   },
   "private": true

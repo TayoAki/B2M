@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GoalAutopilot } from '../components/GoalAutopilot';
 import { Loading } from '../components/Loading';
 import { NotificationBridge } from '../components/NotificationBridge';
+import { PriceBridge } from '../components/PriceBridge';
 import { StoreProvider, useStore } from '../store';
 import { colors } from '../theme';
 
@@ -17,6 +18,7 @@ function RootStack() {
     <>
       <NotificationBridge />
       <GoalAutopilot />
+      <PriceBridge />
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
       <Stack.Protected guard={!onboarded}>
         <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
@@ -46,6 +48,8 @@ function RootStack() {
         <Stack.Screen name="streak" options={{ presentation: 'modal' }} />
         <Stack.Screen name="remind" options={{ presentation: 'modal' }} />
         <Stack.Screen name="notifications" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="invest" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="holding" options={{ presentation: 'modal' }} />
       </Stack.Protected>
     </Stack>
     </>

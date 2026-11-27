@@ -75,6 +75,27 @@ Opens from Insights or Settings. Each tool's logic is in `src/lib/tools.ts`.
 - **Intensity:** gentle (one reminder), normal (plus a streak-at-risk nudge two hours later), relentless (adds a lunch check and an 11 PM last call). Also morning number, bills due tomorrow, Friday check-in, waiting list and come-back nudges, each with its own switch. Come-back nudges stop after two weeks.
 - **App Store:** reminders are opt-in, asked for in-app before the system prompt, and every type can be turned off. The plugin is set to local notifications only (`enableRemoteNotifications: false`), so no APNs entitlement is added.
 
+## Investing
+
+Track crypto, stocks and funds, and accounts like a 401(k) or IRA in one place (Money toolkit → Investing, or the Investing card on Insights).
+
+- **Crypto has live prices.** The app asks the price server for the coins you hold, in your currency, every few minutes while it is open. Only coin names and the currency are sent, never amounts. Coins under a cent keep their precision; stablecoins count as cash in your mix.
+- **Stocks and accounts are typed in.** You enter shares and today's price, or an account's value; the app nudges you after a month to update it.
+- **What you paid is optional.** Add it to see your gain per holding and overall.
+- **Ties into the plan.** It shows what your 55 / 20 / 15 / 10 plan has set aside to invest, Nia speaks up when crypto passes 10% of what you own, and a save goal can count your investments.
+- One value a day feeds the chart (1M, 3M, 1Y, All), kept on the phone.
+
+The math is in `src/lib/portfolio.ts`, the price calls in `src/lib/crypto.ts`.
+
+### Price server
+
+`server.js` serves the web build and two endpoints, with no dependencies beyond Node:
+
+- `GET /api/crypto/prices?ids=bitcoin,ethereum&vs=usd` returns prices and 24-hour change, cached for a minute per coin.
+- `GET /api/crypto/search?q=sol` returns matching coins, cached for an hour.
+
+Prices come from CoinGecko's public API. For more headroom set `COINGECKO_API_KEY` (a CoinGecko demo key) on the Railway service. The phone apps call the deployed server at `API_BASE` in `src/config.ts`; change it if you move the server.
+
 ## Data safety
 
 - **Back up everything** (Settings) writes one JSON file with all data and opens the share sheet. **Restore from a backup** is in Settings and on the welcome screen. `src/lib/backup.ts`
@@ -124,6 +145,8 @@ npm run build:web
 ```bash
 npm run serve:web
 ```
+
+This runs `server.js`, which serves the site and the crypto price endpoints on `PORT` (default 3000).
 
 ## Before you submit to the App Store
 

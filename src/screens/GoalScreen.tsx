@@ -264,7 +264,25 @@ function GoalDetail({ onEdit }: { onEdit: () => void }) {
           ) : (
             <Line label="Business profit" value={money(p.fromBusiness)} />
           )}
+          {g.kind === 'save' && g.countInvestments ? <Line label="Your investments today" value={money(p.fromInvesting)} /> : null}
           <Line label="Added by you" value={money(p.deposits)} />
+          {g.kind === 'save' && state.portfolio.holdings.length > 0 ? (
+            <View style={styles.countRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={[type.body, { fontWeight: '700' }]}>Count my investments</Text>
+                <Text style={[type.sub, { fontSize: 13 }]}>Adds what they are worth today, so it moves with the market.</Text>
+              </View>
+              <Switch
+                testID="goal-count-invest"
+                value={!!g.countInvestments}
+                onValueChange={(v) => {
+                  haptic.select();
+                  setGoal({ ...g, countInvestments: v });
+                }}
+                trackColor={{ true: colors.accent, false: colors.line }}
+              />
+            </View>
+          ) : null}
         </Card>
         {g.kind === 'make' && !state.business ? (
           <Button title="Set up business mode" variant="ghost" onPress={() => router.navigate('/business')} />
@@ -412,6 +430,7 @@ function Line({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
+  countRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: 10 },
   kind: { flex: 1, gap: 6, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line },
   kindOn: { backgroundColor: colors.strong, borderColor: colors.strong },
   kindTitle: { fontSize: 18, fontWeight: '800', color: colors.ink },

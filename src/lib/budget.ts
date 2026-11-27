@@ -3,6 +3,7 @@ import type { Goal } from './goal';
 import { DEFAULT_TOOLS, type Tools } from './toolsData';
 import { DEFAULT_STREAK, type StreakState } from './streakData';
 import { DEFAULT_NOTIFY, type NotifyPrefs } from './notifyData';
+import { DEFAULT_PORTFOLIO, type Portfolio } from './portfolioData';
 
 /** How often money comes in. Income and savings are amounts per paycheck. */
 export type PaySchedule =
@@ -54,6 +55,7 @@ export type WishItem = {
   toGoal?: boolean;
 };
 export type AppState = {
+  portfolio: Portfolio;
   settings: Settings;
   bills: Bill[];
   expenses: Expense[];
@@ -67,6 +69,7 @@ export type AppState = {
 };
 
 export const DEFAULT_STATE: AppState = {
+  portfolio: DEFAULT_PORTFOLIO,
   settings: {
     currency: '$',
     incomeCents: 0,

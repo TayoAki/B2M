@@ -1,5 +1,6 @@
 import { addDays, AppState, billsIn, computeBudget, cycleBounds, diffDays, startOfDay } from './budget';
 import { businessMetrics } from './business';
+import { portfolioSummary } from './portfolio';
 
 /** Save: put money aside from your paychecks. Make: earn it, mostly from business profit. */
 export type GoalKind = 'save' | 'make';
@@ -19,6 +20,8 @@ export type Goal = {
   /** Start of the pay cycle last adjusted, so it happens once per payday. */
   adjustedCycle?: number;
   lastAdjust?: { from: number; to: number; ts: number; seen: boolean };
+  /** Save goals: add what your investments are worth today. */
+  countInvestments?: boolean;
 };
 
 /** Pay cycles from the one containing `from` up to today's (included or not). */
@@ -58,7 +61,8 @@ export function goalProgress(state: AppState, now: Date = new Date()) {
   } else if (state.business) {
     fromBusiness = Math.max(0, businessMetrics(state.business, g.startedAt).profit);
   }
-  const total = g.startCents + deposits + fromPay + fromBusiness;
+  const fromInvesting = g.kind === 'save' && g.countInvestments ? portfolioSummary(state, now).total : 0;
+  const total = g.startCents + deposits + fromPay + fromBusiness + fromInvesting;
   const remaining = Math.max(0, g.targetCents - total);
   const deadline = new Date(g.deadline);
   const daysLeft = Math.max(0, diffDays(now, deadline));
@@ -75,6 +79,7 @@ export function goalProgress(state: AppState, now: Date = new Date()) {
     pct: Math.min(1, total / Math.max(1, g.targetCents)),
     fromPay,
     fromBusiness,
+    fromInvesting,
     deposits,
     daysLeft,
     paychecksLeft,
