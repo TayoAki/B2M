@@ -9,6 +9,7 @@ import { Ring } from '../components/Ring';
 import { Card, EmptyState, IconCircle, Label, Money } from '../components/ui';
 import { computeBudget, diffDays, fmt, longDate, paidToYou, shortDate, startOfDay, weekSummary } from '../lib/budget';
 import { goalProgress } from '../lib/goal';
+import { yearProgress } from '../lib/tools';
 import { useStore } from '../store';
 import { colors, radius, space, type } from '../theme';
 
@@ -73,6 +74,7 @@ export function Today() {
   const staleSubs = subs.filter((x) => !x.reviewedAt || now.getTime() - x.reviewedAt > 30 * 86400000);
   const waiting = state.wishlist.filter((w) => w.status === 'waiting');
   const readyToDecide = waiting.filter((w) => w.addedAt + w.waitHours * 3600000 <= now.getTime());
+  const year = yearProgress(state, now);
 
   return (
     <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
@@ -187,7 +189,7 @@ export function Today() {
         </Pressable>
       </FadeInUp>
 
-      {(weekend && !week.done) || staleSubs.length > 0 || waiting.length > 0 ? (
+      {(weekend && !week.done) || staleSubs.length > 0 || waiting.length > 0 || !!year?.nextTask ? (
         <View style={{ gap: space.sm }}>
           <Label>For you</Label>
           {weekend && !week.done ? (
@@ -206,6 +208,15 @@ export function Today() {
               title="Check your subscriptions"
               body={`${subs.length} ${subs.length === 1 ? 'subscription' : 'subscriptions'}, ${money(subs.reduce((t, x) => t + x.amountCents, 0) * 12)} a year. Still using them all?`}
               onPress={() => router.push('/audit')}
+            />
+          ) : null}
+          {year?.nextTask ? (
+            <Nudge
+              testID="nudge-year"
+              icon="map-outline"
+              title={`Month ${year.month} of your year`}
+              body={`${year.current.title}. Next: ${year.nextTask.title.toLowerCase()}.`}
+              onPress={() => router.push('/year')}
             />
           ) : null}
           {waiting.length > 0 ? (

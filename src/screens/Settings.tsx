@@ -76,6 +76,13 @@ export function Settings() {
           <Label>Money habits</Label>
           <Card style={{ paddingVertical: 4 }}>
             <Row
+              testID="row-tools"
+              icon="construct-outline"
+              title="Money toolkit"
+              subtitle="Debts, credit, emergency fund, giving, your year"
+              onPress={() => router.push('/tools')}
+            />
+            <Row
               testID="row-split"
               icon="pie-chart-outline"
               title="Money plan"

@@ -29,6 +29,14 @@ function RootStack() {
         <Stack.Screen name="split" options={{ presentation: 'modal' }} />
         <Stack.Screen name="ready" options={{ presentation: 'modal' }} />
         <Stack.Screen name="wait" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="tools" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="year" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="debts" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="credit" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="emergency" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="giving" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="baseline" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="windfall" options={{ presentation: 'modal' }} />
       </Stack.Protected>
     </Stack>
   );

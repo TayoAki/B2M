@@ -47,6 +47,20 @@ The EYL thesis of wealth is: raise income, lower expenses, invest the difference
 - **Ready to go full-time?** Six checks: profit covers your cost of living, three steady months, six months of cushion, customers keep finding you, health coverage and a plan B. `src/screens/Readiness.tsx`, `readiness()` in `src/lib/business.ts`
 - **Waiting list:** park a purchase for 48 or 72 hours, then buy it or skip it. Skipped money can go toward your goal. `src/screens/WaitList.tsx`
 
+### Money toolkit
+
+Opens from Insights or Settings. Each tool's logic is in `src/lib/tools.ts`.
+
+| Tool | What it does | Screen |
+| --- | --- | --- |
+| Your year | Twelve-month EYL plan in six phases; steps tick off from your data where possible | `src/screens/YearPlan.tsx` |
+| Your baseline | The yearly income your life and goals need, worked backward, with a tax estimate | `src/screens/BaselineScreen.tsx` |
+| Emergency fund | Months of living costs covered, with 1, 3 and 6 month milestones | `src/screens/EmergencyScreen.tsx` |
+| Debts | Highest interest first, anything over 10% flagged, payoff time and interest at the minimum | `src/screens/DebtsScreen.tsx` |
+| Credit habits | Score tracking, card utilisation, five habits and what goes into a score | `src/screens/CreditScreen.tsx` |
+| Sharing | Yearly giving limit, requests you sleep on for a day, loans treated as gifts | `src/screens/GivingScreen.tsx` |
+| Windfall plan | Pause 30 days, set aside tax, pay high-interest debt, top up the emergency fund, split the rest by your plan | `src/screens/WindfallScreen.tsx` |
+
 ## Run it
 
 ```bash

@@ -151,6 +151,21 @@ export function Insights() {
         </>
       )}
       <Pressable
+        testID="open-tools"
+        accessibilityRole="button"
+        accessibilityLabel="Money toolkit"
+        onPress={() => router.push('/tools')}
+        style={({ pressed }) => [styles.link, { backgroundColor: colors.lime }, pressed && { opacity: 0.7 }]}
+      >
+        <IconCircle icon="construct-outline" size={40} />
+        <View style={{ flex: 1 }}>
+          <Text style={[type.body, { fontWeight: '700' }]}>Money toolkit</Text>
+          <Text style={[type.sub, { color: colors.ink }]}>Debts, credit, emergency fund, your year and more</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={colors.ink} />
+      </Pressable>
+
+      <Pressable
         testID="open-checkin"
         accessibilityRole="button"
         accessibilityLabel="Weekly check-in"
@@ -228,7 +243,7 @@ export function Insights() {
                   />
                 </View>
                 <Text style={[type.sub, { fontSize: 13 }]}>
-                  {cushion.days >= cushion.goal ? 'Three months covered. Strong.' : `${cushion.goal - cushion.days} days to a three-month cushion`}
+                  {cushion.days >= cushion.goal ? 'Six months covered. Strong.' : cushion.days >= 90 ? `Three months covered. ${cushion.goal - cushion.days} days to six.` : `${cushion.goal - cushion.days} days to a six-month cushion`}
                 </Text>
               </>
             ) : (

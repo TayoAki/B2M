@@ -1,0 +1,65 @@
+import { Ionicons } from '@expo/vector-icons';
+import { router, type Href } from 'expo-router';
+import React from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { RouteSheet } from '../components/RouteSheet';
+import { IconCircle } from '../components/ui';
+import { fmt } from '../lib/budget';
+import { IconName } from '../lib/categories';
+import { baseline, emergency, givingYear, utilization, yearProgress } from '../lib/tools';
+import { useStore } from '../store';
+import { colors, radius, space, type } from '../theme';
+
+export function Toolkit() {
+  const { state } = useStore();
+  const money = (c: number) => fmt(Math.round(c / 100) * 100, state.settings.currency, { trim: true });
+  const s = state.settings;
+  const y = yearProgress(state);
+  const e = emergency(state);
+  const debt = state.tools.debts.reduce((t, d) => t + d.balanceCents, 0);
+  const give = givingYear(state);
+  const base = baseline(state);
+  const credit = state.tools.credit;
+  const tools: { href: Href; icon: IconName; title: string; status: string; id: string }[] = [
+    { id: 'year', href: '/year', icon: 'map-outline', title: 'Your year', status: y ? `Month ${y.month} · ${y.done} of ${y.total} steps` : 'A 12-month plan, one step at a time' },
+    { id: 'split', href: '/split', icon: 'pie-chart-outline', title: 'Money plan', status: s.investCents ? `${money(s.investCents)} invested each paycheck` : '55 / 20 / 15 / 10' },
+    { id: 'baseline', href: '/baseline', icon: 'calculator-outline', title: 'Your baseline', status: `${money(base.beforeTaxYear)} a year covers your plan` },
+    { id: 'emergency', href: '/emergency', icon: 'umbrella-outline', title: 'Emergency fund', status: `${e.months.toFixed(1)} of 6 months covered` },
+    { id: 'debts', href: '/debts', icon: 'card-outline', title: 'Debts', status: debt ? `${money(debt)} to pay off` : 'List what you owe' },
+    { id: 'credit', href: '/credit', icon: 'speedometer-outline', title: 'Credit habits', status: credit.scores.length ? `Score ${credit.scores[credit.scores.length - 1].score}` : credit.limitCents ? `${Math.round(utilization(state) * 100)}% of limits used` : 'Five habits that move your score' },
+    { id: 'giving', href: '/giving', icon: 'gift-outline', title: 'Sharing', status: give.limit ? `${money(Math.max(0, give.left))} left to give this year` : 'Set a giving limit' },
+    { id: 'windfall', href: '/windfall', icon: 'cash-outline', title: 'Windfall plan', status: 'Bonus or refund? Give it a job first' },
+    { id: 'wait', href: '/wait', icon: 'hourglass-outline', title: 'Waiting list', status: `${state.wishlist.filter((w) => w.status === 'waiting').length} waiting` },
+  ];
+  return (
+    <RouteSheet title="Money toolkit">
+      <Text style={[type.sub, { fontSize: 15, lineHeight: 22 }]}>
+        Tools from You Deserve to Be Rich for earning more, owing less and keeping more of it.
+      </Text>
+      <View style={styles.grid}>
+        {tools.map((t) => (
+          <Pressable
+            key={t.id}
+            testID={`tool-${t.id}`}
+            accessibilityRole="button"
+            accessibilityLabel={t.title}
+            onPress={() => router.push(t.href)}
+            style={({ pressed }) => [styles.tile, pressed && { opacity: 0.75 }]}
+          >
+            <IconCircle icon={t.icon} size={42} />
+            <Text style={[type.body, { fontWeight: '800' }]}>{t.title}</Text>
+            <Text style={[type.sub, { fontSize: 13 }]} numberOfLines={2}>
+              {t.status}
+            </Text>
+            <Ionicons name="arrow-forward" size={16} color={colors.faint} style={{ position: 'absolute', right: 12, top: 14 }} />
+          </Pressable>
+        ))}
+      </View>
+    </RouteSheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  tile: { width: '48.5%', backgroundColor: colors.card, borderRadius: radius.lg, padding: space.md, gap: 6, minHeight: 140 },
+});

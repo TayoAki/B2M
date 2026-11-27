@@ -1,5 +1,6 @@
 import type { Business } from './business';
 import type { Goal } from './goal';
+import { DEFAULT_TOOLS, type Tools } from './toolsData';
 
 /** How often money comes in. Income and savings are amounts per paycheck. */
 export type PaySchedule =
@@ -50,6 +51,7 @@ export type AppState = {
   wishlist: WishItem[];
   goal: Goal | null;
   business: Business | null;
+  tools: Tools;
 };
 
 export const DEFAULT_STATE: AppState = {
@@ -71,6 +73,7 @@ export const DEFAULT_STATE: AppState = {
   wishlist: [],
   goal: null,
   business: null,
+  tools: DEFAULT_TOOLS,
 };
 
 const DAY = 86400000;
@@ -259,14 +262,23 @@ export function paidToYou(state: AppState, now: Date = new Date()) {
 /** Days the cushion would cover at the current cost of living. */
 export function runway(state: AppState, now: Date = new Date()) {
   const monthlyBills = state.bills.reduce((s, b) => s + b.amountCents, 0);
-  const cycles = recentCycles(state, now, 3);
-  const spent = cycles.reduce((s, c) => s + c.total, 0);
-  const days = cycles.reduce((s, c) => s + (c.current ? Math.max(1, diffDays(c.start, now) + 1) : c.days), 0);
+  // Only count days since tracking began, so paychecks before the user started don't read as $0 spent.
+  const firstExpense = state.expenses.reduce((m, e) => Math.min(m, e.ts), Infinity);
+  const began = startOfDay(Math.min(state.settings.startedAt || now.getTime(), firstExpense));
+  const cycles = recentCycles(state, now, 3).filter((c) => c.end > began);
+  // Giving is budgeted separately under sharing, so it is not a living cost.
+  const spent = cycles.reduce((s, c) => s + c.total - (c.byCat.get('giving') ?? 0), 0);
+  const days = cycles.reduce((s, c) => {
+    const from = c.start > began ? c.start : began;
+    return s + Math.max(1, c.current ? diffDays(from, now) + 1 : diffDays(from, c.end));
+  }, 0);
   const b = computeBudget(state, now);
-  const dailySpend = spent > 0 ? spent / days : Math.max(0, b.baseDaily);
+  const planned = Math.max(0, b.baseDaily);
+  // Under a week of history is too little to trust, so blend it with the planned daily number.
+  const dailySpend = spent <= 0 ? planned : days >= 7 ? spent / days : (spent + planned * (7 - days)) / 7;
   const dailyCost = monthlyBills / 30.44 + dailySpend;
   const covered = dailyCost > 0 ? Math.floor(state.settings.cushionCents / dailyCost) : 0;
-  return { dailyCost: Math.round(dailyCost), days: covered, goal: 90 };
+  return { dailyCost: Math.round(dailyCost), days: covered, goal: 180 };
 }
 
 /** What the next few paychecks look like once their bills and savings are taken out. */
