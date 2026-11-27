@@ -1,0 +1,152 @@
+// What to tell a customer, and when. Square sends events to the WordPress plugin, which
+// forwards them here; each is matched to the phone that placed the order (or, for invoices,
+// to phones whose purchases were paid by that Square customer).
+import { sendPush } from './push.mjs';
+import * as db from './state.mjs';
+import * as square from './square.mjs';
+
+export const KINDS = ['reminders', 'orders', 'offers'];
+
+let pushImpl = sendPush;
+/** For tests. */
+export function usePush(f) {
+  pushImpl = f;
+}
+
+/** Sends to the given phones, honouring each phone's choices for this kind of message. */
+export async function notify(devices, kind, { title, body, data }) {
+  const to = devices.filter((d) => d.token && d.prefs?.[kind]);
+  if (!to.length) return { sent: 0, failed: 0 };
+  return pushImpl(
+    to.map((d) => ({ to: d.token, title, body, data: data || {} })),
+    { onDead: db.dropToken },
+  );
+}
+
+const itemNames = (order) => {
+  const names = (order?.line_items || []).map((l) => l.name).filter(Boolean);
+  return names.length ? names.join(', ') : 'your order';
+};
+
+/** Plain-language status for an order, from Square's order and fulfillment states. */
+export function statusOf(order) {
+  if (!order) return { label: 'Processing', tone: 'info' };
+  if (order.state === 'CANCELED') return { label: 'Cancelled', tone: 'warn' };
+  const f = order.fulfillments?.[0];
+  const shipped = f?.type === 'SHIPMENT';
+  if (f?.state === 'COMPLETED' || order.state === 'COMPLETED') return { label: shipped ? 'Shipped' : 'Collected', tone: 'good' };
+  if (f?.state === 'PREPARED') return { label: shipped ? 'Packed, shipping soon' : 'Ready for pickup', tone: 'good' };
+  if (order.state === 'OPEN') return { label: 'Paid, being prepared', tone: 'info' };
+  if (order.state === 'DRAFT') return { label: 'Not paid yet', tone: 'muted' };
+  return { label: 'Processing', tone: 'info' };
+}
+
+async function tellOwner(orderId, kind, message) {
+  const o = db.getOrder(orderId);
+  if (!o) return false;
+  if (!db.markNotified(orderId, kind)) return false; // already told them this
+  const device = db.getDevice(o.installId);
+  if (!device) return false;
+  await notify([{ id: o.installId, ...device }], 'orders', { ...message, data: { url: '/orders', orderId } });
+  return true;
+}
+
+/** Handles one Square webhook event. Returns what it did, for logging. */
+export async function handleSquareEvent(event) {
+  if (!event || typeof event !== 'object') return 'ignored';
+  if (!db.firstTime(event.event_id)) return 'duplicate';
+  const obj = event.data?.object || {};
+
+  switch (event.type) {
+    case 'payment.created':
+    case 'payment.updated': {
+      const p = obj.payment;
+      if (!p?.order_id || p.status !== 'COMPLETED') return 'ignored';
+      const mine = db.getOrder(p.order_id);
+      if (!mine) return 'not_ours';
+      if (p.customer_id) db.linkCustomer(mine.installId, p.customer_id);
+      const store = mine.delivery ? null : mine.locationName;
+      const sent = await tellOwner(p.order_id, 'paid', {
+        title: 'Order confirmed',
+        body: `Thank you. We have your order for ${mine.itemName}.${store ? ` We'll tell you when it's ready to collect at ${store}.` : " We'll tell you when it ships."}`,
+      });
+      return sent ? 'paid' : 'already';
+    }
+    case 'order.fulfillment.updated': {
+      const u = obj.order_fulfillment_updated;
+      const mine = u?.order_id && db.getOrder(u.order_id);
+      if (!mine) return 'not_ours';
+      const states = (u.fulfillment_update || []).map((f) => f.new_state);
+      if (states.includes('PREPARED')) {
+        return (await tellOwner(u.order_id, 'prepared', mine.delivery
+          ? { title: 'Packed and nearly on its way', body: `${mine.itemName} is packed and ships soon.` }
+          : { title: 'Ready for pickup', body: `${mine.itemName} is ready to collect at ${mine.locationName}.` })) ? 'prepared' : 'already';
+      }
+      if (states.includes('COMPLETED')) {
+        return (await tellOwner(u.order_id, 'completed', mine.delivery
+          ? { title: 'Your order has shipped', body: `${mine.itemName} is on its way.` }
+          : { title: 'Collected', body: `Enjoy your ${mine.itemName}. Thank you for shopping with Nyoni Couture.` })) ? 'completed' : 'already';
+      }
+      if (states.includes('CANCELED')) {
+        return (await tellOwner(u.order_id, 'canceled', { title: 'Order cancelled', body: `Your order for ${mine.itemName} was cancelled. Contact us if you have questions.` })) ? 'canceled' : 'already';
+      }
+      return 'ignored';
+    }
+    case 'order.updated': {
+      const u = obj.order_updated;
+      const mine = u?.order_id && db.getOrder(u.order_id);
+      if (!mine) return 'not_ours';
+      if (u.state === 'CANCELED') {
+        return (await tellOwner(u.order_id, 'canceled', { title: 'Order cancelled', body: `Your order for ${mine.itemName} was cancelled. Contact us if you have questions.` })) ? 'canceled' : 'already';
+      }
+      return 'ignored';
+    }
+    case 'invoice.published':
+    case 'invoice.payment_made': {
+      const inv = obj.invoice;
+      const customerId = inv?.primary_recipient?.customer_id;
+      const devices = customerId ? db.devicesForCustomer(customerId) : [];
+      if (!devices.length) return 'not_ours';
+      const num = inv.invoice_number ? ` #${inv.invoice_number}` : '';
+      const message = event.type === 'invoice.published'
+        ? { title: 'New invoice from Nyoni Couture', body: `Invoice${num} is ready to view and pay.` }
+        : { title: 'Payment received', body: `Thank you. We've received your payment for invoice${num}.` };
+      await notify(devices, 'orders', { ...message, data: inv.public_url ? { link: inv.public_url } : {} });
+      return event.type;
+    }
+    default:
+      return 'ignored';
+  }
+}
+
+/** Orders placed from this phone, with live status from Square. */
+export async function ordersForInstall(installId) {
+  const mine = db.ordersFor(installId);
+  if (!mine.length) return [];
+  let live = [];
+  try {
+    live = await square.getOrders(mine.map((o) => o.id));
+  } catch {
+    // Show what we know if Square is unreachable.
+  }
+  const byId = Object.fromEntries(live.map((o) => [o.id, o]));
+  return mine
+    .map((o) => {
+      const sq = byId[o.id];
+      // An unpaid checkout the customer abandoned is not worth listing.
+      if (sq?.state === 'DRAFT' && Date.now() - Date.parse(o.createdAt) > 60 * 60 * 1000) return null;
+      return {
+        id: o.id,
+        createdAt: o.createdAt,
+        itemName: o.itemName,
+        variationName: o.variationName,
+        image: o.image || null,
+        store: o.delivery ? null : o.locationName,
+        delivery: !!o.delivery,
+        total: sq?.total_money?.amount > 0 ? sq.total_money.amount : o.price,
+        status: statusOf(sq),
+        checkoutUrl: sq?.state === 'DRAFT' ? o.checkoutUrl : null,
+      };
+    })
+    .filter(Boolean);
+}

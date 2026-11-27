@@ -51,6 +51,14 @@
           "resizeMode": "contain",
           "backgroundColor": "#0B0B0C"
         }
+      ],
+      "expo-web-browser",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#C4A46A"
+        }
       ]
     ]
   }

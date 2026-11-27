@@ -30,6 +30,21 @@ export const privacy: Section[] = [
     ],
   },
   {
+    title: 'Notifications',
+    body: [
+      'If you turn notifications on, your phone gives us a push token (an address for sending notifications, not your phone number). Our server keeps it with a random ID for this install of the app and the kinds of message you chose: order updates, reminders, and new arrivals and offers. Offers are only sent if you switch them on, and you can switch any of them off in Settings at any time.',
+      'Reminders, such as re-measuring every six months, are scheduled on your phone and do not use our server.',
+      'Notifications are delivered through Expo and Apple or Google, who see only the message being sent.',
+    ],
+  },
+  {
+    title: 'Shopping',
+    body: [
+      'The shop shows Nyoni Couture products and stock from our Square account. When you buy, you pay on Square’s secure checkout page; we never see your card details. Square’s privacy policy covers the information you give at checkout.',
+      'Our server records which orders were placed from this install of the app, so it can show them under My orders and send updates. When an order is paid, Square tells us which Square customer paid, and we remember that link so invoices from Nyoni Couture can reach the same phone.',
+    ],
+  },
+  {
     title: 'Tailor checks',
     body: [
       'To make the scan more accurate, Nyoni Couture tailors can compare a scan with a tape measure. This only happens when a tailor enters a staff code and you agree on the screen. It sends your scan readings, the tape measurements, your height, weight, fit preference and best-fitting sizes to our server, where they are stored to tune the scan. It never includes photos, your name or contact details.',
@@ -38,13 +53,13 @@ export const privacy: Section[] = [
   {
     title: 'Sharing',
     body: [
-      'We do not sell or share your data with advertisers or data brokers. Data leaves your phone only for the scan described above, or when you choose to share your size card or a design using your phone\'s share sheet.',
+      'We do not sell or share your data with advertisers or data brokers. Data leaves your phone only for the scan, notifications and shopping described above, or when you choose to share your size card or a design using your phone\'s share sheet.',
     ],
   },
   {
     title: 'Deleting your data',
     body: [
-      'Open Settings and tap "Delete all my data" to erase everything the app has stored. Deleting the app does the same. Apart from tailor checks you agreed to, nothing is kept on our servers. Tailor-check records are not linked to your name or phone; to have one removed, contact us with the date and time of your fitting.',
+      'Open Settings and tap "Delete all my data" to erase everything the app has stored. Deleting the app does the same. Deleting your data also removes this phone’s notification settings and order links from our server. Orders you paid for remain with Nyoni Couture, as needed for sales records. Tailor-check records are not linked to your name or phone; to have one removed, contact us with the date and time of your fitting.',
     ],
   },
   {
@@ -70,7 +85,7 @@ export const terms: Section[] = [
     title: 'Sizes are estimates',
     body: [
       'Measurements from photos, and from height and weight, are estimates. Sizing also varies between brands. Check a brand\'s own size chart, and confirm measurements with a tape or a tailor before placing a made-to-measure or non-returnable order.',
-      'The app does not sell suits and is not responsible for purchases you make elsewhere.',
+      'Purchases in the app are sales by Nyoni Couture, paid through Square, and are covered by Nyoni Couture’s store policies on returns and alterations. Stock shown in the app is updated every few minutes and may change before you pay.',
     ],
   },
   {

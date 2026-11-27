@@ -17,6 +17,7 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: c.paper },
       }}>
       <Tabs.Screen name="index" options={{ title: 'My sizes', tabBarIcon: ({ color }) => <TabIcon name="sizes" color={String(color)} /> }} />
+      <Tabs.Screen name="shop" options={{ title: 'Shop', tabBarIcon: ({ color }) => <TabIcon name="shop" color={String(color)} /> }} />
       <Tabs.Screen name="build" options={{ title: 'Build a suit', tabBarIcon: ({ color }) => <TabIcon name="build" color={String(color)} /> }} />
       <Tabs.Screen name="settings" options={{ title: 'Settings', tabBarIcon: ({ color }) => <TabIcon name="settings" color={String(color)} /> }} />
     </Tabs>

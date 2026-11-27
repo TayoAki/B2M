@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import React from 'react';
 import { Share, StyleSheet, Text, View } from 'react-native';
 import { BodyFigure } from '../../components/figures';
+import { NotifyPrompt } from '../../components/notify';
 import { Body, Button, Card, Display, Eyebrow, H2, Screen, Small } from '../../components/ui';
 import { dropAdvice, fmtHeight, fmtLen, fmtWeight, suitSize, tailorNotes } from '../../lib/sizing';
 import { useStore } from '../../lib/store';
@@ -85,6 +86,8 @@ export default function Sizes() {
         Also sold as EU {size.eu} · UK {size.jacketChest}{size.jacketLength} · {size.alpha} · {profile.fit} fit
       </Small>
 
+      <NotifyPrompt />
+
       <View style={[s.advice, { backgroundColor: advice.tone === 'good' ? c.goodBg : c.warnBg }]}>
         <H2 style={{ color: advice.tone === 'good' ? c.good : c.warn }}>{advice.title}</H2>
         <Body style={{ fontSize: 15, lineHeight: 21, marginTop: 4 }}>{advice.body}</Body>
@@ -123,7 +126,8 @@ export default function Sizes() {
       </Card>
 
       <View style={{ gap: space.sm, marginTop: space.lg }}>
-        <Button label="Build a suit in these sizes" onPress={() => router.push('/builder')} />
+        <Button label={`Shop suits in ${size.jacketLabel}`} onPress={() => router.push('/(tabs)/shop')} />
+        <Button kind="secondary" label="Build a suit in these sizes" onPress={() => router.push('/builder')} />
         <Button kind="secondary" label="Share my size card" onPress={share} />
         <Button
           kind="ghost"

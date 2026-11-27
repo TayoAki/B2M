@@ -1,7 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { randomUUID } from 'expo-crypto';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { setRequestTailorCode } from './api';
 import { dropPhoto } from './photos';
+import type { NotifyPrefs } from './shop';
 import type { Fit, Measurements, Profile, ScanRecord, Source, SuitDesign, Units } from './types';
 
 const KEY = 'nyoni/v1';
@@ -13,6 +15,11 @@ type State = {
   designs: SuitDesign[];
   /** Code a Nyoni tailor enters once to log tailor checks from this phone. */
   tailorCode: string;
+  /** Random ID for this install. Links the phone to its orders and push token; not tied to a person. */
+  installId: string;
+  notify: NotifyPrefs;
+  /** Whether the app has offered notifications yet, so it only asks once. */
+  notifyAsked: boolean;
 };
 
 const initial: State = {
@@ -29,6 +36,9 @@ const initial: State = {
   },
   designs: [],
   tailorCode: '',
+  installId: '',
+  notify: { reminders: false, orders: false, offers: false },
+  notifyAsked: false,
 };
 
 type Store = State & {
@@ -37,6 +47,7 @@ type Store = State & {
   setBasics: (b: { heightCm: number; weightKg: number; fit: Fit }) => void;
   setMeasurements: (m: Measurements, source: Source, observations?: string[], scan?: ScanRecord | null) => void;
   setTailorCode: (code: string) => void;
+  setNotify: (prefs: NotifyPrefs, asked?: boolean) => void;
   saveDesign: (d: SuitDesign) => void;
   deleteDesign: (id: string) => void;
   eraseEverything: () => Promise<void>;
@@ -57,7 +68,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }
       })
       .catch(() => {})
-      .finally(() => setReady(true));
+      .finally(() => {
+        setState((s) => (s.installId ? s : { ...s, installId: randomUUID() }));
+        setReady(true);
+      });
   }, []);
 
   useEffect(() => {
@@ -84,6 +98,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [],
   );
   const setTailorCode = useCallback((tailorCode: string) => setState((s) => ({ ...s, tailorCode })), []);
+  const setNotify = useCallback(
+    (notify: NotifyPrefs, asked = true) => setState((s) => ({ ...s, notify, notifyAsked: s.notifyAsked || asked })),
+    [],
+  );
   const saveDesign = useCallback(
     (d: SuitDesign) =>
       setState((s) => ({ ...s, designs: [d, ...s.designs.filter((x) => x.id !== d.id)] })),
@@ -100,12 +118,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const eraseEverything = useCallback(async () => {
     state.designs.forEach((d) => dropPhoto(d.photo));
     await AsyncStorage.removeItem(KEY).catch(() => {});
-    setState(initial);
+    // A fresh install ID, so nothing on the server can be linked to this phone any more.
+    setState({ ...initial, installId: randomUUID() });
   }, [state.designs]);
 
   const value = useMemo(
-    () => ({ ...state, ready, setUnits, setBasics, setMeasurements, setTailorCode, saveDesign, deleteDesign, eraseEverything }),
-    [state, ready, setUnits, setBasics, setMeasurements, setTailorCode, saveDesign, deleteDesign, eraseEverything],
+    () => ({ ...state, ready, setUnits, setBasics, setMeasurements, setTailorCode, setNotify, saveDesign, deleteDesign, eraseEverything }),
+    [state, ready, setUnits, setBasics, setMeasurements, setTailorCode, setNotify, saveDesign, deleteDesign, eraseEverything],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

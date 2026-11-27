@@ -1,24 +1,50 @@
-// Nyoni Couture measurement and suit-photo API. No dependencies: `node server/index.mjs`.
+// Nyoni Couture app API. No dependencies: `node server/index.mjs`.
+//
+//   GET  /health                   is the service up, and can scans and the shop work
+//   POST /v1/check                 framing check on one scan photo
+//   POST /v1/measure               measurements from a front and a side photo
+//   POST /v1/render                AI photo of a suit design
+//   POST /v1/calibration           tailor check (tailor code)        GET /v1/calibration/export (token)
+//   GET  /v1/shop/catalog          what's for sale, with stock per store
+//   POST /v1/shop/checkout         Square checkout link for one item
+//   GET  /v1/shop/orders           orders placed from this phone     GET /v1/shop/thanks (after paying)
+//   POST /v1/devices               register a phone for notifications DELETE /v1/devices
+//   POST /v1/square/events         Square events forwarded by the WordPress plugin (signed)
+//   POST /v1/push/broadcast        send an announcement to phones that opted in (token)
+import crypto from 'node:crypto';
 import http from 'node:http';
 import { scan, scanConfigured } from './scan.mjs';
 import { geometryCheck } from './geometry.mjs';
 import { cleanRecord, exportTokenOk, readRecords, saveRecord, tailorCodeOk } from './calibration.mjs';
 import { render } from './render.mjs';
 import { checkPhoto } from './check.mjs';
+import * as square from './square.mjs';
+import * as db from './state.mjs';
+import { handleSquareEvent, notify, ordersForInstall } from './notify.mjs';
+import { isExpoToken } from './push.mjs';
 
 const PORT = Number(process.env.PORT || 8787);
 const MAX_BODY = 6 * 1024 * 1024;
-// Requests per hour per client, per endpoint. A scan makes one measure call and a
-// few photo checks; the suit builder makes a photo for each design change.
+const PUBLIC_URL = () =>
+  (process.env.PUBLIC_URL || (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : `http://localhost:${PORT}`)).replace(/\/$/, '');
+
+// Requests per hour per client, per route. A scan makes one measure call and a few photo
+// checks; the suit builder makes a photo for each design change.
 const LIMITS = {
-  '/v1/measure': Number(process.env.RATE_LIMIT_PER_HOUR || 12),
-  '/v1/check': Number(process.env.CHECK_LIMIT_PER_HOUR || 120),
-  '/v1/render': Number(process.env.RENDER_LIMIT_PER_HOUR || 60),
-  '/v1/calibration': 240,
+  'POST /v1/measure': Number(process.env.RATE_LIMIT_PER_HOUR || 12),
+  'POST /v1/check': Number(process.env.CHECK_LIMIT_PER_HOUR || 120),
+  'POST /v1/render': Number(process.env.RENDER_LIMIT_PER_HOUR || 60),
+  'POST /v1/calibration': 240,
+  'GET /v1/shop/catalog': 600,
+  'POST /v1/shop/checkout': 30,
+  'GET /v1/shop/orders': 240,
+  'POST /v1/devices': 60,
+  'DELETE /v1/devices': 60,
 };
 
 const hits = new Map();
 function allowed(ip, route, boost = 1) {
+  if (!(route in LIMITS)) return true;
   const key = `${route} ${ip}`;
   const now = Date.now();
   const recent = (hits.get(key) || []).filter((t) => now - t < 3_600_000);
@@ -34,14 +60,14 @@ setInterval(() => {
   for (const [k, v] of hits) if (!v.some((t) => now - t < 3_600_000)) hits.delete(k);
 }, 600_000).unref();
 
+const CORS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-headers': 'content-type, x-tailor-code, x-install-id',
+  'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS',
+};
+
 function send(res, status, body) {
-  res.writeHead(status, {
-    'content-type': 'application/json',
-    'cache-control': 'no-store',
-    'access-control-allow-origin': '*',
-    'access-control-allow-headers': 'content-type, x-tailor-code',
-    'access-control-allow-methods': 'POST, OPTIONS',
-  });
+  res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', ...CORS });
   res.end(JSON.stringify(body));
 }
 
@@ -62,104 +88,242 @@ function readBody(req) {
 }
 
 const isB64Jpeg = (s) => typeof s === 'string' && s.length > 1000 && s.startsWith('/9j/');
+const isInstallId = (s) => typeof s === 'string' && /^[A-Za-z0-9-]{20,64}$/.test(s);
+const log = (...a) => console.log(new Date().toISOString(), ...a);
 
-export const server = http.createServer(async (req, res) => {
-  if (req.method === 'OPTIONS') return send(res, 204, {});
-  // `scan` tells the app up front whether a photo scan can work, before anyone poses.
-  if (req.method === 'GET' && req.url === '/health') return send(res, 200, { ok: true, scan: scanConfigured() });
-  if (req.method === 'GET' && req.url === '/v1/calibration/export') {
-    if (!exportTokenOk(req.headers.authorization || '')) return send(res, 401, { ok: false, reason: 'unauthorized' });
+function equalSecret(a, b) {
+  const x = Buffer.from(String(a));
+  const y = Buffer.from(String(b));
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+
+/** The WordPress plugin signs what it forwards: base64(HMAC-SHA256(BRIDGE_SECRET, body)). */
+export function bridgeSignatureOk(raw, signature, secret = process.env.BRIDGE_SECRET) {
+  if (!secret || !signature) return false;
+  const want = crypto.createHmac('sha256', secret).update(raw).digest('base64');
+  return equalSecret(signature, want);
+}
+
+const routes = {
+  'GET /health': async () => [200, { ok: true, scan: scanConfigured(), shop: square.squareConfigured() }],
+
+  'GET /v1/calibration/export': async (req, res) => {
+    if (!exportTokenOk(req.headers.authorization || '')) return [401, { ok: false, reason: 'unauthorized' }];
     res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' });
-    return res.end(readRecords());
-  }
-  if (req.method !== 'POST' || !(req.url in LIMITS)) {
-    return send(res, 404, { ok: false, reason: 'not_found' });
-  }
+    res.end(readRecords());
+    return null;
+  },
 
-  const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').toString().split(',')[0].trim();
-  // Everyone on a shop's Wi-Fi shares one address, so a phone with the tailor code gets 10x
-  // the limit; a fitting day of 20 scans would otherwise be blocked after 12.
-  const boost = tailorCodeOk(req.headers['x-tailor-code'] || '') ? 10 : 1;
-  if (!allowed(ip, req.url, boost)) return send(res, 429, { ok: false, reason: 'rate_limited' });
-
-  let input;
-  try {
-    input = JSON.parse(await readBody(req));
-  } catch (e) {
-    return send(res, e.message === 'too_large' ? 413 : 400, { ok: false, reason: 'bad_request' });
-  }
-  if (req.url === '/v1/calibration') {
-    if (!tailorCodeOk(req.headers['x-tailor-code'] || '')) return send(res, 401, { ok: false, reason: 'wrong_code' });
+  'POST /v1/calibration': async (req, input) => {
+    if (!tailorCodeOk(req.headers['x-tailor-code'] || '')) return [401, { ok: false, reason: 'wrong_code' }];
     let record;
     try {
       record = cleanRecord(input);
     } catch {
-      return send(res, 400, { ok: false, reason: 'bad_request' });
+      return [400, { ok: false, reason: 'bad_request' }];
     }
     try {
       saveRecord(record);
     } catch (e) {
       console.error('calibration save failed', e?.code);
-      return send(res, 500, { ok: false, reason: 'not_saved' });
+      return [500, { ok: false, reason: 'not_saved' }];
     }
-    console.log(new Date().toISOString(), 'calibration saved');
-    return send(res, 200, { ok: true, id: record.id });
-  }
+    log('calibration saved');
+    return [200, { ok: true, id: record.id }];
+  },
 
-  if (req.url === '/v1/check') {
-    if (!isB64Jpeg(input.image)) return send(res, 400, { ok: false, reason: 'bad_request' });
+  'POST /v1/check': async (req, input) => {
+    if (!isB64Jpeg(input.image)) return [400, { ok: false, reason: 'bad_request' }];
+    // The geometry check is free and takes ~0.1 s, so it runs first; the AI check
+    // then catches what geometry cannot see (lighting, loose clothes).
+    const geo = await geometryCheck({ image: input.image, pose: input.pose });
+    if (geo.ok && geo.pass === false) {
+      log('check', `geometry:${geo.issue}`);
+      return [200, { ok: true, pass: false, issue: geo.issue }];
+    }
+    const result = await checkPhoto({ image: input.image, pose: input.pose });
+    log('check', result.ok ? (result.verdict.ok ? 'pass' : result.verdict.issue) : result.reason);
+    if (result.ok) return [200, { ok: true, pass: result.verdict.ok, issue: result.verdict.issue }];
+    return [result.reason === 'bad_request' ? 400 : 502, { ok: false, reason: result.reason }];
+  },
+
+  'POST /v1/render': async (req, input) => {
+    const result = await render(input.design);
+    log('render', result.ok ? 'ok' : result.reason);
+    if (result.ok) return [200, result];
+    return [result.reason === 'bad_request' ? 400 : 502, { ok: false, reason: result.reason }];
+  },
+
+  'POST /v1/measure': async (req, input) => {
+    const heightCm = Number(input.heightCm);
+    const weightKg = Number(input.weightKg);
+    if (!isB64Jpeg(input.front) || !isB64Jpeg(input.side) || !(heightCm >= 120 && heightCm <= 230) || !(weightKg >= 35 && weightKg <= 250)) {
+      return [400, { ok: false, reason: 'bad_request' }];
+    }
+    const result = await scan({ front: input.front, side: input.side, heightCm, weightKg });
+    // Log the outcome only. Photos and measurements are never logged or stored.
+    log('measure', result.ok ? `ok ${result.method} geometry=${result.raw.geometry ? 'yes' : 'no'}` : `${result.reason} ${result.issue ?? ''}`);
+    if (result.ok) return [200, result];
+    if (result.reason === 'unusable_photos') return [422, result];
+    return [502, { ok: false, reason: result.reason }];
+  },
+
+  'GET /v1/shop/catalog': async () => {
+    if (!square.squareConfigured()) return [503, { ok: false, reason: 'shop_off' }];
+    return [200, { ok: true, ...(await square.shop()) }];
+  },
+
+  'POST /v1/shop/checkout': async (req, input) => {
+    if (!square.squareConfigured()) return [503, { ok: false, reason: 'shop_off' }];
+    const { installId, variationId, locationId } = input;
+    const delivery = input.delivery === true;
+    const quantity = Math.max(1, Math.min(3, Math.floor(Number(input.quantity) || 1)));
+    if (!isInstallId(installId) || typeof variationId !== 'string') return [400, { ok: false, reason: 'bad_request' }];
+    const shop = await square.shop();
+    const item = shop.items.find((i) => i.variations.some((v) => v.id === variationId));
+    const v = item?.variations.find((x) => x.id === variationId);
+    if (!item || !v) return [404, { ok: false, reason: 'not_found' }];
+    let loc;
+    if (delivery) {
+      // Ship from the store with the most of it in stock (or the first store that sells it).
+      const best = Object.entries(v.stock).sort((a, b) => b[1] - a[1])[0]?.[0];
+      loc = shop.locations.find((l) => l.id === (best || process.env.SHIP_FROM_LOCATION || item.soldAt[0]));
+    } else {
+      loc = shop.locations.find((l) => l.id === locationId && item.soldAt.includes(l.id));
+    }
+    if (!loc) return [400, { ok: false, reason: 'bad_store' }];
+    const have = v.tracked ? (delivery ? Object.values(v.stock).reduce((a, b) => a + b, 0) : v.stock[loc.id] || 0) : 99;
+    if (have < quantity) return [409, { ok: false, reason: 'out_of_stock' }];
+
+    if (!db.getDevice(installId)) db.upsertDevice(installId, { token: null, prefs: { reminders: false, orders: false, offers: false } });
+    const note = `Ordered in the Nyoni Couture app. ${delivery ? 'Ship to the customer.' : `Pickup at ${loc.name}.`} Size: ${v.name}.`;
+    const link = await square.createCheckout({
+      variationId,
+      quantity,
+      locationId: loc.id,
+      delivery,
+      redirectUrl: `${PUBLIC_URL()}/v1/shop/thanks`,
+      note,
+      idempotencyKey: crypto.randomUUID(),
+    });
+    db.addOrder(link.orderId, {
+      installId,
+      variationId,
+      itemName: item.name,
+      variationName: v.name,
+      price: v.price * quantity,
+      image: item.images[0] || null,
+      locationId: loc.id,
+      locationName: loc.name,
+      delivery,
+      checkoutUrl: link.url,
+    });
+    log('checkout', delivery ? 'delivery' : 'pickup');
+    return [200, { ok: true, url: link.url, orderId: link.orderId }];
+  },
+
+  'GET /v1/shop/orders': async (req) => {
+    const installId = req.headers['x-install-id'];
+    if (!isInstallId(installId)) return [400, { ok: false, reason: 'bad_request' }];
+    return [200, { ok: true, orders: await ordersForInstall(installId) }];
+  },
+
+  'GET /v1/shop/thanks': async (req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+    res.end(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Thank you · Nyoni Couture</title>
+<body style="margin:0;background:#0B0B0C;color:#F4F0E8;font:17px/1.5 -apple-system,system-ui,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;text-align:center;padding:24px">
+<div style="max-width:420px"><h1 style="font:400 34px/1.15 Georgia,serif;margin:0 0 12px">Thank you</h1>
+<p style="opacity:.8;margin:0 0 28px">Your order is in. Go back to the Nyoni Couture app to follow it, or close this page.</p>
+<a href="nyonicouture://orders" style="display:inline-block;background:#C4A46A;color:#0B0B0C;text-decoration:none;font-weight:600;padding:16px 28px;border-radius:999px">Back to the app</a></div></body></html>`);
+    return null;
+  },
+
+  'POST /v1/devices': async (req, input) => {
+    const { installId, token, platform, prefs, timezone } = input;
+    if (!isInstallId(installId)) return [400, { ok: false, reason: 'bad_request' }];
+    if (token != null && !isExpoToken(token)) return [400, { ok: false, reason: 'bad_token' }];
+    if (!['ios', 'android', 'web'].includes(platform)) return [400, { ok: false, reason: 'bad_request' }];
+    const clean = Object.fromEntries(['reminders', 'orders', 'offers'].map((k) => [k, prefs?.[k] === true]));
+    db.upsertDevice(installId, {
+      token: token ?? null,
+      platform,
+      prefs: clean,
+      timezone: typeof timezone === 'string' ? timezone.slice(0, 64) : null,
+    });
+    return [200, { ok: true }];
+  },
+
+  'DELETE /v1/devices': async (req) => {
+    const installId = req.headers['x-install-id'];
+    if (!isInstallId(installId)) return [400, { ok: false, reason: 'bad_request' }];
+    db.removeDevice(installId);
+    return [200, { ok: true }];
+  },
+
+  'POST /v1/square/events': async (req, input, raw) => {
+    if (!bridgeSignatureOk(raw, req.headers['x-nyoni-signature'])) return [401, { ok: false, reason: 'bad_signature' }];
+    const did = await handleSquareEvent(input);
+    log('square event', input?.type, did);
+    return [200, { ok: true, result: did }];
+  },
+
+  'POST /v1/push/broadcast': async (req, input) => {
+    const admin = process.env.PUSH_ADMIN_TOKEN;
+    if (!admin || !equalSecret(req.headers.authorization || '', `Bearer ${admin}`)) return [401, { ok: false, reason: 'unauthorized' }];
+    const title = String(input.title || '').trim().slice(0, 60);
+    const body = String(input.body || '').trim().slice(0, 180);
+    if (!title || !body) return [400, { ok: false, reason: 'bad_request' }];
+    const audience = db.allDevices().filter((d) => d.token && d.prefs?.offers);
+    if (input.dryRun) return [200, { ok: true, wouldSend: audience.length }];
+    const data = typeof input.url === 'string' && input.url.startsWith('/') ? { url: input.url } : {};
+    const result = await notify(audience, 'offers', { title, body, data });
+    log('broadcast', `sent=${result.sent} failed=${result.failed}`);
+    return [200, { ok: true, sent: result.sent, failed: result.failed }];
+  },
+};
+
+export const server = http.createServer(async (req, res) => {
+  if (req.method === 'OPTIONS') return send(res, 204, {});
+  const path = (req.url || '/').split('?')[0];
+  const key = `${req.method} ${path}`;
+  const handler = routes[key];
+  if (!handler) return send(res, 404, { ok: false, reason: 'not_found' });
+
+  const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').toString().split(',')[0].trim();
+  // Everyone on a shop's Wi-Fi shares one address, so a phone with the tailor code gets 10x
+  // the limit; a fitting day of 20 scans would otherwise be blocked after 12.
+  const boost = tailorCodeOk(req.headers['x-tailor-code'] || '') ? 10 : 1;
+  if (!allowed(ip, key, boost)) return send(res, 429, { ok: false, reason: 'rate_limited' });
+
+  let input = {};
+  let raw = '';
+  if (req.method === 'POST') {
     try {
-      // The geometry check is free and takes ~0.1 s, so it runs first; the AI check
-      // then catches what geometry cannot see (lighting, loose clothes).
-      const geo = await geometryCheck({ image: input.image, pose: input.pose });
-      if (geo.ok && geo.pass === false) {
-        console.log(new Date().toISOString(), 'check', `geometry:${geo.issue}`);
-        return send(res, 200, { ok: true, pass: false, issue: geo.issue });
-      }
-      const result = await checkPhoto({ image: input.image, pose: input.pose });
-      console.log(new Date().toISOString(), 'check', result.ok ? (result.verdict.ok ? 'pass' : result.verdict.issue) : result.reason);
-      if (result.ok) return send(res, 200, { ok: true, pass: result.verdict.ok, issue: result.verdict.issue });
-      return send(res, result.reason === 'bad_request' ? 400 : 502, { ok: false, reason: result.reason });
+      raw = await readBody(req);
+      input = JSON.parse(raw || '{}');
     } catch (e) {
-      console.error('check failed', e?.name);
-      return send(res, 502, { ok: false, reason: 'upstream' });
+      return send(res, e.message === 'too_large' ? 413 : 400, { ok: false, reason: 'bad_request' });
     }
-  }
-
-  if (req.url === '/v1/render') {
-    try {
-      const result = await render(input.design);
-      console.log(new Date().toISOString(), 'render', result.ok ? 'ok' : result.reason);
-      if (result.ok) return send(res, 200, result);
-      return send(res, result.reason === 'bad_request' ? 400 : 502, { ok: false, reason: result.reason });
-    } catch (e) {
-      console.error('render failed', e?.name);
-      return send(res, 502, { ok: false, reason: 'upstream' });
-    }
-  }
-
-  const heightCm = Number(input.heightCm);
-  const weightKg = Number(input.weightKg);
-  if (
-    !isB64Jpeg(input.front) || !isB64Jpeg(input.side) ||
-    !(heightCm >= 120 && heightCm <= 230) || !(weightKg >= 35 && weightKg <= 250)
-  ) {
-    return send(res, 400, { ok: false, reason: 'bad_request' });
   }
 
   try {
-    const result = await scan({ front: input.front, side: input.side, heightCm, weightKg });
-    // Log the outcome only. Photos and measurements are never logged or stored.
-    console.log(new Date().toISOString(), 'measure', result.ok ? `ok ${result.method} geometry=${result.raw.geometry ? 'yes' : 'no'}` : `${result.reason} ${result.issue ?? ''}`);
-    if (result.ok) return send(res, 200, result);
-    if (result.reason === 'unusable_photos') return send(res, 422, result);
-    return send(res, 502, { ok: false, reason: result.reason });
+    const out = req.method === 'POST' ? await handler(req, input, raw) : await handler(req, res);
+    if (out) send(res, out[0], out[1]);
   } catch (e) {
-    console.error('measure failed', e?.name);
-    return send(res, 502, { ok: false, reason: 'upstream' });
+    console.error(key, 'failed', e?.name, e?.message?.slice(0, 80));
+    if (!res.headersSent) send(res, 502, { ok: false, reason: 'upstream' });
   }
 });
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   server.listen(PORT, () => console.log(`Nyoni Couture API on :${PORT}`));
+  // The full Square catalog takes ~10 s to page through, so load it at startup and keep it
+  // fresh in the background; customers then always get the shop from memory.
+  if (square.squareConfigured()) {
+    const warm = () => square.shop().catch((e) => console.error('shop warm-up failed', e?.message));
+    warm();
+    setInterval(warm, 90_000).unref();
+  }
+  for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => (db.flush(), process.exit(0)));
 }

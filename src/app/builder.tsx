@@ -7,6 +7,7 @@ import { config } from '../lib/config';
 import { Button, H2, Segmented, Small } from '../components/ui';
 import { designSpec, designTitle, FABRICS, newDesign } from '../lib/designs';
 import { fmtLen, suitSize } from '../lib/sizing';
+import { cancel as cancelReminder, remindFinishDesign } from '../lib/notifications';
 import { dropPhoto, keepPhoto, photoSource } from '../lib/photos';
 import { useStore } from '../lib/store';
 import { MEASUREMENT_KEYS, MEASUREMENT_LABELS, type SuitDesign } from '../lib/types';
@@ -126,7 +127,7 @@ function Option<T extends string>({
 export default function Builder() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { designs, saveDesign, deleteDesign, profile, units } = useStore();
+  const { designs, saveDesign, deleteDesign, profile, units, notify } = useStore();
   const existing = useMemo(() => designs.find((x) => x.id === id), [designs, id]);
   const [d, setD] = useState<SuitDesign>(() => existing ?? newDesign());
   const [step, setStep] = useState(existing ? STEPS.length - 1 : 0);
@@ -137,7 +138,12 @@ export default function Builder() {
   const size = profile.measurements ? suitSize(profile.measurements, profile.heightCm, profile.fit) : null;
   const last = step === STEPS.length - 1;
 
-  const close = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/build'));
+  const leave = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/build'));
+  // Closing an unsaved new design sets a gentle reminder for tomorrow, if reminders are on.
+  const close = () => {
+    if (!existing && notify.reminders && JSON.stringify({ ...d, id: '', updatedAt: 0 }) !== JSON.stringify({ ...newDesign(), id: '', updatedAt: 0 })) remindFinishDesign();
+    leave();
+  };
   const save = async () => {
     setSaving(true);
     let { photo: ref, photoKey } = d;
@@ -151,13 +157,14 @@ export default function Builder() {
       }
     }
     saveDesign({ ...d, photo: ref, photoKey, updatedAt: Date.now() });
+    cancelReminder('finish-design');
     setSaving(false);
-    close();
+    leave();
   };
   const remove = () => {
     const go = () => {
       deleteDesign(d.id);
-      close();
+      leave();
     };
     if (Platform.OS === 'web') return go();
     Alert.alert('Delete this design?', 'This cannot be undone.', [

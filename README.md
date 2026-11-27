@@ -44,6 +44,24 @@ The camera needs a development build or a real device (`npx expo run:ios`, or `e
 
 Photos are never stored by either service.
 
+## Shop, orders and notifications
+
+- **Shop** (`src/app/(tabs)/shop.tsx`, `product/[id].tsx`): products marked visible online in Square, with stock per active store, refreshed every few minutes. Jacket sizes are read from variation names such as `40us - 50eu`, so the shop can show what is in stock in the customer's scanned size.
+- **Checkout**: the API creates a Square payment link for one item (pickup at a chosen store, or delivery with an address at checkout; tipping off). The customer pays on Square's page, then returns to the app.
+- **My orders** (`src/app/orders.tsx`): orders placed from this install, with live status from Square.
+- **Notifications**: offered once after the first sizes, with offers as a separate unticked choice (App Store guideline 4.5.4). Settings has a switch for each kind:
+  - *Order updates*: confirmed, ready for pickup, shipped, cancelled, new invoice, invoice paid. Square sends events to the WordPress plugin in `wordpress/`, which forwards them signed to `POST /v1/square/events`.
+  - *Reminders*: re-measure after six months, finish an unsaved design. Scheduled on the phone.
+  - *New arrivals and offers*: sent by staff with `npm run announce` (see `scripts/announce.mjs`), only to phones that opted in.
+- The server keeps devices and order links in `/data/app-state.json` on the Railway volume. "Delete all my data" removes them.
+
+**To make pushes work** (needs your Expo and Apple/Google accounts):
+1. `npx eas-cli@latest init` to create the EAS project; it writes `extra.eas.projectId` into `app.json`. Commit that.
+2. iOS: on the first `eas build`, let EAS create the Apple push key (needs the paid Apple Developer account).
+3. Android: add Firebase (FCM v1) credentials with `eas credentials` (docs.expo.dev/push-notifications/fcm-credentials).
+4. Optional: turn on enhanced push security in the Expo dashboard and set `EXPO_ACCESS_TOKEN` on Railway.
+5. Install the WordPress plugin and the Square webhook: `wordpress/README.md`.
+
 ## Calibration and accuracy
 
 The scan's real accuracy is only known from tape measurements. In the app, **Settings → Tailor check**: straight after a scan, a Nyoni tailor enters their tape measurements and the sizes that fit best, with the customer's consent. The scan's numbers stay hidden until the tailor saves. Records hold measurements, height, weight and fit only (no photos or names) and are kept on a Railway volume.

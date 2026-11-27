@@ -49,11 +49,12 @@ export function BodyFigure({ height = 260, highlight }: { height?: number; highl
   );
 }
 
-export function TabIcon({ name, color }: { name: 'sizes' | 'build' | 'settings'; color: string }) {
+export function TabIcon({ name, color }: { name: 'sizes' | 'shop' | 'build' | 'settings'; color: string }) {
   const p = { stroke: color, strokeWidth: 1.8, fill: 'none', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
   return (
     <Svg width={24} height={24} viewBox="0 0 24 24">
       {name === 'sizes' && <Path {...p} d="M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v4" />}
+      {name === 'shop' && <Path {...p} d="M5 8h14l-1.2 12H6.2zM9 8V6.5a3 3 0 016 0V8" />}
       {name === 'build' && <Path {...p} d="M8 3L4 6v15h16V6l-4-3-4 4zM12 7v14M8 3l2 7M16 3l-2 7" />}
       {name === 'settings' && (
         <G>

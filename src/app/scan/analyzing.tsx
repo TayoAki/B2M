@@ -6,12 +6,13 @@ import { Body, Button, Display, Screen } from '../../components/ui';
 import { analyzeScan, clearScanSession, type ScanResult } from '../../lib/api';
 import { blendScan, estimateFromBasics } from '../../lib/estimate';
 import { goHome } from '../../lib/nav';
+import { remindRemeasure } from '../../lib/notifications';
 import { useStore } from '../../lib/store';
 import { MEASUREMENT_KEYS } from '../../lib/types';
 import { c, space } from '../../theme';
 
 export default function Analyzing() {
-  const { profile, setMeasurements } = useStore();
+  const { profile, setMeasurements, notify } = useStore();
   const [tick, setTick] = useState(0);
   const [failed, setFailed] = useState<Extract<ScanResult, { ok: false }> | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -39,6 +40,7 @@ export default function Analyzing() {
           fit: profile.fit,
         });
         clearScanSession();
+        if (notify.reminders) remindRemeasure();
         goHome();
       } else {
         setFailed(r);
