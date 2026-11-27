@@ -79,6 +79,7 @@ export function Today() {
   const readyToDecide = waiting.filter((w) => w.addedAt + w.waitHours * 3600000 <= now.getTime());
   const year = yearProgress(state, now);
   const streak = streakInfo(state.streak, now);
+  const adjust = state.goal?.lastAdjust && !state.goal.lastAdjust.seen ? state.goal.lastAdjust : null;
 
   return (
     <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
@@ -213,7 +214,7 @@ export function Today() {
         </Pressable>
       </FadeInUp>
 
-      {(weekend && !week.done) || staleSubs.length > 0 || waiting.length > 0 || !!year?.nextTask || !state.notify.asked ? (
+      {(weekend && !week.done) || staleSubs.length > 0 || waiting.length > 0 || !!year?.nextTask || !state.notify.asked || !!adjust ? (
         <View style={{ gap: space.sm }}>
           <Label>For you</Label>
           {weekend && !week.done ? (
@@ -232,6 +233,15 @@ export function Today() {
               title="Check your subscriptions"
               body={`${subs.length} ${subs.length === 1 ? 'subscription' : 'subscriptions'}, ${money(subs.reduce((t, x) => t + x.amountCents, 0) * 12)} a year. Still using them all?`}
               onPress={() => router.push('/audit')}
+            />
+          ) : null}
+          {adjust ? (
+            <Nudge
+              testID="nudge-adjust"
+              icon="flag-outline"
+              title="Payday adjustment"
+              body={`To keep your goal on track, paid to you first went from ${money(adjust.from)} to ${money(adjust.to)} a paycheck.`}
+              onPress={() => router.push('/goal')}
             />
           ) : null}
           {!state.notify.asked ? (

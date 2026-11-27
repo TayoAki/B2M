@@ -1,4 +1,4 @@
-import { addDays, AppState, computeBudget, fmt, nextDue, startOfDay, weekSummary } from './budget';
+import { addDays, AppState, computeBudget, fmt, nextDue, nextPaydays, startOfDay, weekSummary } from './budget';
 import type { Intensity } from './notifyData';
 import { streakInfo } from './streak';
 
@@ -118,6 +118,18 @@ export function planNotifications(state: AppState, now: Date = new Date()): Plan
           });
         }
       }
+    }
+  }
+
+  if (state.goal?.autoAdjust && state.goal.kind === 'save') {
+    for (const day of nextPaydays(now, state.settings.pay, 2)) {
+      add({
+        id: `payday-${day.getTime()}`,
+        date: at(day, 9, 0),
+        title: "It's payday",
+        body: 'Open Leftover and I will check your goal plan for this paycheck.',
+        url: '/goal',
+      });
     }
   }
 

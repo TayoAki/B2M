@@ -1,14 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { CalendarPicker } from '../components/CalendarPicker';
 import { MascotSays } from '../components/Mascot';
 import { Ring } from '../components/Ring';
 import { closeRoute, RouteSheet } from '../components/RouteSheet';
 import { Button, Card, Field, Label, Money } from '../components/ui';
 import { addDays, centsToInput, fmt, parseCents, shortDate, startOfDay, uid } from '../lib/budget';
-import { Goal, GoalKind, goalProgress } from '../lib/goal';
+import { Goal, GoalKind, goalPlan, goalProgress } from '../lib/goal';
 import { haptic } from '../lib/haptics';
 import { useStore } from '../store';
 import { colors, radius, space, type } from '../theme';
@@ -223,6 +223,8 @@ function GoalDetail({ onEdit }: { onEdit: () => void }) {
         </View>
       </Card>
 
+      {g.kind === 'save' ? <PlanCard /> : null}
+
       <View style={{ gap: space.sm }}>
         <Label>Where it came from</Label>
         <Card style={{ gap: 10 }}>
@@ -264,6 +266,103 @@ function GoalDetail({ onEdit }: { onEdit: () => void }) {
   );
 }
 
+/** Shows what the goal needs from each paycheck, and lets the user put it into the plan. */
+function PlanCard() {
+  const { state, applyGoalPlan, setGoal } = useStore();
+  const money = (c: number) => fmt(c, state.settings.currency, { trim: true });
+  const plan = goalPlan(state);
+  const g = state.goal!;
+  const [flash, setFlash] = useState<string | null>(null);
+
+  // Opening the goal counts as seeing the last payday adjustment.
+  useEffect(() => {
+    if (g.lastAdjust && !g.lastAdjust.seen) setGoal({ ...g, lastAdjust: { ...g.lastAdjust, seen: true } });
+  }, [g, setGoal]);
+
+  if (!plan) return null;
+  const dailyBefore = Math.max(0, plan.before.allowanceToday);
+  const dailyAfter = Math.max(0, plan.after.allowanceToday);
+
+  return (
+    <View style={{ gap: space.sm }}>
+      <Label>Your plan for this goal</Label>
+      <Card style={{ gap: space.md }}>
+        <Text style={[type.body, { fontWeight: '700' }]}>
+          {plan.done
+            ? 'Goal reached. Nothing more needed.'
+            : `Needs ${money(plan.needed)} a paycheck. You set aside ${money(plan.current)} now.`}
+        </Text>
+
+        {!plan.done && plan.change !== 0 ? (
+          <View style={styles.preview}>
+            <Compare label="Paid to you first" from={money(plan.current)} to={money(plan.amount)} />
+            <Compare label="Today's number" from={money(dailyBefore)} to={money(dailyAfter)} />
+          </View>
+        ) : null}
+
+        {plan.capped ? (
+          <Text style={[type.sub, { color: colors.coral, fontSize: 13 }]}>
+            The goal needs {money(plan.needed)}, more than fits. The most I would take is {money(plan.cap)}, so you keep at least
+            30% of what is left after bills. Push the date out or add money to close the gap.
+          </Text>
+        ) : null}
+
+        {flash ? <Text style={[type.sub, { color: colors.accent, fontWeight: '700' }]}>{flash}</Text> : null}
+
+        {!plan.done && plan.change !== 0 && !g.autoAdjust ? (
+          <Button
+            testID="goal-apply"
+            title={`Use ${money(plan.amount)} in my plan`}
+            onPress={() => {
+              applyGoalPlan(plan.amount, false);
+              haptic.success();
+              setFlash(`Done. ${money(plan.amount)} now comes off the top of every paycheck.`);
+            }}
+          />
+        ) : null}
+        {!plan.done && plan.change === 0 ? <Text style={[type.sub, { fontSize: 13 }]}>Your plan already covers it.</Text> : null}
+
+        <View style={styles.autoRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={[type.body, { fontWeight: '700' }]}>Keep me on track</Text>
+            <Text style={[type.sub, { fontSize: 13 }]}>
+              Each payday I recalculate and adjust paid to you first: up if you fall behind, down if you get ahead. Never more
+              than {money(plan.cap)}.
+            </Text>
+          </View>
+          <Switch
+            testID="goal-auto"
+            value={!!g.autoAdjust}
+            onValueChange={(v) => {
+              haptic.select();
+              // Turning it on adjusts right away; the autopilot picks it up on the next render.
+              setGoal({ ...g, autoAdjust: v, adjustedCycle: v ? undefined : g.adjustedCycle });
+              setFlash(v ? 'On. I will check your plan every payday.' : 'Off. Your amount stays where it is.');
+            }}
+            trackColor={{ true: colors.accent, false: colors.line }}
+          />
+        </View>
+        {g.lastAdjust ? (
+          <Text testID="goal-last-adjust" style={[type.sub, { fontSize: 13 }]}>
+            Last adjusted {shortDate(new Date(g.lastAdjust.ts))}: {money(g.lastAdjust.from)} to {money(g.lastAdjust.to)} a paycheck.
+          </Text>
+        ) : null}
+      </Card>
+    </View>
+  );
+}
+
+function Compare({ label, from, to }: { label: string; from: string; to: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+      <Text style={[type.body, { flex: 1 }]}>{label}</Text>
+      <Text style={[type.body, { color: colors.sub, textDecorationLine: 'line-through' }]}>{from}</Text>
+      <Ionicons name="arrow-forward" size={14} color={colors.sub} />
+      <Text style={[type.body, { fontWeight: '800' }]}>{to}</Text>
+    </View>
+  );
+}
+
 function Stat({ value, label }: { value: string; label: string }) {
   return (
     <View style={{ flex: 1, alignItems: 'center' }}>
@@ -296,4 +395,6 @@ const styles = StyleSheet.create({
   statRow: { flexDirection: 'row', alignSelf: 'stretch', borderTopWidth: 1, borderTopColor: colors.line, paddingTop: space.md },
   statValue: { fontSize: 17, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] },
   edit: { fontSize: 16, fontWeight: '700', color: colors.accent },
+  preview: { gap: 8, backgroundColor: colors.bg, borderRadius: radius.md, padding: space.md },
+  autoRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: space.md },
 });

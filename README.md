@@ -38,7 +38,7 @@ The logic lives in `src/lib/budget.ts`.
 
 The EYL thesis of wealth is: raise income, lower expenses, invest the difference. Leftover covers both sides.
 
-- **Goal:** save or make a target (default $20,000) by a date. Save goals count your "paid to you first" amount from every paycheck; make goals count business profit. Both accept money you add by hand. `src/screens/GoalScreen.tsx`, `src/lib/goal.ts`
+- **Goal:** save or make a target (default $20,000) by a date. Save goals count your "paid to you first" amount from every paycheck; make goals count business profit. Both accept money you add by hand. For save goals, "Use this in my plan" sets paid to you first to what the goal needs, and "Keep me on track" recalculates it every payday (never more than 70% of what is left after bills). Earlier paychecks are banked at the amount they really set aside, so changing it never rewrites past progress. `src/screens/GoalScreen.tsx`, `src/lib/goal.ts`, `src/components/GoalAutopilot.tsx`
 - **Business mode:** a lite CRM run as a pipeline with five tables: marketing, sales, onboarding, fulfillment and retention. It tracks spend per channel, leads, close rate, cost per sale, return per dollar, and profit after marketing and delivery costs. `src/screens/Business.tsx`, `src/lib/business.ts`
 
 ### Also from the book

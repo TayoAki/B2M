@@ -1,8 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Bill, DEFAULT_STATE, Expense, Settings, uid, WishItem } from './lib/budget';
+import { AppState, Bill, cycleBounds, DEFAULT_STATE, Expense, Settings, uid, WishItem } from './lib/budget';
 import type { Business } from './lib/business';
-import type { Goal } from './lib/goal';
+import { rebaseGoal, type Goal } from './lib/goal';
 import { DEFAULT_TOOLS, type Tools } from './lib/toolsData';
 import { DEFAULT_NOTIFY, type NotifyPrefs } from './lib/notifyData';
 import { markActive, settle } from './lib/streak';
@@ -55,6 +55,8 @@ type Store = {
   reviewBill: (id: string) => void;
   markCheckin: (weekStart: number) => void;
   setGoal: (goal: Goal | null) => void;
+  /** Sets "paid to you first" to a goal's amount. `auto` marks it as a payday adjustment to tell the user about. */
+  applyGoalPlan: (amountCents: number, auto: boolean) => void;
   updateWishlist: (change: (list: WishItem[]) => WishItem[]) => void;
   /** Changes the money tools (debts, credit, giving, year plan, windfalls). */
   updateTools: (change: (t: Tools) => Tools) => void;
@@ -96,7 +98,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [state]);
 
   const updateSettings = useCallback(
-    (patch: Partial<Settings>) => setState((s) => ({ ...s, settings: { ...s.settings, ...patch } })),
+    (patch: Partial<Settings>) =>
+      setState((s) => {
+        const savingsChanged = patch.savingsCents !== undefined && patch.savingsCents !== s.settings.savingsCents;
+        // Bank goal progress at the old amount first, so past paychecks keep the value they really set aside.
+        const goal = savingsChanged ? rebaseGoal(s) : s.goal;
+        return { ...s, goal, settings: { ...s.settings, ...patch } };
+      }),
     [],
   );
   const addExpense = useCallback(
@@ -156,6 +164,25 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [],
   );
   const setGoal = useCallback((goal: Goal | null) => setState((s) => ({ ...s, goal })), []);
+  const applyGoalPlan = useCallback(
+    (amountCents: number, auto: boolean) =>
+      setState((s) => {
+        const rebased = s.goal && amountCents !== s.settings.savingsCents ? rebaseGoal(s) : s.goal;
+        if (!rebased) return s;
+        const from = s.settings.savingsCents;
+        const cycle = cycleBounds(new Date(), s.settings.pay).start.getTime();
+        return {
+          ...s,
+          goal: {
+            ...rebased,
+            adjustedCycle: cycle,
+            lastAdjust: auto && from !== amountCents ? { from, to: amountCents, ts: Date.now(), seen: false } : rebased.lastAdjust,
+          },
+          settings: { ...s.settings, savingsCents: amountCents },
+        };
+      }),
+    [],
+  );
   const updateBusiness = useCallback(
     (change: Business | null | ((b: Business) => Business)) =>
       setState((s) => ({
@@ -200,6 +227,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       reviewBill,
       markCheckin,
       setGoal,
+      applyGoalPlan,
       updateWishlist,
       updateTools,
       logNoSpend,
@@ -208,7 +236,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       updateBusiness,
       reset,
     }),
-    [state, ready, pulse, updateSettings, addExpense, updateExpense, deleteExpense, saveBill, deleteBill, reviewBill, markCheckin, setGoal, updateWishlist, updateTools, logNoSpend, updateNotify, celebrate, updateBusiness, reset],
+    [state, ready, pulse, updateSettings, addExpense, updateExpense, deleteExpense, saveBill, deleteBill, reviewBill, markCheckin, setGoal, applyGoalPlan, updateWishlist, updateTools, logNoSpend, updateNotify, celebrate, updateBusiness, reset],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

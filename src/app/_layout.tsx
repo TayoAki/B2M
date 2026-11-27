@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { GoalAutopilot } from '../components/GoalAutopilot';
 import { NotificationBridge } from '../components/NotificationBridge';
 import { StoreProvider, useStore } from '../store';
 import { colors } from '../theme';
@@ -14,6 +15,7 @@ function RootStack() {
   return (
     <>
       <NotificationBridge />
+      <GoalAutopilot />
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
       <Stack.Protected guard={!onboarded}>
         <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
