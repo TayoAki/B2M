@@ -60,7 +60,7 @@ export function Button({
       <Text
         style={[
           s.btnLabel,
-          kind === 'primary' && { color: c.paper },
+          kind === 'primary' && { color: c.ink },
           kind === 'ghost' && { fontWeight: '500', color: c.body },
           kind === 'danger' && { color: '#A32D2D' },
         ]}>
@@ -189,7 +189,7 @@ const s = StyleSheet.create({
     maxWidth: 560,
     alignSelf: 'center',
   },
-  display: { fontFamily: serif, fontSize: 40, lineHeight: 44, color: c.ink, letterSpacing: -0.5 },
+  display: { fontFamily: serif, fontSize: 36, lineHeight: 42, color: c.ink, letterSpacing: -0.3 },
   h2: { fontSize: 17, lineHeight: 22, fontWeight: '600', color: c.ink },
   body: { fontSize: 16, lineHeight: 23, color: c.body },
   small: { fontSize: 13, lineHeight: 18, color: c.muted },
@@ -208,7 +208,7 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: space.lg,
   },
-  btnPrimary: { backgroundColor: c.ink },
+  btnPrimary: { backgroundColor: c.gold },
   btnSecondary: { borderWidth: 1.5, borderColor: c.ink },
   btnLabel: { fontSize: 16, fontWeight: '600', color: c.ink },
   card: {

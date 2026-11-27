@@ -69,14 +69,14 @@ export default function Settings() {
 
       <H2 style={s.head}>Help and legal</H2>
       <Card style={s.card}>
-        <Row first label="Contact support" onPress={() => Linking.openURL(`mailto:${config.supportEmail}?subject=B2M%20support`).catch(() => {})} />
+        <Row first label="Contact support" onPress={() => Linking.openURL(`mailto:${config.supportEmail}?subject=${encodeURIComponent(`${config.appName} app support`)}`).catch(() => {})} />
         <Row label="Privacy Policy" onPress={() => router.push('/legal/privacy')} />
         <Row label="Terms of Use" onPress={() => router.push('/legal/terms')} />
       </Card>
 
       <H2 style={s.head}>Your data</H2>
       <Small style={{ marginBottom: space.sm, fontSize: 14, lineHeight: 20 }}>
-        B2M has no accounts. Your measurements and designs are stored only on this phone, and
+        {config.appName} has no accounts. Your measurements and designs are stored only on this phone, and
         photos are never kept.
       </Small>
       {confirming ? (

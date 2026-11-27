@@ -6,6 +6,7 @@ import { Body, Button, Card, Display, Eyebrow, H2, Screen, Small } from '../../c
 import { dropAdvice, fmtHeight, fmtLen, fmtWeight, suitSize, tailorNotes } from '../../lib/sizing';
 import { useStore } from '../../lib/store';
 import { MEASUREMENT_KEYS, MEASUREMENT_LABELS, type Source } from '../../lib/types';
+import { config } from '../../lib/config';
 import { c, serif, space } from '../../theme';
 
 const SOURCE: Record<Source, { label: string; note: string }> = {
@@ -46,7 +47,7 @@ export default function Sizes() {
 
   const share = () => {
     const lines = [
-      'My suit sizes (B2M)',
+      `My suit sizes (${config.appName})`,
       `Jacket: ${size.jacketLabel} (EU ${size.eu})`,
       `Trousers: ${size.trouserWaist}W ${size.trouserInseam}L`,
       `Shirt: ${size.shirtNeck}" neck, ${size.shirtSleeve}" sleeve`,
@@ -136,7 +137,7 @@ export default function Sizes() {
 
 const s = StyleSheet.create({
   heroRow: { flexDirection: 'row', alignItems: 'flex-end', marginTop: space.sm },
-  hero: { fontFamily: serif, fontSize: 104, lineHeight: 108, color: c.ink, letterSpacing: -2 },
+  hero: { fontFamily: serif, fontSize: 96, lineHeight: 104, color: c.ink, letterSpacing: -2 },
   pair: { flexDirection: 'row', gap: space.sm, marginTop: space.sm },
   big: { fontFamily: serif, fontSize: 32, lineHeight: 38, color: c.ink },
   advice: { borderRadius: 16, padding: space.md, marginTop: space.md },

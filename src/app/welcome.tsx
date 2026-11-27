@@ -1,58 +1,71 @@
 import { Link, router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BodyFigure } from '../components/figures';
-import { Body, Button, Display, Eyebrow, Screen, Small } from '../components/ui';
-import { config } from '../lib/config';
+import { Button } from '../components/ui';
 import { c, serif, space } from '../theme';
+
+const logo = require('../../assets/nyoni-logo.png');
 
 const Tag = ({ label, value, style }: { label: string; value: string; style: object }) => (
   <View style={[s.tag, style]}>
-    <Small style={{ fontSize: 11 }}>{label}</Small>
+    <Text style={s.tagLabel}>{label}</Text>
     <Text style={s.tagValue}>{value}</Text>
   </View>
 );
 
 export default function Welcome() {
+  const insets = useSafeAreaInsets();
   return (
-    <Screen
-      footer={
-        <>
-          <Button label="Get my size" onPress={() => router.push('/basics')} />
-          <Small style={{ textAlign: 'center', paddingVertical: 4 }}>
-            Free. No account. By continuing you agree to the{' '}
-            <Link href="/legal/terms" style={s.link}>Terms</Link> and{' '}
-            <Link href="/legal/privacy" style={s.link}>Privacy Policy</Link>.
-          </Small>
-        </>
-      }>
-      <Eyebrow>{config.appName} · {config.tagline}</Eyebrow>
-      <Display style={{ marginTop: space.sm }}>Your suit size from two photos.</Display>
-      <Body style={{ marginTop: space.sm }}>
-        No tape measure, no guessing between a 40 and a 42. Stand in front of your phone and get
-        the jacket and trouser sizes to buy.
-      </Body>
-      <View style={s.hero}>
-        <BodyFigure height={300} />
-        <Tag label="Jacket" value="40R" style={{ top: 58, right: 0 }} />
-        <Tag label="Trousers" value="34 × 32" style={{ top: 150, left: 0 }} />
-        <Tag label="Shirt" value="15.5 / 34" style={{ bottom: 36, right: 6 }} />
+    <View style={[s.root, { paddingTop: insets.top }]}>
+      <StatusBar style="light" />
+      <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
+        <Image source={logo} accessibilityLabel="Nyoni Couture" style={s.logo} resizeMode="contain" />
+        <Text style={s.title} accessibilityRole="header">Your suit size from two photos.</Text>
+        <Text style={s.body}>
+          No tape measure, no guessing between a 40 and a 42. Stand in front of your phone and get
+          the jacket and trouser sizes to buy.
+        </Text>
+        <View style={s.hero}>
+          <BodyFigure height={280} />
+          <Tag label="Jacket" value="40R" style={{ top: 52, right: 4 }} />
+          <Tag label="Trousers" value="34 × 32" style={{ top: 140, left: 0 }} />
+          <Tag label="Shirt" value="15.5 / 34" style={{ bottom: 30, right: 10 }} />
+        </View>
+      </ScrollView>
+      <View style={[s.footer, { paddingBottom: Math.max(insets.bottom, space.md) }]}>
+        <Button label="Get my size" onPress={() => router.push('/basics')} />
+        <Text style={s.fine}>
+          Free. No account. By continuing you agree to the{' '}
+          <Link href="/legal/terms" style={s.link}>Terms</Link> and{' '}
+          <Link href="/legal/privacy" style={s.link}>Privacy Policy</Link>.
+        </Text>
       </View>
-    </Screen>
+    </View>
   );
 }
 
 const s = StyleSheet.create({
+  root: { flex: 1, backgroundColor: c.night },
+  content: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.lg, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  logo: { width: 150, height: 86, alignSelf: 'center', marginBottom: space.lg },
+  title: { fontFamily: serif, fontSize: 38, lineHeight: 44, color: c.paper, letterSpacing: -0.3 },
+  body: { fontSize: 16, lineHeight: 23, color: 'rgba(244,240,232,0.72)', marginTop: space.sm },
   hero: { alignItems: 'center', marginTop: space.lg, alignSelf: 'center', width: 300 },
   tag: {
     position: 'absolute',
-    backgroundColor: c.card,
+    backgroundColor: '#17171A',
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: c.line,
+    borderWidth: 1,
+    borderColor: 'rgba(196,164,106,0.45)',
   },
-  tagValue: { fontFamily: serif, fontSize: 24, lineHeight: 28, color: c.ink },
-  link: { textDecorationLine: 'underline', color: c.body },
+  tagLabel: { fontSize: 11, color: 'rgba(244,240,232,0.6)' },
+  tagValue: { fontFamily: serif, fontSize: 22, lineHeight: 28, color: c.gold },
+  footer: { paddingHorizontal: space.lg, paddingTop: space.md, gap: space.sm, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  fine: { fontSize: 13, lineHeight: 18, color: 'rgba(244,240,232,0.6)', textAlign: 'center', paddingVertical: 4 },
+  link: { textDecorationLine: 'underline', color: c.paper },
 });

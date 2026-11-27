@@ -1,25 +1,25 @@
 {
   "expo": {
-    "name": "B2M",
-    "slug": "b2m",
-    "scheme": "b2m",
+    "name": "Nyoni Couture",
+    "slug": "nyoni-couture-fit",
+    "scheme": "nyonicouture",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.b2m.app",
+      "bundleIdentifier": "com.nyonicouture.fit",
       "buildNumber": "1",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "NSCameraUsageDescription": "B2M uses the camera to take a front and a side photo of you so it can estimate your suit measurements."
+        "NSCameraUsageDescription": "Nyoni Couture uses the camera to take a front and a side photo of you so it can estimate your suit measurements."
       }
     },
     "android": {
-      "package": "com.b2m.app",
+      "package": "com.nyonicouture.fit",
       "adaptiveIcon": {
-        "backgroundColor": "#14171F",
+        "backgroundColor": "#0B0B0C",
         "foregroundImage": "./assets/android-icon-foreground.png"
       },
       "permissions": [
@@ -38,7 +38,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "B2M uses the camera to take a front and a side photo of you so it can estimate your suit measurements.",
+          "cameraPermission": "Nyoni Couture uses the camera to take a front and a side photo of you so it can estimate your suit measurements.",
           "recordAudioAndroid": false,
           "microphonePermission": false
         }
@@ -47,9 +47,9 @@
         "expo-splash-screen",
         {
           "image": "./assets/splash-icon.png",
-          "imageWidth": 220,
+          "imageWidth": 240,
           "resizeMode": "contain",
-          "backgroundColor": "#F6F3EE"
+          "backgroundColor": "#0B0B0C"
         }
       ]
     ]

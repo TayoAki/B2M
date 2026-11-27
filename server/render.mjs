@@ -3,7 +3,7 @@
 
 const BASE_URL = process.env.LLM_BASE_URL || 'https://openrouter.ai/api/v1';
 const MODEL = process.env.IMAGE_MODEL || 'google/gemini-3.1-flash-image';
-const API_KEY = process.env.LLM_API_KEY || '';
+const API_KEY = process.env.LLM_API_KEY || process.env.OPENROUTER_API_KEY || '';
 
 const WORDS = {
   pattern: { solid: 'solid', pinstripe: 'fine chalk pinstripe', windowpane: 'subtle windowpane check' },
@@ -36,7 +36,7 @@ export function buildPrompt(d) {
     `Trousers: matching cloth, ${pick('front')}, ${pick('leg')} cut, ${pick('hem')}.`,
     d.vest ? 'A matching waistcoat is visible under the jacket.' : 'No waistcoat.',
     'Worn with a white shirt and a plain dark navy tie.',
-    'The background is one flat, uniform warm off-white colour (#EFEBE3) filling the whole frame like a paper backdrop: no floor line, no wall, no stand, no shadows on a wall. Soft even studio light, sharp focus on the cloth texture.',
+    'The background is one flat, uniform warm cream colour (#ECE6DA) filling the whole frame like a paper backdrop: no floor line, no wall, no stand, no shadows on a wall. Soft even studio light, sharp focus on the cloth texture.',
     'Count the jacket front buttons carefully and match the number given. No person, no face, no skin, no text, no logo, no props.',
   ].join(' ');
 }

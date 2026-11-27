@@ -1,7 +1,11 @@
 {
-  "name": "b2m-server",
+  "name": "nyoni-couture-fit-server",
   "private": true,
   "type": "module",
-  "scripts": { "start": "node index.mjs" },
-  "engines": { "node": ">=20" }
+  "scripts": {
+    "start": "node index.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
 }

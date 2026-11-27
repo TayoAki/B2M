@@ -9,7 +9,7 @@ const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const page = (title, sections) => `<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title} · ${config.appName}</title>
-<style>body{font:16px/1.6 -apple-system,system-ui,sans-serif;color:#14171F;background:#F6F3EE;max-width:680px;margin:0 auto;padding:32px 20px}h1{font:400 40px/1.1 Georgia,serif}h2{font-size:18px;margin-top:32px}small{color:#767B85}</style>
+<style>body{font:16px/1.6 -apple-system,system-ui,sans-serif;color:#0B0B0C;background:#F4F0E8;max-width:680px;margin:0 auto;padding:32px 20px}h1{font:400 40px/1.1 Georgia,serif}h2{font-size:18px;margin-top:32px}small{color:#767B85}</style>
 <h1>${title}</h1><small>${config.appName} · Last updated ${config.policyUpdated}</small>
 ${sections.map((s) => `<h2>${esc(s.title)}</h2>${s.body.map((p) => `<p>${esc(p)}</p>`).join('')}`).join('\n')}
 </html>

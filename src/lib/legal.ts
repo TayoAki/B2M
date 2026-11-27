@@ -57,7 +57,7 @@ export const terms: Section[] = [
   {
     title: 'Using the app',
     body: [
-      `${config.appName} is provided by ${config.company} free of charge for personal use. By using it you agree to these terms.`,
+      `The ${config.appName} app is provided by ${config.company} free of charge for personal use. By using it you agree to these terms.`,
     ],
   },
   {

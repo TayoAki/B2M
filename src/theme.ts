@@ -1,18 +1,31 @@
+import { Platform } from 'react-native';
+
+// Nyoni Couture palette, taken from the live storefront.
 export const c = {
-  paper: '#F6F3EE',
+  paper: '#F4F0E8',
   card: '#FFFFFF',
-  ink: '#14171F',
-  body: '#3A3F4A',
-  muted: '#767B85',
-  line: '#E4DFD5',
-  chalk: '#B4532A',
+  ink: '#0B0B0C',
+  body: '#2B2E3A',
+  muted: '#62605C',
+  line: '#E7E1D6',
+  /** Gold for tape lines, links and small accents on light backgrounds. */
+  chalk: '#806431',
+  /** The storefront's button gold. Use with ink text. */
+  gold: '#C4A46A',
+  /** Backdrop behind suit previews. */
+  stage: '#ECE6DA',
+  night: '#0B0B0C',
   good: '#2F6B4F',
   goodBg: '#E8F1EB',
-  warnBg: '#F7EBDD',
-  warn: '#8A4B14',
+  warnBg: '#F6EBD8',
+  warn: '#7A4A12',
 };
 
-export const serif = 'InstrumentSerif_400Regular';
+export const serif = Platform.select({
+  ios: 'Georgia',
+  android: 'serif',
+  default: 'Georgia, "Times New Roman", serif',
+});
 
 export const space = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 };
 export const radius = { sm: 10, md: 16, pill: 999 };

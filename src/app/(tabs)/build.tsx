@@ -53,7 +53,7 @@ export default function Build() {
 }
 
 const s = StyleSheet.create({
-  empty: { alignItems: 'center', marginTop: space.lg, backgroundColor: '#EFEBE3', borderRadius: radius.md, paddingVertical: space.md },
+  empty: { alignItems: 'center', marginTop: space.lg, backgroundColor: c.stage, borderRadius: radius.md, paddingVertical: space.md },
   item: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -64,6 +64,6 @@ const s = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: c.line,
   },
-  thumb: { backgroundColor: '#EFEBE3', borderRadius: radius.sm, paddingHorizontal: 8, paddingVertical: 6 },
+  thumb: { backgroundColor: c.stage, borderRadius: radius.sm, paddingHorizontal: 8, paddingVertical: 6 },
   title: { fontSize: 16, fontWeight: '600', color: c.ink, marginBottom: 2 },
 });

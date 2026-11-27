@@ -4,6 +4,7 @@ import { ActivityIndicator, Alert, Image, Platform, Pressable, ScrollView, Share
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SuitPreview } from '../components/figures';
 import { cachedPhoto, renderPhoto } from '../lib/api';
+import { config } from '../lib/config';
 import { Button, H2, Segmented, Small } from '../components/ui';
 import { designSpec, designTitle, FABRICS, newDesign } from '../lib/designs';
 import { fmtLen, suitSize } from '../lib/sizing';
@@ -118,7 +119,7 @@ export default function Builder() {
           ]
         : []),
       '',
-      'Made with B2M',
+      `Made with ${config.appName}`,
     ];
     Share.share({ message: lines.join('\n') }).catch(() => {});
   };
@@ -295,7 +296,7 @@ const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: c.paper },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.md, height: 44 },
   close: { minWidth: 60, minHeight: 44, justifyContent: 'center' },
-  preview: { alignItems: 'center', paddingTop: space.sm, backgroundColor: '#EFEBE3' },
+  preview: { alignItems: 'center', paddingTop: space.sm, backgroundColor: c.stage },
   viewSwitch: { width: 220, marginVertical: space.sm },
   steps: { flexDirection: 'row', paddingHorizontal: space.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line },
   step: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },

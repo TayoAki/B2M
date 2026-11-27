@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { Fit, Measurements, Profile, Source, SuitDesign, Units } from './types';
 
-const KEY = 'b2m/v1';
+const KEY = 'nyoni/v1';
 
 type State = {
   onboarded: boolean;

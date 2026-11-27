@@ -1,4 +1,4 @@
-// B2M measurement API. No dependencies: `node server/index.mjs`.
+// Nyoni Couture measurement and suit-photo API. No dependencies: `node server/index.mjs`.
 import http from 'node:http';
 import { measure } from './measure.mjs';
 import { render } from './render.mjs';
@@ -97,5 +97,5 @@ export const server = http.createServer(async (req, res) => {
 });
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  server.listen(PORT, () => console.log(`B2M measurement API on :${PORT}`));
+  server.listen(PORT, () => console.log(`Nyoni Couture API on :${PORT}`));
 }

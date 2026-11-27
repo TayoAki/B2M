@@ -1,6 +1,6 @@
-# B2M — Built to Measure
+# Nyoni Couture: suit sizing app
 
-A mobile app that tells you your suit size from two photos, and lets you design a suit in those sizes.
+A mobile app for Nyoni Couture that tells you your suit size from two photos, and lets you design a suit in those sizes.
 
 Built with Expo (React Native, SDK 58). No account, no paywall, no ads, no tracking.
 

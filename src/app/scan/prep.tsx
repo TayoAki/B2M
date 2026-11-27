@@ -4,6 +4,7 @@ import React from 'react';
 import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { Body, Button, Card, Display, H2, Screen, Small } from '../../components/ui';
 import { estimateFromBasics } from '../../lib/estimate';
+import { config } from '../../lib/config';
 import { goHome } from '../../lib/nav';
 import { useStore } from '../../lib/store';
 import { c, space } from '../../theme';
@@ -76,7 +77,7 @@ export default function Prep() {
 
       {blocked ? (
         <Small style={{ marginTop: space.md, color: c.warn }}>
-          Camera access is turned off for B2M. Allow it in Settings, or skip the photos below.
+          Camera access is turned off for {config.appName}. Allow it in Settings, or skip the photos below.
         </Small>
       ) : null}
 
