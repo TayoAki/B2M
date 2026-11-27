@@ -5,6 +5,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BillsEditor } from '../components/BillsEditor';
 import { Mascot } from '../components/Mascot';
+import { ReminderAsk } from '../components/ReminderAsk';
 import { FadeInUp } from '../components/motion';
 import { CurrencyPicker, PaySchedulePicker } from '../components/PlanFields';
 import { Button, Card, Field, Money } from '../components/ui';
@@ -12,7 +13,7 @@ import { centsToInput, computeBudget, fmt, parseCents } from '../lib/budget';
 import { useStore } from '../store';
 import { colors, radius, space, type } from '../theme';
 
-const STEPS = 5;
+const STEPS = 6;
 
 export function Onboarding() {
   const { state, updateSettings } = useStore();
@@ -178,6 +179,9 @@ export function Onboarding() {
               <BillsEditor />
             </>
           )}
+          {step === 5 && (
+            <ReminderAsk onDone={() => updateSettings({ onboarded: true, startedAt: Date.now() })} />
+          )}
           {step === 4 && (
             <>
               <View style={{ alignItems: 'center', marginBottom: -space.md }}>
@@ -214,10 +218,10 @@ export function Onboarding() {
           )}
         </ScrollView>
 
-        <View style={styles.footer}>
+        <View style={[styles.footer, step === 5 && { display: 'none' }]}>
           <Button
             testID="continue"
-            title={step === STEPS - 1 ? 'Start using Leftover' : step === 3 && state.bills.length === 0 ? 'Skip for now' : step === 2 && parseCents(savings) === 0 ? 'Not right now' : 'Continue'}
+            title={step === 4 ? 'Almost done' : step === 3 && state.bills.length === 0 ? 'Skip for now' : step === 2 && parseCents(savings) === 0 ? 'Not right now' : 'Continue'}
             onPress={onContinue}
             disabled={!canContinue}
           />

@@ -76,6 +76,13 @@ export function Settings() {
           <Label>Money habits</Label>
           <Card style={{ paddingVertical: 4 }}>
             <Row
+              testID="row-notifications"
+              icon="notifications-outline"
+              title="Notifications and streak"
+              subtitle={state.notify.enabled ? `On · daily at ${((state.notify.hour + 11) % 12) + 1}:${String(state.notify.minute).padStart(2, '0')} PM` : 'Off'}
+              onPress={() => router.push('/notifications')}
+            />
+            <Row
               testID="row-tools"
               icon="construct-outline"
               title="Money toolkit"
@@ -196,6 +203,11 @@ export function Settings() {
             <Text style={styles.para}>
               {APP_NAME} stores your income, bills and expenses on your device only. There is no account, no bank
               connection, no advertising and no analytics or tracking. Nothing you enter is sent to us or to anyone else.
+            </Text>
+            <Text style={type.h2}>Reminders</Text>
+            <Text style={styles.para}>
+              If you turn on reminders, they are scheduled on your phone by the app itself. No push service or server is
+              involved, and you can change or turn them off in Settings at any time.
             </Text>
             <Text style={type.h2}>Export and deletion</Text>
             <Text style={styles.para}>

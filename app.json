@@ -31,7 +31,14 @@
     },
     "plugins": [
       "expo-font",
-      "expo-router"
+      "expo-router",
+      [
+        "expo-notifications",
+        {
+          "color": "#2F6B4F",
+          "enableRemoteNotifications": false
+        }
+      ]
     ],
     "scheme": "leftover"
   }

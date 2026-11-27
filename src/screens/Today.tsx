@@ -6,10 +6,13 @@ import { MascotSays, Mood } from '../components/Mascot';
 import { FadeInUp, useCountUp } from '../components/motion';
 import { ExpenseRow } from '../components/ExpenseRow';
 import { Ring } from '../components/Ring';
-import { Card, EmptyState, IconCircle, Label, Money } from '../components/ui';
+import { Button, Card, EmptyState, IconCircle, Label, Money } from '../components/ui';
 import { computeBudget, diffDays, fmt, longDate, paidToYou, shortDate, startOfDay, weekSummary } from '../lib/budget';
 import { goalProgress } from '../lib/goal';
 import { yearProgress } from '../lib/tools';
+import { streakInfo } from '../lib/streak';
+import { haptic } from '../lib/haptics';
+import { StreakPill } from '../components/Streak';
 import { useStore } from '../store';
 import { colors, radius, space, type } from '../theme';
 
@@ -21,7 +24,7 @@ const POKES = [
 ];
 
 export function Today() {
-  const { state, pulse } = useStore();
+  const { state, pulse, logNoSpend } = useStore();
   const { settings, bills, expenses } = state;
   const now = new Date();
   const b = computeBudget(state, now);
@@ -75,12 +78,16 @@ export function Today() {
   const waiting = state.wishlist.filter((w) => w.status === 'waiting');
   const readyToDecide = waiting.filter((w) => w.addedAt + w.waitHours * 3600000 <= now.getTime());
   const year = yearProgress(state, now);
+  const streak = streakInfo(state.streak, now);
 
   return (
     <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-      <View>
-        <Text style={type.sub}>{longDate(now)}</Text>
-        <Text style={type.title}>Today</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
+        <View>
+          <Text style={type.sub}>{longDate(now)}</Text>
+          <Text style={type.title}>Today</Text>
+        </View>
+        <StreakPill />
       </View>
 
       <MascotSays
@@ -133,10 +140,27 @@ export function Today() {
         </View>
         <Card style={{ paddingVertical: 4 }}>
           {todays.length === 0 ? (
-            <EmptyState
-              title="Nothing spent yet"
-              body="Tap the plus button when you buy something. Your number updates right away."
-            />
+            <View style={{ paddingBottom: space.md, gap: space.sm }}>
+              <EmptyState
+                title={streak.activeToday ? 'No spending today' : 'Nothing spent yet'}
+                body={
+                  streak.activeToday
+                    ? 'Your streak is safe for today. Log anything you buy later and your number updates.'
+                    : 'Tap the plus button when you buy something. Spent nothing? Say so to keep your streak.'
+                }
+              />
+              {!streak.activeToday ? (
+                <Button
+                  testID="no-spend"
+                  title="I spent nothing today"
+                  variant="ghost"
+                  onPress={() => {
+                    logNoSpend();
+                    haptic.success();
+                  }}
+                />
+              ) : null}
+            </View>
           ) : (
             todays.map((e, i) => (
               <ExpenseRow
@@ -189,7 +213,7 @@ export function Today() {
         </Pressable>
       </FadeInUp>
 
-      {(weekend && !week.done) || staleSubs.length > 0 || waiting.length > 0 || !!year?.nextTask ? (
+      {(weekend && !week.done) || staleSubs.length > 0 || waiting.length > 0 || !!year?.nextTask || !state.notify.asked ? (
         <View style={{ gap: space.sm }}>
           <Label>For you</Label>
           {weekend && !week.done ? (
@@ -208,6 +232,15 @@ export function Today() {
               title="Check your subscriptions"
               body={`${subs.length} ${subs.length === 1 ? 'subscription' : 'subscriptions'}, ${money(subs.reduce((t, x) => t + x.amountCents, 0) * 12)} a year. Still using them all?`}
               onPress={() => router.push('/audit')}
+            />
+          ) : null}
+          {!state.notify.asked ? (
+            <Nudge
+              testID="nudge-remind"
+              icon="notifications-outline"
+              title="Protect your streak"
+              body="Let Nia remind you at night if you have not logged."
+              onPress={() => router.push('/remind')}
             />
           ) : null}
           {year?.nextTask ? (

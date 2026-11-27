@@ -1,6 +1,8 @@
 import type { Business } from './business';
 import type { Goal } from './goal';
 import { DEFAULT_TOOLS, type Tools } from './toolsData';
+import { DEFAULT_STREAK, type StreakState } from './streakData';
+import { DEFAULT_NOTIFY, type NotifyPrefs } from './notifyData';
 
 /** How often money comes in. Income and savings are amounts per paycheck. */
 export type PaySchedule =
@@ -52,6 +54,8 @@ export type AppState = {
   goal: Goal | null;
   business: Business | null;
   tools: Tools;
+  streak: StreakState;
+  notify: NotifyPrefs;
 };
 
 export const DEFAULT_STATE: AppState = {
@@ -74,6 +78,8 @@ export const DEFAULT_STATE: AppState = {
   goal: null,
   business: null,
   tools: DEFAULT_TOOLS,
+  streak: DEFAULT_STREAK,
+  notify: DEFAULT_NOTIFY,
 };
 
 const DAY = 86400000;

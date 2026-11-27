@@ -61,6 +61,13 @@ Opens from Insights or Settings. Each tool's logic is in `src/lib/tools.ts`.
 | Sharing | Yearly giving limit, requests you sleep on for a day, loans treated as gifts | `src/screens/GivingScreen.tsx` |
 | Windfall plan | Pause 30 days, set aside tax, pay high-interest debt, top up the emergency fund, split the rest by your plan | `src/screens/WindfallScreen.tsx` |
 
+## Streak and reminders
+
+- **Streak:** a day counts when you log spending, tap "I spent nothing today", or do the weekly check-in. Seven days in a row earns a streak freeze (up to 2), which covers a missed day automatically. Milestones at 3, 7, 14, 30, 50, 100, 200 and 365 days get a full-screen celebration. `src/lib/streak.ts`, `src/screens/StreakScreen.tsx`
+- **Reminders:** local notifications, scheduled on the phone (no server, works in Expo Go). `planNotifications()` in `src/lib/notify.ts` builds the next week of reminders from the app's state; `src/components/NotificationBridge.tsx` cancels and rebuilds them on every change, so reminders for a day you already logged disappear. Tapping one opens the screen it is about.
+- **Intensity:** gentle (one reminder), normal (plus a streak-at-risk nudge two hours later), relentless (adds a lunch check and an 11 PM last call). Also morning number, bills due tomorrow, Friday check-in, waiting list and come-back nudges, each with its own switch. Come-back nudges stop after two weeks.
+- **App Store:** reminders are opt-in, asked for in-app before the system prompt, and every type can be turned off. The plugin is set to local notifications only (`enableRemoteNotifications: false`), so no APNs entitlement is added.
+
 ## Run it
 
 ```bash

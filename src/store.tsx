@@ -4,6 +4,9 @@ import { AppState, Bill, DEFAULT_STATE, Expense, Settings, uid, WishItem } from 
 import type { Business } from './lib/business';
 import type { Goal } from './lib/goal';
 import { DEFAULT_TOOLS, type Tools } from './lib/toolsData';
+import { DEFAULT_NOTIFY, type NotifyPrefs } from './lib/notifyData';
+import { markActive, settle } from './lib/streak';
+import { DEFAULT_STREAK } from './lib/streakData';
 
 type BillInput = Pick<Bill, 'name' | 'amountCents' | 'day' | 'kind'> & { id?: string };
 
@@ -31,6 +34,8 @@ function migrate(saved: Partial<AppState> & { settings?: Partial<Settings> & { p
       giving: { ...DEFAULT_TOOLS.giving, ...saved.tools?.giving },
       credit: { ...DEFAULT_TOOLS.credit, ...saved.tools?.credit },
     },
+    streak: { ...DEFAULT_STREAK, ...saved.streak },
+    notify: { ...DEFAULT_NOTIFY, ...saved.notify },
   };
 }
 
@@ -53,6 +58,11 @@ type Store = {
   updateWishlist: (change: (list: WishItem[]) => WishItem[]) => void;
   /** Changes the money tools (debts, credit, giving, year plan, windfalls). */
   updateTools: (change: (t: Tools) => Tools) => void;
+  /** Marks today as a day you showed up, even if you spent nothing. */
+  logNoSpend: () => void;
+  updateNotify: (patch: Partial<NotifyPrefs>) => void;
+  /** Records that a streak milestone has been celebrated. */
+  celebrate: (milestone: number) => void;
   /** Changes the business with a function, or sets it (null turns business mode off). */
   updateBusiness: (change: Business | null | ((b: Business) => Business)) => void;
   reset: () => void;
@@ -69,7 +79,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     AsyncStorage.getItem(KEY)
       .then((raw) => {
-        if (raw) setState(migrate(JSON.parse(raw)));
+        if (raw) {
+          const m = migrate(JSON.parse(raw));
+          setState({ ...m, streak: settle(m.streak) });
+        }
       })
       .catch(() => {})
       .finally(() => {
@@ -91,6 +104,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setPulse((n) => n + 1);
       setState((s) => ({
         ...s,
+        streak: markActive(s.streak),
         settings: { ...s.settings, lastCategory: e.category },
         expenses: [{ ...e, id: uid() }, ...s.expenses],
       }));
@@ -133,7 +147,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setState((s) =>
         s.settings.checkins.includes(weekStart)
           ? s
-          : { ...s, settings: { ...s.settings, checkins: [...s.settings.checkins, weekStart] } },
+          : {
+              ...s,
+              streak: markActive(s.streak),
+              settings: { ...s.settings, checkins: [...s.settings.checkins, weekStart] },
+            },
       ),
     [],
   );
@@ -154,6 +172,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     (change: (t: Tools) => Tools) => setState((s) => ({ ...s, tools: change(s.tools) })),
     [],
   );
+  const logNoSpend = useCallback(() => {
+    setPulse((n) => n + 1);
+    setState((s) => ({ ...s, streak: markActive(s.streak) }));
+  }, []);
+  const updateNotify = useCallback(
+    (patch: Partial<NotifyPrefs>) => setState((s) => ({ ...s, notify: { ...s.notify, ...patch } })),
+    [],
+  );
+  const celebrate = useCallback(
+    (milestone: number) => setState((s) => ({ ...s, streak: { ...s.streak, celebrated: milestone } })),
+    [],
+  );
   const reset = useCallback(() => setState(DEFAULT_STATE), []);
 
   const value = useMemo(
@@ -172,10 +202,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setGoal,
       updateWishlist,
       updateTools,
+      logNoSpend,
+      updateNotify,
+      celebrate,
       updateBusiness,
       reset,
     }),
-    [state, ready, pulse, updateSettings, addExpense, updateExpense, deleteExpense, saveBill, deleteBill, reviewBill, markCheckin, setGoal, updateWishlist, updateTools, updateBusiness, reset],
+    [state, ready, pulse, updateSettings, addExpense, updateExpense, deleteExpense, saveBill, deleteBill, reviewBill, markCheckin, setGoal, updateWishlist, updateTools, logNoSpend, updateNotify, celebrate, updateBusiness, reset],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

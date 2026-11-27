@@ -1,10 +1,13 @@
 import { router, Tabs } from 'expo-router';
 import React from 'react';
+import { StreakCelebration } from '../../components/Streak';
 import { TabBar } from '../../components/TabBar';
 import { colors } from '../../theme';
 
 export default function TabLayout() {
   return (
+    <>
+      <StreakCelebration />
     <Tabs
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }}
       tabBar={({ state }) => (
@@ -20,5 +23,6 @@ export default function TabLayout() {
       <Tabs.Screen name="business" options={{ title: 'Business' }} />
       <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
     </Tabs>
+    </>
   );
 }

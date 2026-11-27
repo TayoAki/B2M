@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { NotificationBridge } from '../components/NotificationBridge';
 import { StoreProvider, useStore } from '../store';
 import { colors } from '../theme';
 
@@ -11,6 +12,8 @@ function RootStack() {
   if (!ready) return <View style={styles.blank} />;
   const onboarded = state.settings.onboarded;
   return (
+    <>
+      <NotificationBridge />
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
       <Stack.Protected guard={!onboarded}>
         <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
@@ -37,8 +40,12 @@ function RootStack() {
         <Stack.Screen name="giving" options={{ presentation: 'modal' }} />
         <Stack.Screen name="baseline" options={{ presentation: 'modal' }} />
         <Stack.Screen name="windfall" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="streak" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="remind" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="notifications" options={{ presentation: 'modal' }} />
       </Stack.Protected>
     </Stack>
+    </>
   );
 }
 
