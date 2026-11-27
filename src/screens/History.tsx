@@ -1,12 +1,14 @@
+import { router } from 'expo-router';
 import React, { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ExpenseRow } from '../components/ExpenseRow';
+import { FadeInUp } from '../components/motion';
 import { Card, EmptyState } from '../components/ui';
 import { dayLabel, Expense, fmt, startOfDay } from '../lib/budget';
 import { useStore } from '../store';
 import { colors, space, type } from '../theme';
 
-export function History({ onEdit }: { onEdit: (e: Expense) => void }) {
+export function History() {
   const { state } = useStore();
   const currency = state.settings.currency;
 
@@ -25,14 +27,13 @@ export function History({ onEdit }: { onEdit: (e: Expense) => void }) {
       {groups.length === 0 ? (
         <Card>
           <EmptyState
-            icon="time-outline"
             title="No spending logged"
             body="Everything you add shows up here, grouped by day. Tap any entry to edit or delete it."
           />
         </Card>
       ) : (
-        groups.map(([day, items]) => (
-          <View key={day} style={{ gap: space.sm }}>
+        groups.map(([day, items], gi) => (
+          <FadeInUp key={day} delay={Math.min(gi, 6) * 60} style={{ gap: space.sm }}>
             <View style={styles.dayHeader}>
               <Text style={type.label}>{dayLabel(day)}</Text>
               <Text style={[type.label, { color: colors.ink }]}>
@@ -41,10 +42,10 @@ export function History({ onEdit }: { onEdit: (e: Expense) => void }) {
             </View>
             <Card style={{ paddingVertical: 4 }}>
               {items.map((e, i) => (
-                <ExpenseRow key={e.id} expense={e} currency={currency} onPress={() => onEdit(e)} last={i === items.length - 1} />
+                <ExpenseRow key={e.id} expense={e} currency={currency} onPress={() => router.push({ pathname: '/expense', params: { id: e.id } })} last={i === items.length - 1} />
               ))}
             </Card>
-          </View>
+          </FadeInUp>
         ))
       )}
     </ScrollView>

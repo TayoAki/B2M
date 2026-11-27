@@ -4,6 +4,8 @@ import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BillsEditor } from '../components/BillsEditor';
+import { Mascot } from '../components/Mascot';
+import { FadeInUp } from '../components/motion';
 import { CurrencyPicker, PaydayPicker } from '../components/PlanFields';
 import { Button, Card, Field, Money } from '../components/ui';
 import { centsToInput, computeBudget, fmt, parseCents } from '../lib/budget';
@@ -35,14 +37,19 @@ export function Onboarding() {
       <SafeAreaView style={[styles.wrap, { backgroundColor: colors.ink }]}>
         <StatusBar style="light" />
         <View style={styles.welcome}>
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>Left today</Text>
-            <Money cents={4250} currency="$" size={64} color={colors.ink} />
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginBottom: space.xl }}>
+            <FadeInUp style={styles.badge}>
+              <Text style={styles.badgeText}>Left today</Text>
+              <Money cents={4250} currency="$" size={56} color={colors.ink} />
+            </FadeInUp>
+            <View style={styles.halo}>
+              <Mascot size={112} mood="wave" onPress={() => {}} />
+            </View>
           </View>
           <Text style={styles.welcomeTitle}>One number.{'\n'}Every day.</Text>
           <Text style={styles.welcomeBody}>
-            Leftover tells you what you can spend today and still make it to payday. Logging a purchase takes about
-            three seconds.
+            Meet Nia. Together you will always know what you can spend today and still make it to payday. Logging a
+            purchase takes about three seconds.
           </Text>
           <View style={{ gap: 10, marginTop: space.lg }}>
             {['No bank login', 'No account or sign-up', 'Your data stays on this phone'].map((t) => (
@@ -127,6 +134,9 @@ export function Onboarding() {
           )}
           {step === 4 && (
             <>
+              <View style={{ alignItems: 'center', marginBottom: -space.md }}>
+                <Mascot size={110} mood="cheer" onPress={() => {}} />
+              </View>
               <Text style={type.title}>Here is your number.</Text>
               <Text style={styles.help}>
                 It resets every morning. Spend less today and tomorrow goes up. Spend more and it evens out over the
@@ -186,8 +196,16 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     paddingHorizontal: space.lg,
     paddingVertical: space.md,
-    marginBottom: space.xl,
     transform: [{ rotate: '-3deg' }],
+  },
+  halo: {
+    width: 128,
+    height: 128,
+    borderRadius: 64,
+    backgroundColor: colors.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: space.sm,
   },
   badgeText: { ...type.label, color: colors.ink },
   welcomeTitle: { color: '#fff', fontSize: 44, fontWeight: '800', letterSpacing: -1.5, lineHeight: 46 },

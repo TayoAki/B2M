@@ -4,30 +4,30 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconName } from '../lib/categories';
 import { colors } from '../theme';
-import { tap } from './ui';
+import { haptic } from '../lib/haptics';
 
-export type Tab = 'today' | 'history' | 'insights' | 'settings';
+export type Tab = 'index' | 'history' | 'insights' | 'settings';
 
 const TABS: { id: Tab; label: string; icon: IconName; iconOn: IconName }[] = [
-  { id: 'today', label: 'Today', icon: 'sunny-outline', iconOn: 'sunny' },
+  { id: 'index', label: 'Today', icon: 'sunny-outline', iconOn: 'sunny' },
   { id: 'history', label: 'History', icon: 'time-outline', iconOn: 'time' },
   { id: 'insights', label: 'Insights', icon: 'pie-chart-outline', iconOn: 'pie-chart' },
   { id: 'settings', label: 'Settings', icon: 'settings-outline', iconOn: 'settings' },
 ];
 
-export function TabBar({ tab, onTab, onAdd }: { tab: Tab; onTab: (t: Tab) => void; onAdd: () => void }) {
+export function TabBar({ tab, onTab, onAdd }: { tab: string; onTab: (t: Tab) => void; onAdd: () => void }) {
   const insets = useSafeAreaInsets();
   const item = (t: (typeof TABS)[number]) => {
     const on = tab === t.id;
     return (
       <Pressable
         key={t.id}
-        testID={`tab-${t.id}`}
+        testID={`tab-${t.id === 'index' ? 'today' : t.id}`}
         accessibilityRole="tab"
         accessibilityLabel={t.label}
         accessibilityState={{ selected: on }}
         onPress={() => {
-          tap();
+          haptic.select();
           onTab(t.id);
         }}
         style={styles.item}
@@ -46,7 +46,7 @@ export function TabBar({ tab, onTab, onAdd }: { tab: Tab; onTab: (t: Tab) => voi
           accessibilityRole="button"
           accessibilityLabel="Add expense"
           onPress={() => {
-            tap();
+            haptic.press();
             onAdd();
           }}
           style={({ pressed }) => [styles.add, pressed && { transform: [{ scale: 0.94 }] }]}

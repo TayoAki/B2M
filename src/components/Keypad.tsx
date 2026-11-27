@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radius } from '../theme';
-import { tap } from './ui';
+import { haptic } from '../lib/haptics';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'];
 
@@ -27,10 +27,10 @@ export function Keypad({ onKey }: { onKey: (key: string) => void }) {
           accessibilityRole="button"
           accessibilityLabel={k === 'del' ? 'Delete' : k === '.' ? 'Decimal point' : k}
           onPress={() => {
-            tap();
+            haptic.key();
             onKey(k);
           }}
-          style={({ pressed }) => [styles.key, pressed && { backgroundColor: colors.line }]}
+          style={({ pressed }) => [styles.key, pressed && { backgroundColor: colors.line, transform: [{ scale: 0.94 }] }]}
         >
           {k === 'del' ? (
             <Ionicons name="backspace-outline" size={26} color={colors.ink} />

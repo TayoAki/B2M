@@ -7,6 +7,8 @@ const KEY = 'leftover/v1';
 type Store = {
   state: AppState;
   ready: boolean;
+  /** Bumps every time an expense is added, so screens can celebrate. Not persisted. */
+  pulse: number;
   updateSettings: (patch: Partial<Settings>) => void;
   addExpense: (e: Omit<Expense, 'id'>) => void;
   updateExpense: (e: Expense) => void;
@@ -22,6 +24,7 @@ const Ctx = createContext<Store | null>(null);
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<AppState>(DEFAULT_STATE);
   const [ready, setReady] = useState(false);
+  const [pulse, setPulse] = useState(0);
   const loaded = useRef(false);
 
   useEffect(() => {
@@ -52,12 +55,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [],
   );
   const addExpense = useCallback(
-    (e: Omit<Expense, 'id'>) =>
+    (e: Omit<Expense, 'id'>) => {
+      setPulse((n) => n + 1);
       setState((s) => ({
         ...s,
         settings: { ...s.settings, lastCategory: e.category },
         expenses: [{ ...e, id: uid() }, ...s.expenses],
-      })),
+      }));
+    },
     [],
   );
   const updateExpense = useCallback(
@@ -89,6 +94,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     () => ({
       state,
       ready,
+      pulse,
       updateSettings,
       addExpense,
       updateExpense,
@@ -98,7 +104,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setBills,
       reset,
     }),
-    [state, ready, updateSettings, addExpense, updateExpense, deleteExpense, saveBill, deleteBill, setBills, reset],
+    [state, ready, pulse, updateSettings, addExpense, updateExpense, deleteExpense, saveBill, deleteBill, setBills, reset],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

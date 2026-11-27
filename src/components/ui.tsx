@@ -1,9 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
 import React from 'react';
 import {
   Modal,
-  Platform,
   Pressable,
   StyleProp,
   StyleSheet,
@@ -15,16 +13,12 @@ import {
   ViewStyle,
 } from 'react-native';
 import { fmtParts } from '../lib/budget';
+import { haptic } from '../lib/haptics';
 import { Category, IconName } from '../lib/categories';
 import { colors, radius, space, type } from '../theme';
+import { Mascot, Mood } from './Mascot';
 
-export const tap = () => {
-  if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
-};
-export const success = () => {
-  if (Platform.OS !== 'web')
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-};
+export const tap = haptic.select;
 
 export function Card({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   return <View style={[styles.card, style]}>{children}</View>;
@@ -59,11 +53,13 @@ export function Button({
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={() => {
-        tap();
+        if (variant === 'danger') haptic.thud();
+        else haptic.press();
         onPress();
       }}
       style={({ pressed }) => [
         styles.button,
+        pressed && { transform: [{ scale: 0.97 }] },
         { backgroundColor: bg, opacity: disabled ? 0.35 : pressed ? 0.8 : 1 },
         variant === 'ghost' && { borderWidth: 1.5, borderColor: colors.line },
         style,
@@ -253,11 +249,11 @@ export function Confirm({
   );
 }
 
-export function EmptyState({ icon, title, body }: { icon: IconName; title: string; body: string }) {
+export function EmptyState({ title, body, mood = 'happy' }: { title: string; body: string; mood?: Mood }) {
   return (
     <View style={styles.empty}>
-      <IconCircle icon={icon} size={56} color={colors.sub} />
-      <Text style={[type.h2, { marginTop: space.md, textAlign: 'center' }]}>{title}</Text>
+      <Mascot size={88} mood={mood} />
+      <Text style={[type.h2, { marginTop: space.sm, textAlign: 'center' }]}>{title}</Text>
       <Text style={[type.sub, { marginTop: space.xs, textAlign: 'center', lineHeight: 20 }]}>{body}</Text>
     </View>
   );

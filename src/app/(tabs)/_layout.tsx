@@ -1,0 +1,24 @@
+import { router, Tabs } from 'expo-router';
+import React from 'react';
+import { TabBar } from '../../components/TabBar';
+import { colors } from '../../theme';
+
+export default function TabLayout() {
+  return (
+    <Tabs
+      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }}
+      tabBar={({ state }) => (
+        <TabBar
+          tab={state.routes[state.index].name}
+          onTab={(name) => router.navigate(name === 'index' ? '/' : `/${name}`)}
+          onAdd={() => router.push('/expense')}
+        />
+      )}
+    >
+      <Tabs.Screen name="index" options={{ title: 'Today' }} />
+      <Tabs.Screen name="history" options={{ title: 'History' }} />
+      <Tabs.Screen name="insights" options={{ title: 'Insights' }} />
+      <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
+    </Tabs>
+  );
+}

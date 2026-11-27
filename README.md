@@ -5,7 +5,9 @@ Logging a purchase is plus button, amount, done.
 
 - No bank login, no account, no paywall, no ads, no analytics
 - All data is stored on the device (AsyncStorage)
-- Built with Expo (SDK 58) and React Native, TypeScript
+- Built with Expo (SDK 58), Expo Router and React Native, TypeScript
+- Nia, the mascot, reacts to how the day is going (`src/components/Mascot.tsx`)
+- Haptics for every interaction are defined in one place (`src/lib/haptics.ts`)
 
 ## How the number works
 
@@ -34,16 +36,32 @@ Scan the QR code with Expo Go, or press `w` for the web preview.
 npm run typecheck
 ```
 
+```bash
+npm run lint
+```
+
 ## Flows
 
 | Flow | Where |
 | --- | --- |
 | Onboarding: welcome, income + currency + payday, bills, savings, reveal | `src/screens/Onboarding.tsx` |
 | Today: left-today ring, cycle stats, today's spending, upcoming bills | `src/screens/Today.tsx` |
-| Add / edit / delete expense: keypad sheet with category chips | `src/components/AddExpenseSheet.tsx` |
+| Add / edit / delete expense: keypad sheet with category chips | `src/screens/ExpenseEditor.tsx` |
 | History grouped by day | `src/screens/History.tsx` |
 | Insights: category ring, day-by-day bars, category list | `src/screens/Insights.tsx` |
 | Settings: plan, bills, how it works, CSV export, privacy, support, delete all data | `src/screens/Settings.tsx` |
+
+Routes live in `src/app/` and render the screens above.
+
+## Web preview
+
+```bash
+npm run build:web
+```
+
+```bash
+npm run serve:web
+```
 
 ## Before you submit to the App Store
 

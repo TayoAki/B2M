@@ -1,5 +1,6 @@
-import React, { useMemo } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import React from 'react';
+import { Animated, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FadeInUp, useGrow } from '../components/motion';
 import { Ring } from '../components/Ring';
 import { Card, CategoryIcon, EmptyState, Label, Money } from '../components/ui';
 import { addDays, computeBudget, diffDays, fmt, shortDate, startOfDay } from '../lib/budget';
@@ -15,7 +16,7 @@ export function Insights() {
   const now = new Date();
   const b = computeBudget(state, now);
 
-  const { byCat, byDay } = useMemo(() => {
+  const { byCat, byDay } = (() => {
     const cat = new Map<string, number>();
     const day = new Array<number>(b.daysTotal).fill(0);
     for (const e of state.expenses) {
@@ -27,8 +28,9 @@ export function Insights() {
       .filter((x) => x.total > 0)
       .sort((a, z) => z.total - a.total);
     return { byCat, byDay: day };
-  }, [state.expenses, b.start, b.end, b.daysTotal]);
+  })();
 
+  const grow = useGrow(800, 150);
   const todayIdx = diffDays(b.start, startOfDay(now));
   const elapsed = todayIdx + 1;
   const avg = Math.round(b.spentCycle / elapsed);
@@ -47,7 +49,6 @@ export function Insights() {
       {b.spentCycle === 0 ? (
         <Card>
           <EmptyState
-            icon="pie-chart-outline"
             title="Nothing to show yet"
             body="Once you log some spending you will see where it goes and how each day compares to your number."
           />
@@ -80,17 +81,17 @@ export function Insights() {
             </View>
           </Card>
 
-          <View style={{ gap: space.sm }}>
+          <FadeInUp delay={80} style={{ gap: space.sm }}>
             <Label>Day by day</Label>
             <Card>
               <View style={{ height: BAR_H, flexDirection: 'row', alignItems: 'flex-end', gap: 2 }}>
                 <View style={[styles.baseline, { bottom: baseY }]} />
                 {byDay.map((v, i) => (
-                  <View
+                  <Animated.View
                     key={i}
                     style={{
                       flex: 1,
-                      height: Math.max(i <= todayIdx ? 3 : 0, (v / max) * BAR_H),
+                      height: Animated.multiply(grow, Math.max(i <= todayIdx ? 3 : 0, (v / max) * BAR_H)),
                       borderRadius: 3,
                       backgroundColor: v > b.baseDaily ? colors.coral : i === todayIdx ? colors.ink : colors.accent,
                       opacity: i > todayIdx ? 0 : 1,
@@ -106,9 +107,9 @@ export function Insights() {
                 <Text style={type.sub}>{shortDate(addDays(b.end, -1))}</Text>
               </View>
             </Card>
-          </View>
+          </FadeInUp>
 
-          <View style={{ gap: space.sm }}>
+          <FadeInUp delay={160} style={{ gap: space.sm }}>
             <Label>Where it went</Label>
             <Card style={{ paddingVertical: 4 }}>
               {byCat.map(({ c, total }, i) => (
@@ -120,14 +121,21 @@ export function Insights() {
                       <Text style={styles.catAmount}>{fmt(total, currency)}</Text>
                     </View>
                     <View style={styles.track}>
-                      <View style={{ width: `${(total / b.spentCycle) * 100}%`, height: 6, borderRadius: 3, backgroundColor: c.color }} />
+                      <Animated.View
+                        style={{
+                          width: grow.interpolate({ inputRange: [0, 1], outputRange: ['0%', `${(total / b.spentCycle) * 100}%`] }),
+                          height: 6,
+                          borderRadius: 3,
+                          backgroundColor: c.color,
+                        }}
+                      />
                     </View>
                   </View>
                   <Text style={[type.sub, { width: 40, textAlign: 'right' }]}>{Math.round((total / b.spentCycle) * 100)}%</Text>
                 </View>
               ))}
             </Card>
-          </View>
+          </FadeInUp>
         </>
       )}
     </ScrollView>

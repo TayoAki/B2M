@@ -192,8 +192,8 @@ export function Settings() {
             </Text>
             <Text style={type.h2}>Export and deletion</Text>
             <Text style={styles.para}>
-              You can export your expenses as a CSV file from Settings. You can erase everything at any time with
-              "Delete all my data", or by deleting the app.
+              You can export your expenses as a CSV file from Settings. You can erase everything at any time with{' '}
+              {'"Delete all my data"'}, or by deleting the app.
             </Text>
             <Text style={type.h2}>Backups</Text>
             <Text style={styles.para}>

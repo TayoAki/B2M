@@ -1,25 +1,26 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { addDays, computeBudget, diffDays, Expense, fmt, parseCents, startOfDay } from '../lib/budget';
+import { applyKey, Keypad } from '../components/Keypad';
+import { NATIVE, useAnimatedValue } from '../components/motion';
+import { Button, SheetHeader, tap } from '../components/ui';
+import { addDays, computeBudget, diffDays, fmt, parseCents, startOfDay } from '../lib/budget';
 import { CATEGORIES } from '../lib/categories';
+import { haptic } from '../lib/haptics';
 import { useStore } from '../store';
 import { colors, radius, space } from '../theme';
-import { applyKey, Keypad } from './Keypad';
-import { Button, SheetHeader, success, tap } from './ui';
 
-export function AddExpenseSheet({
-  visible,
-  editing,
-  onClose,
-}: {
-  visible: boolean;
-  editing: Expense | null;
-  onClose: () => void;
-}) {
+const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
+export function ExpenseEditor() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
   const { state, addExpense, updateExpense, deleteExpense } = useStore();
   const currency = state.settings.currency;
+  const editing = useMemo(() => state.expenses.find((e) => e.id === id) ?? null, [state.expenses, id]);
+  const seeded = useRef(false);
+  const pop = useAnimatedValue(1);
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState(state.settings.lastCategory);
   const [note, setNote] = useState('');
@@ -27,23 +28,14 @@ export function AddExpenseSheet({
   const [first, setFirst] = useState(state.settings.lastCategory);
 
   useEffect(() => {
-    if (!visible) return;
-    if (editing) {
-      setAmount((editing.amountCents / 100).toFixed(2).replace(/\.00$/, ''));
-      setCategory(editing.category);
-      setNote(editing.note);
-      setDaysAgo(Math.max(0, diffDays(new Date(editing.ts), new Date())));
-      setFirst(editing.category);
-    } else {
-      setAmount('');
-      setCategory(state.settings.lastCategory);
-      setNote('');
-      setDaysAgo(0);
-      setFirst(state.settings.lastCategory);
-    }
-    // Only re-seed when the sheet opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, editing]);
+    if (seeded.current || !editing) return;
+    seeded.current = true;
+    setAmount((editing.amountCents / 100).toFixed(2).replace(/\.00$/, ''));
+    setCategory(editing.category);
+    setNote(editing.note);
+    setDaysAgo(Math.max(0, diffDays(new Date(editing.ts), new Date())));
+    setFirst(editing.category);
+  }, [editing]);
 
   const cents = parseCents(amount);
   const preview = useMemo(() => {
@@ -62,19 +54,25 @@ export function AddExpenseSheet({
         : addDays(startOfDay(new Date()), -daysAgo).getTime() + 12 * 3600000;
     if (editing) updateExpense({ ...editing, amountCents: cents, category, note: note.trim(), ts });
     else addExpense({ amountCents: cents, category, note: note.trim(), ts });
-    success();
-    onClose();
+    if (preview < 0) haptic.warning();
+    else haptic.success();
+    close();
+  };
+
+  const onKey = (k: string) => {
+    setAmount((v) => applyKey(v, k));
+    pop.setValue(1.07);
+    Animated.spring(pop, { toValue: 1, friction: 4, tension: 220, useNativeDriver: NATIVE }).start();
   };
 
   const dayOptions = editing && daysAgo > 1 ? [0, 1, daysAgo] : [0, 1];
   const dayName = (n: number) => (n === 0 ? 'Today' : n === 1 ? 'Yesterday' : `${n} days ago`);
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <SafeAreaView style={styles.wrap} edges={['bottom', 'top']}>
         <SheetHeader
           title={editing ? 'Edit expense' : 'Add expense'}
-          onClose={onClose}
+          onClose={close}
           right={
             editing ? (
               <Pressable
@@ -83,8 +81,9 @@ export function AddExpenseSheet({
                 accessibilityRole="button"
                 accessibilityLabel="Delete expense"
                 onPress={() => {
+                  haptic.thud();
                   deleteExpense(editing.id);
-                  onClose();
+                  close();
                 }}
               >
                 <Ionicons name="trash-outline" size={22} color={colors.coral} />
@@ -110,10 +109,12 @@ export function AddExpenseSheet({
               </Pressable>
             ))}
           </View>
-          <Text testID="amount" style={[styles.amount, !amount && { color: colors.faint }]} numberOfLines={1} adjustsFontSizeToFit>
-            <Text style={styles.amountCurrency}>{currency}</Text>
-            {amount || '0'}
-          </Text>
+          <Animated.View style={{ transform: [{ scale: pop }] }}>
+            <Text testID="amount" style={[styles.amount, !amount && { color: colors.faint }]} numberOfLines={1} adjustsFontSizeToFit>
+              <Text style={styles.amountCurrency}>{currency}</Text>
+              {amount || '0'}
+            </Text>
+          </Animated.View>
           <TextInput
             value={note}
             onChangeText={setNote}
@@ -157,7 +158,7 @@ export function AddExpenseSheet({
         </View>
 
         <View style={styles.bottom}>
-          <Keypad onKey={(k) => setAmount((v) => applyKey(v, k))} />
+          <Keypad onKey={onKey} />
           <Button testID="save-expense" title={editing ? 'Save changes' : 'Add expense'} disabled={cents <= 0} onPress={save} />
           <Text style={[styles.preview, preview < 0 && { color: colors.coral }]}>
             {preview >= 0
@@ -166,7 +167,6 @@ export function AddExpenseSheet({
           </Text>
         </View>
       </SafeAreaView>
-    </Modal>
   );
 }
 

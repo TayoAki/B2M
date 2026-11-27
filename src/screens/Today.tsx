@@ -1,14 +1,24 @@
-import React from 'react';
+import { router } from 'expo-router';
+import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { MascotSays, Mood } from '../components/Mascot';
+import { FadeInUp, useCountUp } from '../components/motion';
 import { ExpenseRow } from '../components/ExpenseRow';
 import { Ring } from '../components/Ring';
 import { Card, EmptyState, IconCircle, Label, Money } from '../components/ui';
-import { computeBudget, diffDays, Expense, fmt, longDate, ordinal, shortDate, startOfDay } from '../lib/budget';
+import { computeBudget, diffDays, fmt, longDate, ordinal, shortDate, startOfDay } from '../lib/budget';
 import { useStore } from '../store';
 import { colors, radius, space, type } from '../theme';
 
-export function Today({ onEdit }: { onEdit: (e: Expense) => void }) {
-  const { state } = useStore();
+const POKES = [
+  'Hi! I keep an eye on today for you.',
+  'Tap the plus when you buy something.',
+  'Small spends count too. I never judge.',
+  'Whatever is left rolls into tomorrow.',
+];
+
+export function Today() {
+  const { state, pulse } = useStore();
   const { settings, bills, expenses } = state;
   const now = new Date();
   const b = computeBudget(state, now);
@@ -16,6 +26,40 @@ export function Today({ onEdit }: { onEdit: (e: Expense) => void }) {
   const todays = expenses.filter((e) => e.ts >= todayStart).sort((a, z) => z.ts - a.ts);
 
   const over = b.leftToday < 0;
+  const shownLeft = useCountUp(Math.abs(b.leftToday));
+  const money = (c: number) => fmt(c, settings.currency, { trim: true });
+
+  // Nia reacts when an expense is logged, and to being poked.
+  const [flash, setFlash] = useState<string | null>(null);
+  const [bounce, setBounce] = useState(0);
+  const pokes = useRef(0);
+  const seenPulse = useRef(pulse);
+  useEffect(() => {
+    if (pulse === seenPulse.current) return;
+    seenPulse.current = pulse;
+    setBounce((n) => n + 1);
+    setFlash(over ? 'Logged. A bit over, but tomorrow evens it out.' : `Logged! ${money(b.leftToday)} still yours today.`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pulse]);
+  useEffect(() => {
+    if (!flash) return;
+    const t = setTimeout(() => setFlash(null), 3200);
+    return () => clearTimeout(t);
+  }, [flash]);
+
+  const lowLeft = !over && b.allowanceToday > 0 && b.leftToday / b.allowanceToday < 0.25;
+  const mood: Mood = b.leftCycle < 0 || over ? 'over' : flash ? 'cheer' : lowLeft ? 'worried' : 'happy';
+  const message =
+    flash ??
+    (b.leftCycle < 0
+      ? 'We are past this cycle\'s money. Let\'s keep it tiny until payday.'
+      : over
+        ? `Over by ${money(-b.leftToday)} today. No stress, tomorrow adjusts.`
+        : b.spentToday === 0
+          ? `Fresh day! You have ${money(b.leftToday)} to spend.`
+          : lowLeft
+            ? `Nearly at today's number. ${money(b.leftToday)} left.`
+            : `Looking good. ${money(b.leftToday)} left for today.`);
   const hero = over ? colors.coral : colors.lime;
   const ringValue = over ? b.allowanceToday : Math.max(0, b.leftToday);
 
@@ -44,7 +88,14 @@ export function Today({ onEdit }: { onEdit: (e: Expense) => void }) {
         <Text style={type.title}>Today</Text>
       </View>
 
-      <View style={styles.hero}>
+      <MascotSays
+        message={message}
+        mood={mood}
+        bounceKey={bounce}
+        onPress={() => setFlash(POKES[pokes.current++ % POKES.length])}
+      />
+
+      <FadeInUp style={styles.hero}>
         <Ring
           size={232}
           stroke={14}
@@ -54,7 +105,7 @@ export function Today({ onEdit }: { onEdit: (e: Expense) => void }) {
         >
           <Text style={[type.label, { color: hero }]}>{over ? 'Over today' : 'Left today'}</Text>
           <View testID="left-today">
-            <Money cents={Math.abs(b.leftToday)} currency={settings.currency} size={50} color="#fff" />
+            <Money cents={shownLeft} currency={settings.currency} size={50} color="#fff" />
           </View>
           <Text style={styles.heroSub}>of {fmt(Math.max(0, b.allowanceToday), settings.currency, { trim: true })}</Text>
         </Ring>
@@ -76,14 +127,13 @@ export function Today({ onEdit }: { onEdit: (e: Expense) => void }) {
           <View style={styles.divider} />
           <Stat label="Spent today" value={fmt(b.spentToday, settings.currency, { trim: true })} />
         </View>
-      </View>
+      </FadeInUp>
 
-      <View style={{ gap: space.sm }}>
-        <Label>Today's spending</Label>
+      <FadeInUp delay={90} style={{ gap: space.sm }}>
+        <Label>{"Today's spending"}</Label>
         <Card style={{ paddingVertical: 4 }}>
           {todays.length === 0 ? (
             <EmptyState
-              icon="add"
               title="Nothing spent yet"
               body="Tap the plus button when you buy something. Your number updates right away."
             />
@@ -93,13 +143,13 @@ export function Today({ onEdit }: { onEdit: (e: Expense) => void }) {
                 key={e.id}
                 expense={e}
                 currency={settings.currency}
-                onPress={() => onEdit(e)}
+                onPress={() => router.push({ pathname: '/expense', params: { id: e.id } })}
                 last={i === todays.length - 1}
               />
             ))
           )}
         </Card>
-      </View>
+      </FadeInUp>
 
       {upcoming.length > 0 ? (
         <View style={{ gap: space.sm }}>
