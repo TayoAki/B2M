@@ -9,12 +9,14 @@ import { centsToInput, diffDays, fmt, parseCents, shortDate, uid } from '../lib/
 import {
   Business as BusinessT,
   businessMetrics,
+  DEFAULT_TAX_RATE,
   Customer,
   lifetimeValue,
   moveCustomer,
   newBusiness,
   Table,
   TABLES,
+  taxSummary,
 } from '../lib/business';
 import { haptic } from '../lib/haptics';
 import { useStore } from '../store';
@@ -210,6 +212,7 @@ function Pipeline({ business: b, onEdit }: { business: BusinessT; onEdit: () => 
       </FadeInUp>
 
       <OwnerPay business={b} profit30={businessMetrics(b, since).profit} />
+      <TaxCard business={b} />
 
       <Pressable
         testID="open-ready"
@@ -416,9 +419,10 @@ function OwnerPay({ business: b, profit30 }: { business: BusinessT; profit30: nu
           <Ionicons name={open ? 'chevron-up' : 'create-outline'} size={20} color={colors.ink} />
         </Pressable>
       </View>
-      {src && profit30 < src.amountCents ? (
+      {src && Math.round(profit30 * (1 - (b.taxRate ?? DEFAULT_TAX_RATE) / 100)) < src.amountCents ? (
         <Text style={[type.sub, { fontSize: 13, color: colors.coral }]}>
-          Profit in the last 30 days was {money(profit30)}, less than you pay yourself. Lower it until sales catch up.
+          Profit in the last 30 days was {money(profit30)}, {money(Math.max(0, Math.round(profit30 * (1 - (b.taxRate ?? DEFAULT_TAX_RATE) / 100))))} after
+          setting aside taxes. That is less than you pay yourself, so lower it until sales catch up.
         </Text>
       ) : null}
       {open ? (
@@ -434,6 +438,84 @@ function OwnerPay({ business: b, profit30 }: { business: BusinessT; profit30: nu
           <Button testID="owner-pay-save" title={parseCents(amount) > 0 ? 'Save' : src ? 'Stop paying myself' : 'Save'} onPress={save} />
         </View>
       ) : null}
+    </Card>
+  );
+}
+
+const TAX_RATES = [15, 20, 25, 30, 35];
+
+/** Hold back part of each profit for taxes, log what you have paid, and see the next due date. */
+function TaxCard({ business: b }: { business: BusinessT }) {
+  const { state, updateBusiness } = useStore();
+  const currency = state.settings.currency;
+  const money = (c: number) => fmt(c, currency, { trim: true });
+  const t = taxSummary(b);
+  const [pay, setPay] = useState('');
+  const us = currency === '$';
+  const daysToNext = diffDays(new Date(), t.next.date);
+  return (
+    <Card testID="tax-card" style={{ gap: space.sm }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+        <IconCircle icon="document-text-outline" size={44} />
+        <View style={{ flex: 1 }}>
+          <Text style={[type.body, { fontWeight: '700' }]}>Taxes for {t.year}</Text>
+          <Text style={type.sub}>Hold back {t.rate}% of profit so tax time is not a surprise.</Text>
+        </View>
+      </View>
+      <View style={{ flexDirection: 'row', gap: space.sm }}>
+        <View style={styles.taxStat}>
+          <Text testID="tax-left" style={styles.taxValue}>{money(t.left)}</Text>
+          <Text style={[type.sub, { fontSize: 12 }]}>to set aside or pay</Text>
+        </View>
+        <View style={styles.taxStat}>
+          <Text style={styles.taxValue}>{money(t.paid)}</Text>
+          <Text style={[type.sub, { fontSize: 12 }]}>paid so far</Text>
+        </View>
+      </View>
+      <Text style={[type.sub, { fontSize: 13 }]}>
+        {money(Math.max(0, t.profit))} profit this year × {t.rate}% = {money(t.owed)}.
+        {us && t.left > 0
+          ? ` Next estimated payment (${t.next.label}) is due ${shortDate(t.next.date)}${daysToNext <= 30 ? `, in ${daysToNext} ${daysToNext === 1 ? 'day' : 'days'}` : ''}.`
+          : ''}
+      </Text>
+      <View style={styles.taxRates}>
+        {TAX_RATES.map((r) => (
+          <Pressable
+            key={r}
+            testID={`tax-rate-${r}`}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: t.rate === r }}
+            onPress={() => {
+              haptic.select();
+              updateBusiness((x) => ({ ...x, taxRate: r }));
+            }}
+            style={[styles.taxRate, t.rate === r && styles.periodOn]}
+          >
+            <Text style={[styles.periodText, t.rate === r && { color: colors.onStrong }]}>{r}%</Text>
+          </Pressable>
+        ))}
+      </View>
+      <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'flex-end' }}>
+        <View style={{ flex: 1 }}>
+          <Field label="Log a tax payment" prefix={currency} value={pay} onChangeText={setPay} keyboardType="decimal-pad" placeholder="0" testID="tax-pay" />
+        </View>
+        <Button
+          testID="tax-pay-save"
+          title="Add"
+          disabled={parseCents(pay) <= 0}
+          style={{ height: 58, paddingHorizontal: space.lg }}
+          onPress={() => {
+            updateBusiness((x) => ({ ...x, taxPaid: [...(x.taxPaid ?? []), { id: uid(), amountCents: parseCents(pay), ts: new Date().getTime() }] }));
+            setPay('');
+            haptic.success();
+          }}
+        />
+      </View>
+      <Text style={[type.sub, { fontSize: 12, lineHeight: 17 }]}>
+        {us
+          ? 'In the US, self-employment tax is about 15% on top of income tax, so 25–30% covers most people. Keep it in a separate savings account. A tax professional can give you your exact number.'
+          : 'Keep it in a separate savings account. Rates and due dates depend on where you live, so check with a tax professional.'}
+      </Text>
     </Card>
   );
 }
@@ -624,6 +706,10 @@ const styles = StyleSheet.create({
   funnel: { flex: 1, backgroundColor: colors.card, borderRadius: radius.md, paddingHorizontal: 4, paddingVertical: 10, alignItems: 'center' },
   funnelValue: { fontSize: 18, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] },
   funnelLabel: { ...type.sub, fontSize: 12 },
+  taxStat: { flex: 1, backgroundColor: colors.chip, borderRadius: radius.md, padding: space.sm, gap: 2 },
+  taxValue: { fontSize: 20, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] },
+  taxRates: { flexDirection: 'row', gap: 6 },
+  taxRate: { flex: 1, minHeight: 40, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: colors.line },
   ratio: { flex: 1, backgroundColor: colors.card, borderRadius: radius.md, padding: space.sm, alignItems: 'center' },
   ratioValue: { fontSize: 17, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] },
   tab: {

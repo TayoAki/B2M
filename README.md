@@ -106,6 +106,31 @@ The math is in `src/lib/fire.ts`.
 
 Prices come from CoinGecko's public API. For more headroom set `COINGECKO_API_KEY` (a CoinGecko demo key) on the Railway service. The phone apps call the deployed server at `API_BASE` in `src/config.ts`; change it if you move the server.
 
+## Choose what you want help with
+
+Onboarding ends by asking what else you want: a side business, investing and FIRE, travel, or budgeting with a partner. Everyday budgeting and the money toolkit are always on; the rest starts off and can be switched on any time in Settings → What you want help with. Without business mode its tab becomes Tools. People who set up before this existed keep everything on.
+
+## Bills that are not monthly
+
+A bill can repeat every month, every 3 months, twice a year or once a year. A non-monthly bill never lands on one paycheck: every paycheck between one due date and the next sets aside an equal share (`plannedIn()` in `src/lib/budget.ts`), shown on Today as "Setting aside $X for…". If you started tracking shortly before it is due, only the paychecks since then can save, so the share is bigger at first. Onboarding takes as many bills as you like, with "Save and add another".
+
+## Trips
+
+Money toolkit → Trips. A trip has dates and a budget, saved up the same way over the paychecks before it. While you are away, spending on those days goes to the trip by default and leaves the daily number alone; Today shows the trip's number for the day. Only spending past the trip budget counts against your paycheck.
+
+## Budget together
+
+Settings → Budget together. One person starts a shared budget and sends the invite code; the other joins with it. Shared spending, settle-ups and a shared monthly budget sync between the two phones. Your half of each shared expense counts against your own daily number, whoever paid, and the difference shows as who owes who.
+
+Everything is end-to-end encrypted with AES-256-GCM (`expo-crypto`) using a key that exists only inside the invite code. The server (`/api/h/:id/events` in `server.js`) stores an ordered list of encrypted events on the Railway volume at `/data` and cannot read them. Writes need a token derived from the key. Code: `src/lib/household.ts` (crypto and sync), `src/lib/householdData.ts` (how events become balances).
+
+## Also new
+
+- **Business taxes:** hold back 15–35% of profit (25% by default), log payments, see the next US quarterly due date, with a reminder on Today two weeks before.
+- **Net worth:** savings, investments, and anything you add (home, car, cash) minus your debts, with one value a month for the trend.
+- **Your own categories:** add with an icon and colour, hide built-ins you do not use. Removing one moves its spending to Other.
+- **Protection checklist:** insurance, a will, beneficiaries, documents, a credit freeze. Done items come up for review after a year.
+
 ## Data safety
 
 - **Back up everything** (Settings) writes one JSON file with all data and opens the share sheet. **Restore from a backup** is in Settings and on the welcome screen. `src/lib/backup.ts`

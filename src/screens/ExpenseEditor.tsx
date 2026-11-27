@@ -8,8 +8,11 @@ import { NATIVE, useAnimatedValue } from '../components/motion';
 import { Button, Confirm, SheetHeader, tap } from '../components/ui';
 import { CalendarPicker } from '../components/CalendarPicker';
 import { useDiscardGuard } from '../components/RouteSheet';
+import { tripOn, tripSummary } from '../lib/trips';
+import { addEvent } from '../lib/household';
+import { householdView } from '../lib/householdData';
 import { addDays, computeBudget, diffDays, fmt, parseCents, shortDate, startOfDay, uid } from '../lib/budget';
-import { CATEGORIES, categoryById } from '../lib/categories';
+import { activeCategories, categoryById } from '../lib/categories';
 import { haptic } from '../lib/haptics';
 import { useStore } from '../store';
 import { colors, radius, space } from '../theme';
@@ -17,8 +20,8 @@ import { colors, radius, space } from '../theme';
 const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
 export function ExpenseEditor() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
-  const { state, addExpense, updateExpense, deleteExpense, updateWishlist } = useStore();
+  const { id, shared: sharedParam } = useLocalSearchParams<{ id?: string; shared?: string }>();
+  const { state, addExpense, updateExpense, deleteExpense, updateWishlist, updateHousehold } = useStore();
   const currency = state.settings.currency;
   const editing = useMemo(() => state.expenses.find((e) => e.id === id) ?? null, [state.expenses, id]);
   const seeded = useRef(false);
@@ -42,6 +45,16 @@ export function ExpenseEditor() {
   }, [editing]);
 
   const cents = parseCents(amount);
+  const cats = activeCategories();
+  // Spending on a day you are travelling goes to that trip's budget, unless you say otherwise.
+  const trip = tripOn(state, addDays(startOfDay(new Date()), -daysAgo));
+  const [tripChoice, setTripChoice] = useState<boolean | null>(null);
+  const forTrip = tripChoice ?? (editing ? !!editing.tripId : true);
+  // Shared with your partner: only for new spending, when you budget together.
+  const household = !editing && state.household ? householdView(state.household) : null;
+  const [shared, setShared] = useState(sharedParam === '1');
+  const [paidByMe, setPaidByMe] = useState(true);
+  const isShared = !!household && shared;
   // Editing an existing expense starts from its saved values; a new one starts empty.
   const dirty = editing
     ? cents !== editing.amountCents || category !== editing.category || note.trim() !== editing.note
@@ -52,6 +65,8 @@ export function ExpenseEditor() {
     const already = editing && diffDays(new Date(editing.ts), new Date()) === 0 ? editing.amountCents : 0;
     return b.leftToday + already - (daysAgo === 0 ? cents : 0);
   }, [state, editing, cents, daysAgo]);
+
+  const tripLeft = trip ? tripSummary(state, trip).left + (editing?.tripId === trip.id ? editing.amountCents : 0) - cents : 0;
 
   // A much bigger amount than usual is more often a typo than a purchase; ask first.
   const usual = Math.max(computeBudget(state).allowanceToday, 1);
@@ -66,8 +81,20 @@ export function ExpenseEditor() {
           ? editing.ts
           : Date.now()
         : addDays(startOfDay(new Date()), -daysAgo).getTime() + 12 * 3600000;
-    if (editing) updateExpense({ ...editing, amountCents: cents, category, note: note.trim(), ts });
-    else addExpense({ amountCents: cents, category, note: note.trim(), ts });
+    const tripId = trip && forTrip ? trip.id : undefined;
+    if (isShared && state.household) {
+      const h = state.household;
+      updateHousehold((x) =>
+        x
+          ? addEvent(x, { k: 'expense', id: uid(), amountCents: cents, category, note: note.trim(), ts, paidBy: paidByMe ? h.me : (household!.partnerId ?? h.me), split: 50 } as never)
+          : x,
+      );
+      haptic.success();
+      close();
+      return;
+    }
+    if (editing) updateExpense({ ...editing, amountCents: cents, category, note: note.trim(), ts, tripId });
+    else addExpense({ amountCents: cents, category, note: note.trim(), ts, tripId });
     if (preview < 0) haptic.warning();
     else haptic.success();
     close();
@@ -145,6 +172,56 @@ export function ExpenseEditor() {
               {amount || '0'}
             </Text>
           </Animated.View>
+          {household ? (
+            <View style={{ flexDirection: 'row', gap: 6, marginTop: space.sm, flexWrap: 'wrap', justifyContent: 'center' }}>
+              <Pressable
+                testID="shared-toggle"
+                accessibilityRole="switch"
+                accessibilityState={{ checked: shared }}
+                onPress={() => {
+                  tap();
+                  setShared(!shared);
+                }}
+                style={[styles.tripChip, { marginTop: 0 }, shared && styles.tripChipOn]}
+              >
+                <Ionicons name="people" size={14} color={shared ? colors.onLime : colors.sub} />
+                <Text style={[styles.tripText, shared && { color: colors.onLime }]}>
+                  {shared ? `Shared with ${household.partnerName ?? 'your partner'}` : 'Shared?'}
+                </Text>
+              </Pressable>
+              {shared && household.partnerId ? (
+                <Pressable
+                  testID="shared-payer"
+                  accessibilityRole="button"
+                  onPress={() => {
+                    tap();
+                    setPaidByMe(!paidByMe);
+                  }}
+                  style={[styles.tripChip, { marginTop: 0 }]}
+                >
+                  <Text style={styles.tripText}>{paidByMe ? 'I paid' : `${household.partnerName} paid`} · half each</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
+          {trip && !isShared ? (
+            <Pressable
+              testID="for-trip"
+              accessibilityRole="switch"
+              accessibilityState={{ checked: forTrip }}
+              accessibilityLabel={`For ${trip.name}`}
+              onPress={() => {
+                tap();
+                setTripChoice(!forTrip);
+              }}
+              style={[styles.tripChip, forTrip && styles.tripChipOn]}
+            >
+              <Ionicons name="airplane" size={14} color={forTrip ? colors.onLime : colors.sub} />
+              <Text style={[styles.tripText, forTrip && { color: colors.onLime }]}>
+                {forTrip ? `From your ${trip.name} budget` : `Not for ${trip.name}`}
+              </Text>
+            </Pressable>
+          ) : null}
           <TextInput
             value={note}
             onChangeText={setNote}
@@ -164,7 +241,7 @@ export function ExpenseEditor() {
             contentContainerStyle={styles.cats}
             keyboardShouldPersistTaps="handled"
           >
-            {[...CATEGORIES.filter((c) => c.id === first), ...CATEGORIES.filter((c) => c.id !== first)].map((c) => {
+            {[...cats.filter((c) => c.id === first), ...cats.filter((c) => c.id !== first)].map((c) => {
               const on = c.id === category;
               return (
                 <Pressable
@@ -184,6 +261,19 @@ export function ExpenseEditor() {
                 </Pressable>
               );
             })}
+            <Pressable
+              testID="cat-new"
+              accessibilityRole="button"
+              accessibilityLabel="New category"
+              onPress={() => {
+                tap();
+                router.push({ pathname: '/categories', params: { new: '1' } });
+              }}
+              style={styles.cat}
+            >
+              <Ionicons name="add" size={16} color={colors.ink} />
+              <Text style={styles.catText}>New</Text>
+            </Pressable>
           </ScrollView>
         </View>
 
@@ -223,10 +313,16 @@ export function ExpenseEditor() {
               style={{ flex: 1 }}
             />
           </View>
-          <Text style={[styles.preview, preview < 0 && { color: colors.coral }]}>
-            {preview >= 0
-              ? `Leaves ${fmt(preview, currency)} for today`
-              : `${fmt(-preview, currency)} over today's number`}
+          <Text style={[styles.preview, (trip && forTrip ? tripLeft : preview) < 0 && { color: colors.coral }]}>
+            {isShared
+              ? `Your half, ${fmt(Math.round(cents / 2), currency)}, counts toward today`
+              : trip && forTrip
+              ? tripLeft >= 0
+                ? `Leaves ${fmt(tripLeft, currency)} of your ${trip.name} budget`
+                : `${fmt(-tripLeft, currency)} over the trip budget, from your paycheck`
+              : preview >= 0
+                ? `Leaves ${fmt(preview, currency)} for today`
+                : `${fmt(-preview, currency)} over today's number`}
           </Text>
         </View>
       <Confirm
@@ -262,6 +358,9 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   amountCurrency: { fontSize: 36, color: colors.sub },
+  tripChip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.line, marginTop: space.sm },
+  tripChipOn: { backgroundColor: colors.lime, borderColor: colors.lime },
+  tripText: { fontSize: 13, fontWeight: '700', color: colors.sub },
   note: { fontSize: 16, color: colors.ink, textAlign: 'center', paddingVertical: 8, alignSelf: 'stretch' },
   cats: { paddingHorizontal: space.md, gap: 8, paddingVertical: space.sm },
   cat: {

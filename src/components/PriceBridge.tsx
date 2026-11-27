@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState as RNAppState } from 'react-native';
 import { fetchPrices } from '../lib/crypto';
 import { coinIds, PRICE_FRESH_MS, portfolioSummary, recordDay, vsCurrency, withPrices } from '../lib/portfolio';
+import { netWorth, recordMonth } from '../lib/networth';
 import { useStore } from '../store';
 
 /** Fetches live crypto prices for the coins you hold, in your currency. */
@@ -44,7 +45,7 @@ export function useCryptoPrices() {
 
 /** Keeps prices current while the app is open and records one portfolio value a day for the chart. */
 export function PriceBridge() {
-  const { state, updatePortfolio } = useStore();
+  const { state, updatePortfolio, updateTools } = useStore();
   const { refresh } = useCryptoPrices();
   const ids = coinIds(state.portfolio).join(',');
   const currency = state.settings.currency;
@@ -66,5 +67,16 @@ export function PriceBridge() {
     if (total === null) return;
     updatePortfolio((p) => recordDay(p, total));
   }, [total, updatePortfolio]);
+
+  // One net worth value a month for the trend, once live prices are in.
+  const nw = netWorth(state);
+  const net = nw.investmentsLoading || nw.empty ? null : nw.net;
+  useEffect(() => {
+    if (net === null) return;
+    updateTools((t) => {
+      const next = recordMonth(t.netWorthHistory, net);
+      return next === t.netWorthHistory ? t : { ...t, netWorthHistory: next };
+    });
+  }, [net, updateTools]);
   return null;
 }

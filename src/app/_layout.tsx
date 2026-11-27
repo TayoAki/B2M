@@ -7,6 +7,7 @@ import { GoalAutopilot } from '../components/GoalAutopilot';
 import { Loading } from '../components/Loading';
 import { NotificationBridge } from '../components/NotificationBridge';
 import { PriceBridge } from '../components/PriceBridge';
+import { HouseholdBridge } from '../components/HouseholdBridge';
 import { StoreProvider, useStore } from '../store';
 import { colors } from '../theme';
 
@@ -19,6 +20,7 @@ function RootStack() {
       <NotificationBridge />
       <GoalAutopilot />
       <PriceBridge />
+      <HouseholdBridge />
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
       <Stack.Protected guard={!onboarded}>
         <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
@@ -51,6 +53,12 @@ function RootStack() {
         <Stack.Screen name="invest" options={{ presentation: 'modal' }} />
         <Stack.Screen name="holding" options={{ presentation: 'modal' }} />
         <Stack.Screen name="fire" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="categories" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="networth" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="protect" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="trips" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="together" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="features" options={{ presentation: 'modal' }} />
       </Stack.Protected>
     </Stack>
     </>

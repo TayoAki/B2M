@@ -4,6 +4,8 @@ import { DEFAULT_TOOLS, type Tools } from './toolsData';
 import { DEFAULT_STREAK, type StreakState } from './streakData';
 import { DEFAULT_NOTIFY, type NotifyPrefs } from './notifyData';
 import { DEFAULT_PORTFOLIO, type Portfolio } from './portfolioData';
+import type { Category } from './categories';
+import { householdView, myShare, type Household } from './householdData';
 
 /** How often money comes in. Income and savings are amounts per paycheck. */
 export type PaySchedule =
@@ -26,6 +28,10 @@ export type Settings = {
   otherIncome: IncomeSource[]; // side jobs, owner's pay, benefits: each lands on its own paydays
   smoothBills: boolean; // a lighter paycheck holds money back for a paycheck its bills would sink
   snoozed?: Record<string, number>; // suggestion key -> hidden until this time
+  /** What you want help with. Missing means everything, for people who set up before this existed. */
+  features?: Features;
+  customCategories?: Category[];
+  hiddenCategories?: string[]; // built-in categories the user does not use
 };
 /** Money that comes in besides the main paycheck. */
 export type IncomeSource = { id: string; name: string; amountCents: number; pay: PaySchedule; business?: boolean };
@@ -37,11 +43,50 @@ export type Bill = {
   name: string;
   amountCents: number;
   day: number; // day of the month it is due (29-31 fall back to the last day)
+  /** Months between due dates: 1 monthly (the default), 3 quarterly, 6 twice a year, 12 yearly. */
+  every?: BillEvery;
+  /** For bills not due every month: a month (0-11) it is due in. */
+  month?: number;
   kind: BillKind;
   updatedAt: number; // last time the amount changed
   reviewedAt?: number; // last subscription check
 };
-export type Expense = { id: string; amountCents: number; category: string; note: string; ts: number };
+export type Features = { business: boolean; investing: boolean; travel: boolean; together: boolean };
+export const ALL_FEATURES: Features = { business: true, investing: true, travel: true, together: true };
+export const FEATURE_LIST: { id: keyof Features; title: string; body: string; icon: 'briefcase-outline' | 'trending-up-outline' | 'airplane-outline' | 'people-outline' }[] = [
+  { id: 'business', title: 'A side business', body: 'A simple pipeline from marketing to repeat customers, profit and taxes.', icon: 'briefcase-outline' },
+  { id: 'investing', title: 'Investing and FIRE', body: 'Crypto with live prices, stocks, your 401(k), and when work becomes optional.', icon: 'trending-up-outline' },
+  { id: 'travel', title: 'Travel', body: 'Save up for trips, then spend from a trip budget while you are away.', icon: 'airplane-outline' },
+  { id: 'together', title: 'Budgeting with a partner', body: 'Share spending with one person, see who owes who, settle up.', icon: 'people-outline' },
+];
+export const featuresOf = (s: Settings): Features => ({ ...ALL_FEATURES, ...(s.features ?? {}) });
+
+export type BillEvery = 1 | 3 | 6 | 12;
+export const BILL_EVERY: { id: BillEvery; label: string; short: string }[] = [
+  { id: 1, label: 'Every month', short: 'a month' },
+  { id: 3, label: 'Every 3 months', short: 'a quarter' },
+  { id: 6, label: 'Twice a year', short: 'every 6 months' },
+  { id: 12, label: 'Once a year', short: 'a year' },
+];
+export const everyOf = (b: Bill): BillEvery => (b.every && b.every > 1 ? b.every : 1);
+/** What a bill costs a month on average: a $1,200 yearly bill is $100 a month. */
+export const monthlyCost = (b: Bill) => Math.round(b.amountCents / everyOf(b));
+const dueMonth = (b: Bill, y: number, m: number) => {
+  const every = everyOf(b);
+  return every === 1 || (((y * 12 + m - (b.month ?? 0)) % every) + every) % every === 0;
+};
+
+export type Expense = { id: string; amountCents: number; category: string; note: string; ts: number; tripId?: string; shared?: boolean };
+
+/** A trip: saved up over the paychecks before it, then spent from its own budget. */
+export type Trip = {
+  id: string;
+  name: string;
+  start: number; // first day, midnight
+  end: number; // last day, midnight
+  budgetCents: number;
+  createdAt: number;
+};
 /** Something you want to buy, parked for 48 or 72 hours before you decide. */
 export type WishItem = {
   id: string;
@@ -56,6 +101,8 @@ export type WishItem = {
 };
 export type AppState = {
   portfolio: Portfolio;
+  trips: Trip[];
+  household: Household | null;
   settings: Settings;
   bills: Bill[];
   expenses: Expense[];
@@ -70,6 +117,8 @@ export type AppState = {
 
 export const DEFAULT_STATE: AppState = {
   portfolio: DEFAULT_PORTFOLIO,
+  trips: [],
+  household: null,
   settings: {
     currency: '$',
     incomeCents: 0,
@@ -165,6 +214,7 @@ export function describePay(pay: PaySchedule) {
 export function billDates(bill: Bill, start: Date, end: Date) {
   const out: Date[] = [];
   for (let y = start.getFullYear(), m = start.getMonth(); new Date(y, m, 1) < end; m++) {
+    if (!dueMonth(bill, y, m)) continue;
     const d = dayIn(y, m, bill.day);
     if (d >= start && d < end) out.push(d);
   }
@@ -174,8 +224,106 @@ export function billDates(bill: Bill, start: Date, end: Date) {
 /** The next time a bill is due, today included. */
 export function nextDue(bill: Bill, now: Date = new Date()) {
   const today = startOfDay(now);
-  const d = dayIn(today.getFullYear(), today.getMonth(), bill.day);
-  return d >= today ? d : dayIn(today.getFullYear(), today.getMonth() + 1, bill.day);
+  for (let i = 0; i <= 13; i++) {
+    const y = today.getFullYear();
+    const m = today.getMonth() + i;
+    if (!dueMonth(bill, y, m)) continue;
+    const d = dayIn(y, m, bill.day);
+    if (d >= today) return d;
+  }
+  return dayIn(today.getFullYear(), today.getMonth() + 1, bill.day);
+}
+
+/**
+ * Saving ahead for bills that are not monthly. Each pay cycle belongs to the next due date on or
+ * after it starts, and every cycle in that stretch sets aside an equal share, so a yearly bill never
+ * lands on one paycheck. Cycles before you started tracking could not save, so they do not count.
+ */
+export function plannedIn(state: AppState, start: Date, end: Date) {
+  const pay = state.settings.pay;
+  const beganCycle = cycleBounds(startOfDay(state.settings.startedAt || start.getTime()), pay).start;
+  const items: { id: string; name: string; amountCents: number; totalCents: number; due: Date; kind: 'bill' | 'trip' }[] = [];
+  for (const b of state.bills) {
+    const every = everyOf(b);
+    if (every === 1) continue;
+    const due = nextDue(b, start);
+    const prev = dayIn(due.getFullYear(), due.getMonth() - every, b.day);
+    const lower = new Date(Math.max(addDays(prev, 1).getTime(), beganCycle.getTime()));
+    const starts: number[] = [];
+    let c = cycleBounds(lower, pay).start;
+    if (c < lower) c = cycleBounds(lower, pay).end;
+    for (let i = 0; c <= due && i < 60; i++) {
+      starts.push(c.getTime());
+      c = cycleBounds(c, pay).end;
+    }
+    const n = starts.length;
+    const idx = starts.indexOf(start.getTime());
+    let share: number;
+    if (idx >= 0) share = Math.round((b.amountCents * (idx + 1)) / n) - Math.round((b.amountCents * idx) / n);
+    else share = due < end ? b.amountCents : 0; // not one of the saving cycles: pay it when due
+    if (share > 0) items.push({ id: b.id, name: b.name, amountCents: share, totalCents: b.amountCents, due, kind: 'bill' });
+  }
+  for (const t of state.trips ?? []) {
+    const share = tripShare(state, t, start);
+    if (share > 0) items.push({ id: t.id, name: t.name, amountCents: share, totalCents: t.budgetCents, due: new Date(t.start), kind: 'trip' });
+  }
+  return { items, total: items.reduce((t, x) => t + x.amountCents, 0) };
+}
+
+/** One cycle's share of saving up for a trip: equal parts over the cycles that start before it. */
+export function tripShare(state: AppState, t: Trip, cycleStart: Date): number {
+  const pay = state.settings.pay;
+  const tripStart = startOfDay(t.start);
+  const from = cycleBounds(startOfDay(Math.max(t.createdAt, state.settings.startedAt || t.createdAt)), pay).start;
+  const starts: number[] = [];
+  let c = from;
+  for (let i = 0; c < tripStart && i < 120; i++) {
+    starts.push(c.getTime());
+    c = cycleBounds(c, pay).end;
+  }
+  const n = starts.length;
+  const idx = starts.indexOf(cycleStart.getTime());
+  if (n === 0) return cycleBounds(tripStart, pay).start.getTime() === cycleStart.getTime() ? t.budgetCents : 0;
+  return idx < 0 ? 0 : Math.round((t.budgetCents * (idx + 1)) / n) - Math.round((t.budgetCents * idx) / n);
+}
+
+/**
+ * Trip spending comes from the trip's own budget. Only what goes past that budget counts against
+ * your paycheck, at the time it was spent. Returns how much of each trip expense counts.
+ */
+export function tripOverflow(state: AppState): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const t of state.trips ?? []) {
+    let used = 0;
+    const list = state.expenses.filter((e) => e.tripId === t.id).sort((a, z) => a.ts - z.ts);
+    for (const e of list) {
+      const room = Math.max(0, t.budgetCents - used);
+      out.set(e.id, Math.max(0, e.amountCents - room));
+      used += e.amountCents;
+    }
+  }
+  return out;
+}
+
+/** How much of an expense comes out of the paycheck (all of it, unless it is trip spending). */
+/** Your part of shared spending, as everyday expenses: it counts against your daily number. */
+export function sharedSpending(state: AppState): Expense[] {
+  const h = state.household;
+  if (!h) return [];
+  return householdView(h).expenses.map((x) => ({ id: `h-${x.id}`, amountCents: myShare(x, h.me), category: x.category, note: x.note, ts: x.ts, shared: true }));
+}
+
+/** Your own spending plus your part of shared spending. */
+export const allSpending = (state: AppState): Expense[] => (state.household ? [...state.expenses, ...sharedSpending(state)] : state.expenses);
+
+export const countedCents = (e: Expense, overflow: Map<string, number>) => (e.tripId ? (overflow.get(e.id) ?? 0) : e.amountCents);
+
+/** Everything that comes out of a cycle before spending: monthly bills due in it plus saving ahead. */
+export function costIn(state: AppState, start: Date, end: Date) {
+  const monthlyDue = billsIn(state.bills.filter((b) => everyOf(b) === 1), start, end);
+  const billsTotal = monthlyDue.reduce((t, d) => t + d.bill.amountCents, 0);
+  const planned = plannedIn(state, start, end);
+  return { billsTotal, planned, total: billsTotal + planned.total };
 }
 
 /** Bills that come out of one pay cycle. */
@@ -208,8 +356,7 @@ export function incomeIn(settings: Settings, start: Date, end: Date) {
 /** Money free in a cycle before spending: income minus its bills and what is set aside. */
 function freeIn(state: AppState, start: Date, end: Date) {
   const s = state.settings;
-  const bills = billsIn(state.bills, start, end).reduce((t, d) => t + d.bill.amountCents, 0);
-  return incomeIn(s, start, end).total - bills - s.savingsCents - s.investCents - s.shareCents;
+  return incomeIn(s, start, end).total - costIn(state, start, end).total - s.savingsCents - s.investCents - s.shareCents;
 }
 
 /**
@@ -233,23 +380,26 @@ function smoothing(state: AppState, start: Date, end: Date) {
   return { holdBack, received };
 }
 
-const spentIn = (state: AppState, start: Date, end: Date) =>
-  state.expenses
+const spentIn = (state: AppState, start: Date, end: Date) => {
+  const overflow = tripOverflow(state);
+  return allSpending(state)
     .filter((e) => e.ts >= start.getTime() && e.ts < end.getTime() && !(state.settings.shareCents > 0 && e.category === 'giving'))
-    .reduce((t, e) => t + e.amountCents, 0);
+    .reduce((t, e) => t + countedCents(e, overflow), 0);
+};
 
 export function computeBudget(state: AppState, now: Date = new Date()) {
-  const { settings, bills, expenses } = state;
+  const { settings, bills } = state;
   const { start, end } = cycleBounds(now, settings.pay);
   const today = startOfDay(now);
   const tomorrow = addDays(today, 1);
   const daysTotal = Math.max(1, diffDays(start, end));
   const daysLeft = Math.max(1, diffDays(today, end)); // includes today
-  const due = billsIn(bills, start, end);
-  const billsTotal = due.reduce((s, d) => s + d.bill.amountCents, 0);
+  const due = billsIn(bills, start, end); // every bill due this cycle, including ones saved up ahead
+  const cost = costIn(state, start, end);
+  const billsTotal = cost.billsTotal; // monthly bills due this cycle
   const setAside = settings.savingsCents + settings.investCents + settings.shareCents;
   const income = incomeIn(settings, start, end);
-  const free = income.total - billsTotal - setAside;
+  const free = income.total - cost.total - setAside;
   const { holdBack, received } = smoothing(state, start, end);
 
   // Carry-over from the paycheck that just ended: overspending always follows you;
@@ -272,8 +422,11 @@ export function computeBudget(state: AppState, now: Date = new Date()) {
   let spentCycle = 0;
   let spentToday = 0;
   let sharingSpent = 0;
-  for (const e of expenses) {
-    if (e.ts >= start.getTime() && e.ts < end.getTime()) {
+  const overflow = tripOverflow(state);
+  for (const raw of allSpending(state)) {
+    if (raw.ts >= start.getTime() && raw.ts < end.getTime()) {
+      const e = { ...raw, amountCents: countedCents(raw, overflow) };
+      if (!e.amountCents) continue;
       // Giving comes out of the sharing budget, not the daily number, once one is set.
       if (settings.shareCents > 0 && e.category === 'giving') {
         sharingSpent += e.amountCents;
@@ -296,6 +449,8 @@ export function computeBudget(state: AppState, now: Date = new Date()) {
     daysLeft,
     due,
     billsTotal,
+    planned: cost.planned.items,
+    plannedTotal: cost.planned.total,
     setAside,
     income: income.total,
     otherIncome: income.others,
@@ -363,7 +518,7 @@ export function paidToYou(state: AppState, now: Date = new Date()) {
 
 /** Days the cushion would cover at the current cost of living. */
 export function runway(state: AppState, now: Date = new Date()) {
-  const monthlyBills = state.bills.reduce((s, b) => s + b.amountCents, 0);
+  const monthlyBills = state.bills.reduce((s, b) => s + monthlyCost(b), 0);
   // Only count days since tracking began, so paychecks before the user started don't read as $0 spent.
   const firstExpense = state.expenses.reduce((m, e) => Math.min(m, e.ts), Infinity);
   const began = startOfDay(Math.min(state.settings.startedAt || now.getTime(), firstExpense));
@@ -389,7 +544,8 @@ export function lookAhead(state: AppState, now: Date, n: number) {
   return nextPaydays(now, pay, n).map((start) => {
     const { end } = cycleBounds(start, pay);
     const due = billsIn(state.bills, start, end);
-    const billsTotal = due.reduce((s, d) => s + d.bill.amountCents, 0);
+    const cost = costIn(state, start, end);
+    const billsTotal = cost.total;
     const income = incomeIn(state.settings, start, end);
     const raw = income.total - billsTotal - savingsCents - investCents - shareCents;
     const { holdBack, received } = smoothing(state, start, end);

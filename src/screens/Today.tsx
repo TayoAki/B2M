@@ -7,8 +7,10 @@ import { FadeInUp, useCountUp } from '../components/motion';
 import { ExpenseRow } from '../components/ExpenseRow';
 import { Ring } from '../components/Ring';
 import { Button, Card, EmptyState, IconCircle, Label, Money } from '../components/ui';
-import { computeBudget, diffDays, fmt, longDate, paidToYou, shortDate, startOfDay, weekSummary } from '../lib/budget';
+import { allSpending, computeBudget, diffDays, everyOf, fmt, longDate, monthlyCost, paidToYou, shortDate, startOfDay, weekSummary } from '../lib/budget';
+import { taxSummary } from '../lib/business';
 import { goalProgress } from '../lib/goal';
+import { activeTrip, tripSummary } from '../lib/trips';
 import { yearProgress } from '../lib/tools';
 import { dayKey, streakInfo } from '../lib/streak';
 import { haptic } from '../lib/haptics';
@@ -25,11 +27,12 @@ const POKES = [
 
 export function Today() {
   const { state, pulse, logNoSpend, decideRollover, updateSettings, setGoal } = useStore();
-  const { settings, bills, expenses } = state;
+  const { settings, bills } = state;
   const now = new Date();
   const b = computeBudget(state, now);
   const todayStart = startOfDay(now).getTime();
-  const todays = expenses.filter((e) => e.ts >= todayStart).sort((a, z) => z.ts - a.ts);
+  // Your own spending today, plus your half of anything shared.
+  const todays = allSpending(state).filter((e) => e.ts >= todayStart).sort((a, z) => z.ts - a.ts);
 
   // Short: the paycheck cannot cover its own bills, before any spending. Over: spending went past today's number.
   const short = b.shortfall > 0;
@@ -60,6 +63,9 @@ export function Today() {
     b.carry > 0 ? `Includes ${money(b.carry)} left over from last paycheck` : '',
     b.received > 0 ? `Includes ${money(b.received)} held back last paycheck for these bills` : '',
     b.holdBack > 0 ? `Holding ${money(b.holdBack)} back for next paycheck's bills` : '',
+    b.plannedTotal > 0
+      ? `Setting aside ${money(b.plannedTotal)} for ${b.planned.map((x) => x.name).slice(0, 2).join(' and ')}${b.planned.length > 2 ? ` and ${b.planned.length - 2} more` : ''}`
+      : '',
     ...b.otherIncome.map((o) => `Includes ${money(o.amountCents)} from ${o.source.name} on ${shortDate(o.date)}`),
   ].filter(Boolean);
   const roll = state.rollovers[String(b.prevStart.getTime())];
@@ -111,6 +117,10 @@ export function Today() {
   const readyToDecide = waiting.filter((w) => w.addedAt + w.waitHours * 3600000 <= now.getTime());
   const year = yearProgress(state, now);
   const streak = streakInfo(state.streak, now);
+  const taxAll = state.business && settings.currency === '$' ? taxSummary(state.business, now) : null;
+  const tax = taxAll && taxAll.left >= 5000 && diffDays(now, taxAll.next.date) <= 14 ? taxAll : null;
+  const trip = activeTrip(state, now);
+  const tripNow = trip ? tripSummary(state, trip, now) : null;
   const adjust = state.goal?.lastAdjust && !state.goal.lastAdjust.seen ? state.goal.lastAdjust : null;
 
   type Suggestion = { key: string; testID: string; icon: NudgeIcon; title: string; body: string; onPress: () => void };
@@ -122,6 +132,14 @@ export function Today() {
       title: 'Payday adjustment',
       body: `To keep your goal on track, paid to you first went from ${money(adjust.from)} to ${money(adjust.to)} a paycheck.`,
       onPress: () => router.push('/goal'),
+    },
+    !!tax && {
+      key: `tax-${tax.year}-${tax.next.label}`,
+      testID: 'nudge-tax',
+      icon: 'document-text-outline',
+      title: `Business taxes due ${shortDate(tax.next.date)}`,
+      body: `About ${money(tax.left)} for ${tax.year} is still to pay. Set it aside before it is spent.`,
+      onPress: () => router.navigate('/business'),
     },
     readyToDecide.length > 0 && {
       key: 'wait-ready',
@@ -152,7 +170,7 @@ export function Today() {
       testID: 'nudge-audit',
       icon: 'cut-outline',
       title: 'Check your subscriptions',
-      body: `${subs.length} ${subs.length === 1 ? 'subscription' : 'subscriptions'}, ${money(subs.reduce((t, x) => t + x.amountCents, 0) * 12)} a year. Still using them all?`,
+      body: `${subs.length} ${subs.length === 1 ? 'subscription' : 'subscriptions'}, ${money(subs.reduce((t, x) => t + monthlyCost(x), 0) * 12)} a year. Still using them all?`,
       onPress: () => router.push('/audit'),
     },
     !!year?.nextTask && {
@@ -190,6 +208,27 @@ export function Today() {
         bounceKey={bounce}
         onPress={() => setFlash(POKES[pokes.current++ % POKES.length])}
       />
+
+      {trip && tripNow ? (
+        <Pressable
+          testID="trip-today"
+          accessibilityRole="button"
+          accessibilityLabel={`${trip.name}: ${money(Math.max(0, tripNow.leftToday))} left today`}
+          onPress={() => router.push({ pathname: '/trips', params: { id: trip.id } })}
+          style={({ pressed }) => [styles.trip, pressed && { opacity: 0.85 }]}
+        >
+          <Ionicons name="airplane" size={22} color={colors.onLime} />
+          <View style={{ flex: 1 }}>
+            <Text style={[type.body, { fontWeight: '800', color: colors.onLime }]}>
+              {trip.name} · day {tripNow.dayNumber} of {tripNow.days}
+            </Text>
+            <Text style={[type.sub, { color: colors.onLime, opacity: 0.85 }]}>
+              {tripNow.leftToday >= 0 ? `${money(tripNow.leftToday)} left today from the trip budget` : `${money(-tripNow.leftToday)} over today's trip number`} · {money(Math.max(0, tripNow.left))} left in all
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.onLime} />
+        </Pressable>
+      ) : null}
 
       <FadeInUp style={styles.hero}>
         <Ring
@@ -306,7 +345,7 @@ export function Today() {
                 key={e.id}
                 expense={e}
                 currency={settings.currency}
-                onPress={() => router.push({ pathname: '/expense', params: { id: e.id } })}
+                onPress={() => (e.shared ? router.push('/together') : router.push({ pathname: '/expense', params: { id: e.id } }))}
                 last={i === todays.length - 1}
               />
             ))
@@ -369,6 +408,7 @@ export function Today() {
                     <Text style={[type.body, { fontWeight: '600' }]}>{bill.name}</Text>
                     <Text style={type.sub}>
                       {inDays === 0 ? 'Due today' : inDays === 1 ? 'Due tomorrow' : `Due in ${inDays} days`} · {shortDate(date)}
+                      {everyOf(bill) > 1 ? ' · saved up ahead' : ''}
                     </Text>
                   </View>
                   <Text style={styles.billAmount}>{money(bill.amountCents)}</Text>
@@ -521,6 +561,7 @@ const styles = StyleSheet.create({
   seeAll: { fontSize: 14, fontWeight: '700', color: colors.accent },
   seeAllBtn: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end', marginVertical: -10 },
   textBtn: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  trip: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.lime, borderRadius: radius.lg, padding: space.md },
   tiles: { flexDirection: 'row', gap: space.sm },
   tile: { flex: 1, backgroundColor: colors.card, borderRadius: radius.lg, padding: space.md, gap: 6, minHeight: 132 },
   tileHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },

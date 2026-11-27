@@ -1,4 +1,4 @@
-import { addDays, AppState, diffDays, paychecksPerMonth, runway, startOfDay } from './budget';
+import { addDays, AppState, diffDays, monthlyCost, paychecksPerMonth, runway, startOfDay } from './budget';
 import { businessMetrics } from './business';
 import { goalProgress } from './goal';
 import type { Debt } from './toolsData';
@@ -11,7 +11,7 @@ export const HIGH_INTEREST = 10; // percent APR; above this, pay it down first
 export function monthly(state: AppState, now: Date = new Date()) {
   const s = state.settings;
   const ppm = paychecksPerMonth(s.pay);
-  const bills = state.bills.reduce((t, b) => t + b.amountCents, 0);
+  const bills = state.bills.reduce((t, b) => t + monthlyCost(b), 0);
   const r = runway(state, now);
   const living = Math.round(r.dailyCost * 30.44); // bills plus everyday spending
   const debtMins = state.tools.debts.reduce((t, d) => t + d.minCents, 0);

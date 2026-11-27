@@ -5,7 +5,7 @@ import { MascotSays } from '../components/Mascot';
 import { FadeInUp } from '../components/motion';
 import { closeRoute, RouteSheet } from '../components/RouteSheet';
 import { Button, Card, EmptyState, IconCircle, Label } from '../components/ui';
-import { fmt, nextDue, ordinal, shortDate } from '../lib/budget';
+import { fmt, monthlyCost, nextDue, shortDate } from '../lib/budget';
 import { haptic } from '../lib/haptics';
 import { useStore } from '../store';
 import { colors, radius, space, type } from '../theme';
@@ -20,8 +20,9 @@ export function SubscriptionCheck() {
   const [queue] = useState<Item[]>(() =>
     state.bills
       .filter((b) => b.kind === 'subscription')
-      .sort((a, z) => z.amountCents - a.amountCents)
-      .map(({ id, name, amountCents, day }) => ({ id, name, amountCents, day })),
+      .sort((a, z) => monthlyCost(z) - monthlyCost(a))
+      // Yearly subscriptions are compared by what they cost a month on average.
+      .map((b) => ({ id: b.id, name: b.name, amountCents: monthlyCost(b), day: b.day })),
   );
   const [step, setStep] = useState(-1); // -1 overview, 0..n-1 cards, n summary
   const [cut, setCut] = useState<Item[]>([]);
@@ -131,7 +132,8 @@ export function SubscriptionCheck() {
   }
 
   const item = queue[step];
-  const next = nextDue({ ...item, kind: 'subscription', updatedAt: 0 });
+  const bill = state.bills.find((b) => b.id === item.id);
+  const next = nextDue(bill ?? { ...item, kind: 'subscription', updatedAt: 0 });
   return (
     <RouteSheet
       title="Subscription check"
@@ -156,7 +158,7 @@ export function SubscriptionCheck() {
           <Text style={[type.title, { textAlign: 'center' }]}>{item.name}</Text>
           <Text style={styles.big}>{money(item.amountCents)} a month</Text>
           <Text style={type.sub}>
-            {money(item.amountCents * 12, true)} a year · renews the {ordinal(item.day)}, next {shortDate(next)}
+            {money(item.amountCents * 12, true)} a year · renews next {shortDate(next)}
           </Text>
         </Card>
       </FadeInUp>

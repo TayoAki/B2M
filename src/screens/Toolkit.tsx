@@ -4,9 +4,12 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { RouteSheet } from '../components/RouteSheet';
 import { IconCircle } from '../components/ui';
-import { fmt } from '../lib/budget';
+import { featuresOf, fmt, shortDate, startOfDay } from '../lib/budget';
+import { householdView } from '../lib/householdData';
 import { IconName } from '../lib/categories';
 import { fireSummary } from '../lib/fire';
+import { netWorth } from '../lib/networth';
+import { protectionStatus } from '../lib/protection';
 import { portfolioSummary } from '../lib/portfolio';
 import { baseline, emergency, givingYear, utilization, yearProgress } from '../lib/tools';
 import { useStore } from '../store';
@@ -22,10 +25,18 @@ export function Toolkit() {
   const give = givingYear(state);
   const base = baseline(state);
   const credit = state.tools.credit;
+  const f = featuresOf(state.settings);
+  const nw = netWorth(state);
+  const nextTrip = [...state.trips].filter((t) => t.end >= startOfDay(new Date()).getTime()).sort((a, z) => a.start - z.start)[0];
+  const prot = protectionStatus(state);
   const fire = state.tools.fire ? fireSummary(state, state.tools.fire) : null;
   const inv = { holdings: state.portfolio.holdings.length, total: portfolioSummary(state).total };
   const subs = state.bills.filter((b) => b.kind === 'subscription');
   const tools: { href: Href; icon: IconName; title: string; status: string; id: string }[] = [
+    { id: 'together', href: '/together', icon: 'people-outline', title: 'Budget together', status: state.household ? (householdView(state.household).partnerName ? `With ${householdView(state.household).partnerName}` : 'Waiting for your partner') : 'Share spending with a partner' },
+    { id: 'trips', href: '/trips', icon: 'airplane-outline', title: 'Trips', status: nextTrip ? `${nextTrip.name} · ${shortDate(new Date(nextTrip.start))}` : 'Save up, then spend from its own budget' },
+    { id: 'protect', href: '/protect', icon: 'shield-checkmark-outline', title: 'Protection checklist', status: `${prot.done} of ${prot.total} in place` },
+    { id: 'networth', href: '/networth', icon: 'stats-chart-outline', title: 'Net worth', status: nw.empty ? 'What you own minus what you owe' : money(nw.net) },
     { id: 'invest', href: '/invest', icon: 'trending-up-outline', title: 'Investing', status: inv.holdings ? `${money(inv.total)} · crypto live` : 'Track crypto, stocks and your 401(k)' },
     { id: 'fire', href: '/fire', icon: 'flame-outline', title: 'FIRE plan', status: fire ? (fire.reached ? 'Number reached' : fire.fiAge !== null ? `Work optional at ${Math.floor(fire.fiAge)}` : `${money(fire.target)} to aim for`) : 'When work becomes optional' },
     { id: 'year', href: '/year', icon: 'map-outline', title: 'Your year', status: y ? `Month ${y.month} · ${y.done} of ${y.total} steps` : 'A 12-month plan, one step at a time' },
@@ -40,13 +51,16 @@ export function Toolkit() {
     { id: 'audit', href: '/audit', icon: 'cut-outline', title: 'Subscription check', status: subs.length ? `${subs.length} ${subs.length === 1 ? 'subscription' : 'subscriptions'}` : 'Nothing to check yet' },
     { id: 'wait', href: '/wait', icon: 'hourglass-outline', title: 'Waiting list', status: `${state.wishlist.filter((w) => w.status === 'waiting').length} waiting` },
   ];
+  // Hide the tools for things you have not switched on.
+  const off = new Set<string>([...(f.investing ? [] : ['invest', 'fire']), ...(f.travel ? [] : ['trips']), ...(f.together ? [] : ['together'])]);
+  const shown = tools.filter((t) => !off.has(t.id));
   return (
     <RouteSheet title="Money toolkit">
       <Text style={[type.sub, { fontSize: 15, lineHeight: 22 }]}>
         Tools from You Deserve to Be Rich for earning more, owing less and keeping more of it.
       </Text>
       <View style={styles.grid}>
-        {tools.map((t) => (
+        {shown.map((t) => (
           <Pressable
             key={t.id}
             testID={`tool-${t.id}`}

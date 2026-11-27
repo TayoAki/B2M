@@ -33,7 +33,40 @@ export type Business = {
   customers: Customer[];
   createdAt: number;
   readiness?: { health: boolean; backup: boolean };
+  /** Share of profit held back for income and self-employment tax, in percent. */
+  taxRate?: number;
+  taxPaid?: { id: string; amountCents: number; ts: number }[];
 };
+
+export const DEFAULT_TAX_RATE = 25;
+
+/** US estimated tax due dates for a tax year: mid April, June and September, then mid January. */
+export function taxDates(year: number) {
+  return [
+    { label: 'Q1', date: new Date(year, 3, 15) },
+    { label: 'Q2', date: new Date(year, 5, 15) },
+    { label: 'Q3', date: new Date(year, 8, 15) },
+    { label: 'Q4', date: new Date(year + 1, 0, 15) },
+  ];
+}
+
+/**
+ * Taxes on this year's profit: what to hold back so far, what is paid, and the next due date.
+ * A January payment still belongs to the year before, so it is counted with that year.
+ */
+export function taxSummary(b: Business, now: Date = new Date()) {
+  const rate = (b.taxRate ?? DEFAULT_TAX_RATE) / 100;
+  // In the first two weeks of January the Q4 payment for last year is still ahead.
+  const year = now.getMonth() === 0 && now.getDate() <= 15 ? now.getFullYear() - 1 : now.getFullYear();
+  const from = new Date(year, 0, 1).getTime();
+  const to = new Date(year + 1, 0, 1).getTime();
+  const profit = businessMetrics(b, from).profit - businessMetrics(b, to).profit; // profit inside the tax year
+  const owed = Math.max(0, Math.round(profit * rate));
+  const paidUntil = new Date(year + 1, 0, 16).getTime(); // January payments count for the year before
+  const paid = (b.taxPaid ?? []).filter((p) => p.ts >= new Date(year, 0, 16).getTime() && p.ts < paidUntil).reduce((t, p) => t + p.amountCents, 0);
+  const next = taxDates(year).find((d) => d.date.getTime() >= new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) ?? taxDates(year + 1)[0];
+  return { year, rate: rate * 100, profit, owed, paid, left: Math.max(0, owed - paid), next };
+}
 
 export const TABLES: { id: Table; label: string; icon: IconName; blurb: string }[] = [
   { id: 'marketing', label: 'Marketing', icon: 'megaphone-outline', blurb: 'What you spent to get noticed, and the leads it brought in.' },

@@ -4,7 +4,7 @@ import { Linking, Modal, Platform, ScrollView, Share, StyleSheet, Text, View } f
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Card, Confirm, Label, Row, SheetHeader } from '../components/ui';
 import { APP_NAME, APP_VERSION, PRIVACY_URL, SUPPORT_EMAIL } from '../config';
-import { computeBudget, describePay, fmt, shortDate, toCsv } from '../lib/budget';
+import { computeBudget, describePay, FEATURE_LIST, featuresOf, fmt, monthlyCost, shortDate, toCsv } from '../lib/budget';
 import { parseBackup, pickBackup, shareBackup } from '../lib/backup';
 import { useStore } from '../store';
 import { colors, space, type } from '../theme';
@@ -66,8 +66,15 @@ export function Settings() {
               testID="row-bills"
               icon="receipt-outline"
               title="Bills and subscriptions"
-              subtitle={`${state.bills.length} ${state.bills.length === 1 ? 'item' : 'items'} · ${money(state.bills.reduce((s, x) => s + x.amountCents, 0))} a month`}
+              subtitle={`${state.bills.length} ${state.bills.length === 1 ? 'item' : 'items'} · about ${money(state.bills.reduce((s, x) => s + monthlyCost(x), 0))} a month`}
               onPress={() => router.push('/bills')}
+            />
+            <Row
+              testID="row-categories"
+              icon="pricetags-outline"
+              title="Spending categories"
+              subtitle={(settings.customCategories ?? []).length ? `${(settings.customCategories ?? []).length} of your own` : 'Add your own, hide the ones you do not use'}
+              onPress={() => router.push('/categories')}
             />
             <Row icon="help-circle-outline" title="How your number is worked out" onPress={() => setSheet('how')} last />
           </Card>
@@ -83,6 +90,22 @@ export function Settings() {
               subtitle={state.notify.enabled ? `On · daily at ${((state.notify.hour + 11) % 12) + 1}:${String(state.notify.minute).padStart(2, '0')} PM` : 'Off'}
               onPress={() => router.push('/notifications')}
             />
+            <Row
+              testID="row-features"
+              icon="options-outline"
+              title="What you want help with"
+              subtitle={FEATURE_LIST.filter((x) => featuresOf(settings)[x.id]).map((x) => x.title).join(', ') || 'Everyday budgeting only'}
+              onPress={() => router.push('/features')}
+            />
+            {featuresOf(settings).together ? (
+              <Row
+                testID="row-together"
+                icon="people-outline"
+                title="Budget together"
+                subtitle={state.household ? 'Shared spending with your partner' : 'Share spending with one person'}
+                onPress={() => router.push('/together')}
+              />
+            ) : null}
             <Row
               testID="row-tools"
               icon="construct-outline"
@@ -163,6 +186,7 @@ export function Settings() {
               <Line label="Paid to you first" value={'-' + money(settings.savingsCents + settings.investCents)} />
               {settings.shareCents > 0 ? <Line label="Set aside to share" value={'-' + money(settings.shareCents)} /> : null}
               <Line label="Bills before next payday" value={'-' + money(b.billsTotal)} />
+              {b.plannedTotal > 0 ? <Line label="Saving ahead for bills and trips" value={'-' + money(b.plannedTotal)} /> : null}
               {b.otherIncome.map((o) => (
                 <Line key={o.source.id + o.date.getTime()} label={`${o.source.name}, ${shortDate(o.date)}`} value={'+' + money(o.amountCents)} />
               ))}

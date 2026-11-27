@@ -6,15 +6,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BillsEditor } from '../components/BillsEditor';
 import { Mascot } from '../components/Mascot';
 import { ReminderAsk } from '../components/ReminderAsk';
+import { FeaturePicker } from '../components/FeaturePicker';
 import { parseBackup, pickBackup } from '../lib/backup';
 import { FadeInUp } from '../components/motion';
 import { CurrencyPicker, PaySchedulePicker } from '../components/PlanFields';
 import { Button, Card, Field, Money } from '../components/ui';
-import { centsToInput, computeBudget, fmt, parseCents, shortDate } from '../lib/budget';
+import { centsToInput, computeBudget, Features, fmt, parseCents, shortDate } from '../lib/budget';
 import { useStore } from '../store';
 import { colors, radius, space, type } from '../theme';
 
-const STEPS = 6;
+const STEPS = 7;
 
 export function Onboarding() {
   const { state, updateSettings, restore } = useStore();
@@ -26,11 +27,14 @@ export function Onboarding() {
 
   const b = computeBudget(state);
   const next = () => setStep((s) => s + 1);
+  // Everyday budgeting is always on; the rest starts off so the app stays simple until you want more.
+  const [features, setFeatures] = useState<Features>({ business: false, investing: false, travel: false, together: false });
   const canContinue = step === 1 ? parseCents(income) > 0 : true;
 
   const onContinue = () => {
     if (step === 1) updateSettings({ incomeCents: parseCents(income) });
     if (step === 2) updateSettings({ savingsCents: parseCents(savings) });
+    if (step === 5) updateSettings({ features });
     if (step === STEPS - 1) updateSettings({ onboarded: true, startedAt: Date.now() });
     else next();
   };
@@ -199,6 +203,20 @@ export function Onboarding() {
             </>
           )}
           {step === 5 && (
+            <>
+              <Text style={type.title}>What else can I help with?</Text>
+              <Text style={styles.help}>Pick what fits your life. The rest stays out of your way, and you can change this any time in Settings.</Text>
+              <FeaturePicker value={features} onChange={setFeatures} />
+              <Text
+                testID="feature-all"
+                onPress={() => setFeatures({ business: true, investing: true, travel: true, together: true })}
+                style={[styles.help, { textAlign: 'center', color: colors.accent, fontWeight: '700', paddingVertical: space.sm }]}
+              >
+                Show me everything
+              </Text>
+            </>
+          )}
+          {step === 6 && (
             <ReminderAsk onDone={() => updateSettings({ onboarded: true, startedAt: Date.now() })} />
           )}
           {step === 4 && (
@@ -225,6 +243,9 @@ export function Onboarding() {
                   <Line label="Set aside to share" value={'-' + fmt(settings.shareCents, settings.currency, { trim: true })} />
                 ) : null}
                 <Line label="Bills before next payday" value={'-' + fmt(b.billsTotal, settings.currency, { trim: true })} />
+                {b.plannedTotal > 0 ? (
+                  <Line label="Saving ahead for yearly bills" value={'-' + fmt(b.plannedTotal, settings.currency, { trim: true })} />
+                ) : null}
                 {b.otherIncome.map((o) => (
                   <Line key={o.source.id + o.date.getTime()} label={`${o.source.name}, ${shortDate(o.date)}`} value={'+' + fmt(o.amountCents, settings.currency, { trim: true })} />
                 ))}
@@ -264,10 +285,10 @@ export function Onboarding() {
           )}
         </ScrollView>
 
-        <View style={[styles.footer, step === 5 && { display: 'none' }]}>
+        <View style={[styles.footer, step === 6 && { display: 'none' }]}>
           <Button
             testID="continue"
-            title={step === 4 ? 'Almost done' : step === 3 && state.bills.length === 0 ? 'Skip for now' : step === 2 && parseCents(savings) === 0 ? 'Not right now' : 'Continue'}
+            title={step === 5 ? 'Almost done' : step === 4 ? 'Continue' : step === 3 && state.bills.length === 0 ? 'Skip for now' : step === 2 && parseCents(savings) === 0 ? 'Not right now' : 'Continue'}
             onPress={onContinue}
             disabled={!canContinue}
           />

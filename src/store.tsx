@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Bill, cycleBounds, DEFAULT_STATE, Expense, Rollover, Settings, uid, WishItem } from './lib/budget';
+import { AppState, Bill, cycleBounds, DEFAULT_STATE, Expense, Rollover, Settings, Trip, uid, WishItem } from './lib/budget';
 import type { Business } from './lib/business';
 import { rebaseGoal, type Goal } from './lib/goal';
 import { DEFAULT_TOOLS, type Tools } from './lib/toolsData';
@@ -8,8 +8,10 @@ import { DEFAULT_NOTIFY, type NotifyPrefs } from './lib/notifyData';
 import { markActive, markActiveFor, settle } from './lib/streak';
 import { DEFAULT_STREAK } from './lib/streakData';
 import { DEFAULT_PORTFOLIO, type Portfolio } from './lib/portfolioData';
+import { registerCategories } from './lib/categories';
+import type { Household } from './lib/householdData';
 
-type BillInput = Pick<Bill, 'name' | 'amountCents' | 'day' | 'kind'> & { id?: string };
+type BillInput = Pick<Bill, 'name' | 'amountCents' | 'day' | 'kind' | 'every' | 'month'> & { id?: string };
 
 /** Brings data saved by older versions up to date. */
 export function migrate(saved: Partial<AppState> & { settings?: Partial<Settings> & { payday?: number } }): AppState {
@@ -41,6 +43,8 @@ export function migrate(saved: Partial<AppState> & { settings?: Partial<Settings
     streak: { ...DEFAULT_STREAK, ...saved.streak },
     notify: { ...DEFAULT_NOTIFY, ...saved.notify },
     portfolio: { ...DEFAULT_PORTFOLIO, ...saved.portfolio },
+    trips: saved.trips ?? [],
+    household: saved.household ?? null,
   };
 }
 
@@ -70,6 +74,11 @@ type Store = {
   /** Changes the money tools (debts, credit, giving, year plan, windfalls). */
   updateTools: (change: (t: Tools) => Tools) => void;
   updatePortfolio: (change: (p: Portfolio) => Portfolio) => void;
+  updateTrips: (change: (t: Trip[]) => Trip[]) => void;
+  /** Change the shared budget; null leaves it on this phone. */
+  updateHousehold: (change: (h: Household | null) => Household | null) => void;
+  /** Remove one of your own categories; its spending moves to Other. */
+  deleteCategory: (id: string) => void;
   /** Marks today as a day you showed up, even if you spent nothing. */
   logNoSpend: () => void;
   updateNotify: (patch: Partial<NotifyPrefs>) => void;
@@ -86,6 +95,8 @@ const Ctx = createContext<Store | null>(null);
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<AppState>(DEFAULT_STATE);
+  // Categories are looked up everywhere by id; keep the user's own ones in step before children render.
+  registerCategories(state.settings.customCategories, state.settings.hiddenCategories);
   const [ready, setReady] = useState(false);
   const [pulse, setPulse] = useState(0);
   const [lastAdded, setLastAdded] = useState<Store['lastAdded']>(null);
@@ -235,6 +246,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     (change: (p: Portfolio) => Portfolio) => setState((s) => ({ ...s, portfolio: change(s.portfolio) })),
     [],
   );
+  const deleteCategory = useCallback(
+    (id: string) =>
+      setState((s) => ({
+        ...s,
+        settings: { ...s.settings, customCategories: (s.settings.customCategories ?? []).filter((c) => c.id !== id), lastCategory: s.settings.lastCategory === id ? 'other' : s.settings.lastCategory },
+        expenses: s.expenses.map((e) => (e.category === id ? { ...e, category: 'other' } : e)),
+        wishlist: s.wishlist.map((w) => (w.category === id ? { ...w, category: 'other' } : w)),
+      })),
+    [],
+  );
+  const updateHousehold = useCallback((change: (h: Household | null) => Household | null) => setState((s) => ({ ...s, household: change(s.household) })), []);
+  const updateTrips = useCallback((change: (t: Trip[]) => Trip[]) => setState((s) => ({ ...s, trips: change(s.trips) })), []);
   const logNoSpend = useCallback(() => {
     setPulse((n) => n + 1);
     setState((s) => ({ ...s, streak: markActive(s.streak) }));
@@ -273,6 +296,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       updateWishlist,
       updateTools,
       updatePortfolio,
+      updateTrips,
+      updateHousehold,
+      deleteCategory,
       logNoSpend,
       updateNotify,
       celebrate,
@@ -280,7 +306,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       reset,
       restore,
     }),
-    [state, ready, pulse, lastAdded, updateSettings, addExpense, updateExpense, deleteExpense, saveBill, deleteBill, reviewBill, markCheckin, setGoal, decideRollover, applyGoalPlan, updateWishlist, updateTools, updatePortfolio, logNoSpend, updateNotify, celebrate, updateBusiness, reset, restore],
+    [state, ready, pulse, lastAdded, updateSettings, addExpense, updateExpense, deleteExpense, saveBill, deleteBill, reviewBill, markCheckin, setGoal, decideRollover, applyGoalPlan, updateWishlist, updateTools, updatePortfolio, updateTrips, updateHousehold, deleteCategory, logNoSpend, updateNotify, celebrate, updateBusiness, reset, restore],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -98,6 +98,96 @@ async function search(url, res) {
   }
 }
 
+// ---- Shared budgets ----
+// Each household is a list of end-to-end encrypted events. The server cannot read them: it only
+// stores them in order and hands back what a phone has not seen. Writes and reads need the token
+// that both phones derive from the household key.
+// Railway mounts a persistent volume at /data; locally the data folder sits next to this file.
+const DATA_DIR = process.env.DATA_DIR || (fs.existsSync('/data') ? '/data' : path.join(__dirname, 'data'));
+const H_DIR = path.join(DATA_DIR, 'households');
+fs.mkdirSync(H_DIR, { recursive: true });
+const HID = /^[a-f0-9]{32}$/;
+const TOKEN = /^[a-f0-9]{64}$/;
+const MAX_ITEM = 4096; // bytes of base64 per event
+const MAX_EVENTS = 20000;
+const households = new Map(); // id -> { token, items: [{ seq, data, at }] }
+
+function loadHousehold(id) {
+  if (households.has(id)) return households.get(id);
+  const file = path.join(H_DIR, `${id}.json`);
+  const h = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
+  if (h) households.set(id, h);
+  return h;
+}
+function saveHousehold(id, h) {
+  const file = path.join(H_DIR, `${id}.json`);
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(h));
+  fs.renameSync(tmp, file); // atomic, so a crash never leaves half a file
+  households.set(id, h);
+}
+
+// A little rate limiting per address, so one client cannot flood the store.
+const hits = new Map();
+function limited(req) {
+  const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').toString().split(',')[0].trim();
+  const now = Date.now();
+  const h = hits.get(ip) || { n: 0, reset: now + 60000 };
+  if (now > h.reset) { h.n = 0; h.reset = now + 60000; }
+  h.n++;
+  hits.set(ip, h);
+  if (hits.size > 50000) hits.clear();
+  return h.n > 240;
+}
+
+function readBody(req, limit = 300000) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > limit) { reject(Object.assign(new Error('too big'), { status: 413 })); req.destroy(); }
+      else chunks.push(c);
+    });
+    req.on('end', () => {
+      try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')); } catch { reject(Object.assign(new Error('bad json'), { status: 400 })); }
+    });
+    req.on('error', reject);
+  });
+}
+
+async function householdApi(req, res, url, id, rest) {
+  if (!HID.test(id)) return send(res, 400, { error: 'bad id' });
+  const token = String(req.headers['x-token'] || '');
+  if (!TOKEN.test(token)) return send(res, 401, { error: 'no token' });
+  if (limited(req)) return send(res, 429, { error: 'slow down' });
+  let h = loadHousehold(id);
+  if (h && h.token !== token) return send(res, 403, { error: 'not allowed' });
+
+  if (rest === '/events' && req.method === 'POST') {
+    let body;
+    try { body = await readBody(req); } catch (e) { return send(res, e.status || 400, { error: e.message }); }
+    const items = Array.isArray(body.items) ? body.items : [];
+    if (!items.length || items.length > 50 || !items.every((x) => typeof x === 'string' && x.length <= MAX_ITEM && /^[A-Za-z0-9+/=_-]+$/.test(x))) {
+      return send(res, 400, { error: 'bad items' });
+    }
+    if (!h) h = { token, items: [], createdAt: Date.now() };
+    if (h.items.length + items.length > MAX_EVENTS) return send(res, 507, { error: 'household is full' });
+    let seq = h.items.length ? h.items[h.items.length - 1].seq : 0;
+    for (const data of items) h.items.push({ seq: ++seq, data, at: Date.now() });
+    saveHousehold(id, h);
+    return send(res, 200, { seq });
+  }
+  if (rest === '/events' && req.method === 'GET') {
+    if (!h) return send(res, 200, { items: [], seq: 0 });
+    const after = Math.max(0, Number(url.searchParams.get('after')) || 0);
+    const items = h.items.filter((x) => x.seq > after).slice(0, 500).map(({ seq, data }) => ({ seq, data }));
+    const seq = items.length ? items[items.length - 1].seq : after;
+    return send(res, 200, { items, seq });
+  }
+  return send(res, 404, { error: 'not found' });
+}
+
 function serveFile(url, res) {
   let rel = decodeURIComponent(url.pathname);
   if (rel.includes('\0')) return send(res, 400, { error: 'bad path' });
@@ -117,7 +207,9 @@ function serveFile(url, res) {
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://local');
-  if (req.method === 'OPTIONS') return send(res, 204, {}, { 'access-control-allow-methods': 'GET', 'access-control-allow-headers': '*' });
+  if (req.method === 'OPTIONS') return send(res, 204, {}, { 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': '*' });
+  const hm = url.pathname.match(/^\/api\/h\/([^/]+)(\/.*)$/);
+  if (hm) return void householdApi(req, res, url, hm[1], hm[2]).catch(() => send(res, 500, { error: 'server error' }));
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'method not allowed' });
   if (url.pathname === '/api/health') return send(res, 200, { ok: true });
   if (url.pathname === '/api/crypto/prices') return void prices(url, res);

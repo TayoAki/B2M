@@ -27,6 +27,9 @@ export type FirePlan = {
 };
 export const DEFAULT_FIRE: Omit<FirePlan, 'age'> = { spendYearCents: null, returnPct: 5, withdrawPct: 4, extraMonthlyCents: 0 };
 
+/** Something you own that is not cash or investments: a home, a car, a business. */
+export type Asset = { id: string; name: string; kind: 'home' | 'car' | 'business' | 'cash' | 'other'; valueCents: number; updatedAt: number };
+
 export type Tools = {
   giving: { yearLimitCents: number; requests: GiveRequest[] };
   debts: Debt[];
@@ -36,6 +39,9 @@ export type Tools = {
   taxRate: number;
   includeDebtMins: boolean;
   fire: FirePlan | null;
+  assets: Asset[];
+  netWorthHistory: { month: string; cents: number }[]; // YYYY-MM, latest value that month
+  protection: Record<string, number>; // checklist item id -> when it was done
 };
 
 export const DEFAULT_TOOLS: Tools = {
@@ -47,5 +53,8 @@ export const DEFAULT_TOOLS: Tools = {
   taxRate: 22,
   includeDebtMins: true,
   fire: null,
+  assets: [],
+  netWorthHistory: [],
+  protection: {},
 };
 

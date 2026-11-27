@@ -1,4 +1,4 @@
-import { addDays, AppState, billsIn, computeBudget, cycleBounds, diffDays, startOfDay } from './budget';
+import { addDays, AppState, costIn, computeBudget, cycleBounds, diffDays, startOfDay } from './budget';
 import { businessMetrics } from './business';
 import { portfolioSummary } from './portfolio';
 
@@ -120,7 +120,7 @@ export function rebaseGoal(state: AppState, now: Date = new Date(), scheduleChan
 export function maxForGoal(state: AppState, now: Date = new Date()) {
   const s = state.settings;
   const { start, end } = cycleBounds(now, s.pay);
-  const bills = billsIn(state.bills, start, end).reduce((t, d) => t + d.bill.amountCents, 0);
+  const bills = costIn(state, start, end).total;
   const free = s.incomeCents - bills - s.investCents - s.shareCents;
   return Math.max(0, Math.floor((free * 0.7) / 100) * 100);
 }

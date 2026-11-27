@@ -20,7 +20,7 @@ export function ExpenseRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${expense.note || c.label}, ${fmt(expense.amountCents, currency)}. Edit`}
+      accessibilityLabel={`${expense.note || c.label}, ${fmt(expense.amountCents, currency)}${expense.shared ? ', shared' : ''}. ${expense.shared ? 'Open shared budget' : 'Edit'}`}
       onPress={onPress}
       style={({ pressed }) => [styles.row, !last && styles.border, pressed && { opacity: 0.6 }]}
     >
@@ -29,7 +29,11 @@ export function ExpenseRow({
         <Text style={[type.body, { fontWeight: '600' }]} numberOfLines={1}>
           {expense.note || c.label}
         </Text>
-        {expense.note ? <Text style={type.sub}>{c.label}</Text> : null}
+        {expense.note || expense.shared || expense.tripId ? (
+          <Text style={type.sub}>
+            {[expense.note ? c.label : '', expense.shared ? 'Shared, your half' : '', expense.tripId ? 'Trip' : ''].filter(Boolean).join(' · ')}
+          </Text>
+        ) : null}
       </View>
       <Text style={styles.amount}>{fmt(expense.amountCents, currency)}</Text>
     </Pressable>

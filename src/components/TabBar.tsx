@@ -6,7 +6,7 @@ import { IconName } from '../lib/categories';
 import { colors } from '../theme';
 import { haptic } from '../lib/haptics';
 
-export type Tab = 'index' | 'insights' | 'business' | 'settings';
+export type Tab = 'index' | 'insights' | 'business' | 'tools' | 'settings';
 
 const TABS: { id: Tab; label: string; icon: IconName; iconOn: IconName }[] = [
   { id: 'index', label: 'Today', icon: 'sunny-outline', iconOn: 'sunny' },
@@ -14,9 +14,12 @@ const TABS: { id: Tab; label: string; icon: IconName; iconOn: IconName }[] = [
   { id: 'business', label: 'Business', icon: 'briefcase-outline', iconOn: 'briefcase' },
   { id: 'settings', label: 'Settings', icon: 'settings-outline', iconOn: 'settings' },
 ];
+// Without business mode, its place in the bar opens the money toolkit instead.
+const TOOLS_TAB = { id: 'tools' as Tab, label: 'Tools', icon: 'construct-outline' as IconName, iconOn: 'construct' as IconName };
 
-export function TabBar({ tab, onTab, onAdd }: { tab: string; onTab: (t: Tab) => void; onAdd: () => void }) {
+export function TabBar({ tab, onTab, onAdd, business = true }: { tab: string; onTab: (t: Tab) => void; onAdd: () => void; business?: boolean }) {
   const insets = useSafeAreaInsets();
+  const tabs = business ? TABS : TABS.map((t) => (t.id === 'business' ? TOOLS_TAB : t));
   const item = (t: (typeof TABS)[number]) => {
     const on = tab === t.id;
     return (
@@ -39,7 +42,7 @@ export function TabBar({ tab, onTab, onAdd }: { tab: string; onTab: (t: Tab) => 
   };
   return (
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
-      {TABS.slice(0, 2).map(item)}
+      {tabs.slice(0, 2).map(item)}
       <View style={styles.item}>
         <Pressable
           testID="add"
@@ -54,7 +57,7 @@ export function TabBar({ tab, onTab, onAdd }: { tab: string; onTab: (t: Tab) => 
           <Ionicons name="add" size={34} color={colors.onLime} />
         </Pressable>
       </View>
-      {TABS.slice(2).map(item)}
+      {tabs.slice(2).map(item)}
     </View>
   );
 }
