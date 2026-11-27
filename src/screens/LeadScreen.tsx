@@ -3,9 +3,9 @@ import { useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { closeRoute, RouteSheet } from '../components/RouteSheet';
-import { Button, Card, Field, Label } from '../components/ui';
+import { Button, Card, Confirm, Field, Label } from '../components/ui';
 import { centsToInput, fmt, parseCents, shortDate, uid } from '../lib/budget';
-import { CHANNEL_SUGGESTIONS, Customer, CustomerStage, FREE_SOURCES, lifetimeValue, MoneyEntry, moveCustomer } from '../lib/business';
+import { CHANNEL_SUGGESTIONS, channelKey, Customer, CustomerStage, FREE_SOURCES, lifetimeValue, MoneyEntry, moveCustomer } from '../lib/business';
 import { haptic } from '../lib/haptics';
 import { useStore } from '../store';
 import { colors, radius, space, type } from '../theme';
@@ -32,6 +32,8 @@ export function LeadScreen() {
   const [notes, setNotes] = useState(existing?.notes ?? (referrer ? `Referred by ${referrer}` : ''));
   const [payment, setPayment] = useState('');
   const [cost, setCost] = useState('');
+  const [refund, setRefund] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   if (!b) {
     return (
@@ -41,8 +43,8 @@ export function LeadScreen() {
     );
   }
 
-  const used = [...new Set(b.spends.map((s) => s.channel))];
-  const sources = [...used, ...CHANNEL_SUGGESTIONS.filter((c) => !used.includes(c))].slice(0, 6).concat(FREE_SOURCES);
+  const used = [...new Map(b.spends.map((s) => [channelKey(s.channel), s.channel.trim()])).values()];
+  const sources = [...used, ...CHANNEL_SUGGESTIONS.filter((c) => !used.some((u) => channelKey(u) === channelKey(c)))].slice(0, 6).concat(FREE_SOURCES);
   const change = (fn: (c: Customer) => Customer) =>
     updateBusiness((x) => ({ ...x, customers: x.customers.map((c) => (c.id === existing!.id ? fn(c) : c)) }));
 
@@ -61,10 +63,15 @@ export function LeadScreen() {
     closeRoute();
   };
 
-  const addEntry = (kind: 'payments' | 'costs', text: string, reset: () => void) => {
+  const addEntry = (kind: 'payments' | 'costs', text: string, reset: () => void, isRefund = false) => {
     const cents = parseCents(text);
     if (cents <= 0 || !existing) return;
-    const entry: MoneyEntry = { id: uid(), amountCents: cents, ts: Date.now(), note: kind === 'payments' ? 'Payment' : 'Delivery cost' };
+    const entry: MoneyEntry = {
+      id: uid(),
+      amountCents: isRefund ? -cents : cents,
+      ts: Date.now(),
+      note: isRefund ? 'Refund' : kind === 'payments' ? 'Payment' : 'Delivery cost',
+    };
     change((c) => ({ ...c, [kind]: [...c[kind], entry] }));
     haptic.success();
     reset();
@@ -152,6 +159,19 @@ export function LeadScreen() {
             </View>
             <Button title="Add" style={{ paddingHorizontal: 22 }} disabled={parseCents(payment) <= 0} onPress={() => addEntry('payments', payment, () => setPayment(''))} />
           </View>
+          <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'flex-end' }}>
+            <View style={{ flex: 1 }}>
+              <Field label="Record a refund" prefix={currency} value={refund} onChangeText={setRefund} keyboardType="decimal-pad" placeholder="Money you gave back" testID="lead-refund" />
+            </View>
+            <Button
+              testID="lead-refund-save"
+              title="Refund"
+              variant="ghost"
+              style={{ paddingHorizontal: 18 }}
+              disabled={parseCents(refund) <= 0}
+              onPress={() => addEntry('payments', refund, () => setRefund(''), true)}
+            />
+          </View>
           <MoneyList title="Delivery costs" icon="construct-outline" entries={cur.costs} money={money} />
           <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'flex-end' }}>
             <View style={{ flex: 1 }}>
@@ -175,13 +195,29 @@ export function LeadScreen() {
               title="Delete"
               variant="danger"
               style={{ flex: 1 }}
-              onPress={() => {
-                updateBusiness((x) => ({ ...x, customers: x.customers.filter((c) => c.id !== cur.id) }));
-                closeRoute();
-              }}
+              testID="lead-delete"
+              onPress={() => setConfirmDelete(true)}
             />
           </View>
         </>
+      ) : null}
+      {cur ? (
+        <Confirm
+          visible={confirmDelete}
+          title={`Delete ${cur.name}?`}
+          message={
+            lifetimeValue(cur) !== 0
+              ? `This also removes ${money(lifetimeValue(cur))} of revenue from your records and from any make goal. Marking them as lost keeps the history.`
+              : 'This removes them and their notes for good.'
+          }
+          confirmLabel="Delete"
+          onCancel={() => setConfirmDelete(false)}
+          onConfirm={() => {
+            setConfirmDelete(false);
+            updateBusiness((x) => ({ ...x, customers: x.customers.filter((c) => c.id !== cur.id) }));
+            closeRoute();
+          }}
+        />
       ) : null}
     </RouteSheet>
   );

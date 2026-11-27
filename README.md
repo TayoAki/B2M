@@ -20,6 +20,13 @@ left today         = today's number - spent today
 ```
 
 Underspending rolls forward across the remaining days. Overspending is absorbed the same way.
+
+Between paychecks:
+
+- **Overspending carries over:** going over in one paycheck comes out of the next.
+- **Leftovers get a job:** when a paycheck ends with money left, Today offers to send it to your goal, your emergency fund, or this paycheck.
+- **Bill smoothing:** when a paycheck can't cover its bills, the one before holds back enough that both get the same daily number (switch in Paycheck and payday).
+- **Other income:** a second job, side gig or owner's pay, each on its own schedule, is added to the paycheck it lands in.
 The logic lives in `src/lib/budget.ts`.
 
 ## Features from *Own or Be Owned*
@@ -67,6 +74,11 @@ Opens from Insights or Settings. Each tool's logic is in `src/lib/tools.ts`.
 - **Reminders:** local notifications, scheduled on the phone (no server, works in Expo Go). `planNotifications()` in `src/lib/notify.ts` builds the next week of reminders from the app's state; `src/components/NotificationBridge.tsx` cancels and rebuilds them on every change, so reminders for a day you already logged disappear. Tapping one opens the screen it is about.
 - **Intensity:** gentle (one reminder), normal (plus a streak-at-risk nudge two hours later), relentless (adds a lunch check and an 11 PM last call). Also morning number, bills due tomorrow, Friday check-in, waiting list and come-back nudges, each with its own switch. Come-back nudges stop after two weeks.
 - **App Store:** reminders are opt-in, asked for in-app before the system prompt, and every type can be turned off. The plugin is set to local notifications only (`enableRemoteNotifications: false`), so no APNs entitlement is added.
+
+## Data safety
+
+- **Back up everything** (Settings) writes one JSON file with all data and opens the share sheet. **Restore from a backup** is in Settings and on the welcome screen. `src/lib/backup.ts`
+- Amounts accept comma or dot decimals ("12,50" and "12.50"). Money and dates follow the phone's locale; yen has no decimals and kroner goes after the amount.
 
 ## Run it
 

@@ -12,7 +12,7 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
-import { fmtParts } from '../lib/budget';
+import { fmt, fmtParts } from '../lib/budget';
 import { haptic } from '../lib/haptics';
 import { Category, IconName } from '../lib/categories';
 import { colors, radius, space, type } from '../theme';
@@ -117,15 +117,26 @@ export function Money({
   color?: string;
 }) {
   const p = fmtParts(cents, currency);
+  // Shrink long amounts so they stay inside rings and cards.
+  const chars = p.whole.length + (p.frac ? 3 : 0) + p.currency.length;
+  const s = chars > 8 ? Math.max(size * 0.45, (size * 8) / chars) : size;
+  const label = fmt(cents, currency);
   return (
     <Text
-      accessibilityLabel={`${p.sign}${p.currency}${p.whole}.${p.frac}`}
-      style={{ color, fontSize: size, fontWeight: '800', letterSpacing: -size * 0.03, fontVariant: ['tabular-nums'] }}
+      accessibilityLabel={label}
+      numberOfLines={1}
+      style={{ color, fontSize: s, fontWeight: '800', letterSpacing: -s * 0.03, fontVariant: ['tabular-nums'] }}
     >
       {p.sign}
-      <Text style={{ fontSize: size * 0.55, fontWeight: '700' }}>{p.currency}</Text>
+      {p.suffix ? null : <Text style={{ fontSize: s * 0.55, fontWeight: '700' }}>{p.currency}</Text>}
       {p.whole}
-      <Text style={{ fontSize: size * 0.45, fontWeight: '700' }}>.{p.frac}</Text>
+      {p.frac ? (
+        <Text style={{ fontSize: s * 0.45, fontWeight: '700' }}>
+          {p.dec}
+          {p.frac}
+        </Text>
+      ) : null}
+      {p.suffix ? <Text style={{ fontSize: s * 0.45, fontWeight: '700' }}> {p.currency}</Text> : null}
     </Text>
   );
 }

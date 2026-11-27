@@ -16,7 +16,7 @@ export function GoalAutopilot() {
     const cycle = cycleBounds(new Date(), state.settings.pay).start.getTime();
     if (g.adjustedCycle === cycle) return;
     const plan = goalPlan(state);
-    if (!plan) return;
+    if (!plan) return; // no plan for make goals or goals whose date has passed
     // A finished goal keeps the current amount; there is nothing left to chase.
     applyGoalPlan(plan.done ? state.settings.savingsCents : plan.amount, true);
   }, [state, ready, applyGoalPlan]);

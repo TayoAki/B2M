@@ -63,3 +63,13 @@ export function markActive(s: StreakState, now: Date = new Date()): StreakState 
     freezes: info.current > 0 && info.current % 7 === 0 ? Math.min(MAX_FREEZES, next.freezes + 1) : next.freezes,
   };
 }
+
+/**
+ * Logging something dated yesterday also counts yesterday, so backfilling a forgotten
+ * purchase keeps the streak. Only yesterday: older backfills don't rewrite history.
+ */
+export function markActiveFor(s: StreakState, ts: number, now: Date = new Date()): StreakState {
+  const yesterday = dayKey(addDays(startOfDay(now), -1));
+  const withYesterday = dayKey(ts) === yesterday && !s.days.includes(yesterday) ? { ...s, days: [...s.days, yesterday].sort() } : s;
+  return markActive(withYesterday, now);
+}

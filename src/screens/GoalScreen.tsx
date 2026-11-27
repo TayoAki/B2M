@@ -187,6 +187,8 @@ function GoalDetail({ onEdit }: { onEdit: () => void }) {
 
   const message = p.done
     ? 'You did it. Time to set the next one.'
+    : p.expired
+      ? `The date passed with ${money(p.remaining)} to go. No shame in more time.`
     : p.onTrack
       ? `On track. ${money(p.remaining)} to go.`
       : g.kind === 'save'
@@ -223,7 +225,32 @@ function GoalDetail({ onEdit }: { onEdit: () => void }) {
         </View>
       </Card>
 
-      {g.kind === 'save' ? <PlanCard /> : null}
+      {p.expired ? (
+        <Card style={{ gap: space.sm, backgroundColor: colors.coralSoft }}>
+          <Text style={[type.body, { fontWeight: '800' }]}>Your date has passed</Text>
+          <Text style={type.sub}>
+            You reached {money(p.total)} of {money(g.targetCents)}. That is real progress. Give yourself more time or close it out.
+          </Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {[3, 6].map((m) => (
+              <Button
+                key={m}
+                testID={`goal-extend-${m}`}
+                title={`${m} more months`}
+                variant={m === 3 ? 'primary' : 'ghost'}
+                style={{ flex: 1, height: 44 }}
+                onPress={() => {
+                  const d = new Date();
+                  setGoal({ ...g, deadline: new Date(d.getFullYear(), d.getMonth() + m, d.getDate()).getTime() });
+                  haptic.success();
+                }}
+              />
+            ))}
+          </View>
+          <Button title="Close this goal" variant="ghost" style={{ height: 44 }} onPress={() => { setGoal(null); closeRoute(); }} />
+        </Card>
+      ) : null}
+      {g.kind === 'save' && !p.expired ? <PlanCard /> : null}
 
       <View style={{ gap: space.sm }}>
         <Label>Where it came from</Label>

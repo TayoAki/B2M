@@ -1,17 +1,17 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Bill, cycleBounds, DEFAULT_STATE, Expense, Settings, uid, WishItem } from './lib/budget';
+import { AppState, Bill, cycleBounds, DEFAULT_STATE, Expense, Rollover, Settings, uid, WishItem } from './lib/budget';
 import type { Business } from './lib/business';
 import { rebaseGoal, type Goal } from './lib/goal';
 import { DEFAULT_TOOLS, type Tools } from './lib/toolsData';
 import { DEFAULT_NOTIFY, type NotifyPrefs } from './lib/notifyData';
-import { markActive, settle } from './lib/streak';
+import { markActive, markActiveFor, settle } from './lib/streak';
 import { DEFAULT_STREAK } from './lib/streakData';
 
 type BillInput = Pick<Bill, 'name' | 'amountCents' | 'day' | 'kind'> & { id?: string };
 
 /** Brings data saved by older versions up to date. */
-function migrate(saved: Partial<AppState> & { settings?: Partial<Settings> & { payday?: number } }): AppState {
+export function migrate(saved: Partial<AppState> & { settings?: Partial<Settings> & { payday?: number } }): AppState {
   const old: Partial<Settings> & { payday?: number } = saved.settings ?? {};
   const { payday, ...rest } = old;
   const now = Date.now();
@@ -22,10 +22,13 @@ function migrate(saved: Partial<AppState> & { settings?: Partial<Settings> & { p
       pay: rest.pay ?? (payday ? { kind: 'monthly', day: payday } : DEFAULT_STATE.settings.pay),
       startedAt: rest.startedAt || (rest.onboarded ? now : 0),
       checkins: rest.checkins ?? [],
+      otherIncome: rest.otherIncome ?? [],
+      smoothBills: rest.smoothBills ?? true,
     },
     bills: (saved.bills ?? []).map((b) => ({ ...b, kind: b.kind ?? 'bill', updatedAt: b.updatedAt ?? now })),
     expenses: saved.expenses ?? [],
     wishlist: saved.wishlist ?? [],
+    rollovers: saved.rollovers ?? {},
     goal: saved.goal ?? null,
     business: saved.business ?? null,
     tools: {
@@ -46,6 +49,8 @@ type Store = {
   ready: boolean;
   /** Bumps every time an expense is added, so screens can celebrate. Not persisted. */
   pulse: number;
+  /** The expense just added, for the undo bar. Not persisted. */
+  lastAdded: { id: string; amountCents: number; at: number } | null;
   updateSettings: (patch: Partial<Settings>) => void;
   addExpense: (e: Omit<Expense, 'id'>) => void;
   updateExpense: (e: Expense) => void;
@@ -55,6 +60,8 @@ type Store = {
   reviewBill: (id: string) => void;
   markCheckin: (weekStart: number) => void;
   setGoal: (goal: Goal | null) => void;
+  /** Decides what happens to what was left when a paycheck ended. */
+  decideRollover: (prevStart: number, choice: Rollover['choice'], amountCents: number) => void;
   /** Sets "paid to you first" to a goal's amount. `auto` marks it as a payday adjustment to tell the user about. */
   applyGoalPlan: (amountCents: number, auto: boolean) => void;
   updateWishlist: (change: (list: WishItem[]) => WishItem[]) => void;
@@ -68,6 +75,8 @@ type Store = {
   /** Changes the business with a function, or sets it (null turns business mode off). */
   updateBusiness: (change: Business | null | ((b: Business) => Business)) => void;
   reset: () => void;
+  /** Replaces everything with data from a backup file. */
+  restore: (data: Partial<AppState>) => void;
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -76,6 +85,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<AppState>(DEFAULT_STATE);
   const [ready, setReady] = useState(false);
   const [pulse, setPulse] = useState(0);
+  const [lastAdded, setLastAdded] = useState<Store['lastAdded']>(null);
   const loaded = useRef(false);
 
   useEffect(() => {
@@ -101,20 +111,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     (patch: Partial<Settings>) =>
       setState((s) => {
         const savingsChanged = patch.savingsCents !== undefined && patch.savingsCents !== s.settings.savingsCents;
-        // Bank goal progress at the old amount first, so past paychecks keep the value they really set aside.
-        const goal = savingsChanged ? rebaseGoal(s) : s.goal;
+        const payChanged = patch.pay !== undefined && JSON.stringify(patch.pay) !== JSON.stringify(s.settings.pay);
+        // Bank goal progress under the old amount and schedule first, so past paychecks keep the value they really set aside.
+        const goal = savingsChanged || payChanged ? rebaseGoal(s, new Date(), payChanged) : s.goal;
         return { ...s, goal, settings: { ...s.settings, ...patch } };
       }),
     [],
   );
   const addExpense = useCallback(
     (e: Omit<Expense, 'id'>) => {
+      const id = uid();
       setPulse((n) => n + 1);
+      setLastAdded({ id, amountCents: e.amountCents, at: Date.now() });
       setState((s) => ({
         ...s,
-        streak: markActive(s.streak),
+        streak: markActiveFor(s.streak, e.ts),
         settings: { ...s.settings, lastCategory: e.category },
-        expenses: [{ ...e, id: uid() }, ...s.expenses],
+        expenses: [{ ...e, id }, ...s.expenses],
       }));
     },
     [],
@@ -164,6 +177,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [],
   );
   const setGoal = useCallback((goal: Goal | null) => setState((s) => ({ ...s, goal })), []);
+  const decideRollover = useCallback(
+    (prevStart: number, choice: Rollover['choice'], amountCents: number) =>
+      setState((s) => {
+        const at = Date.now();
+        const next = { ...s, rollovers: { ...s.rollovers, [String(prevStart)]: { choice, amountCents, at } } };
+        if (choice === 'goal' && s.goal)
+          return { ...next, goal: { ...s.goal, deposits: [...s.goal.deposits, { id: uid(), amountCents, ts: at, note: 'Left over from last paycheck' }] } };
+        if (choice === 'cushion') return { ...next, settings: { ...s.settings, cushionCents: s.settings.cushionCents + amountCents } };
+        return next;
+      }),
+    [],
+  );
   const applyGoalPlan = useCallback(
     (amountCents: number, auto: boolean) =>
       setState((s) => {
@@ -211,6 +236,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     (milestone: number) => setState((s) => ({ ...s, streak: { ...s.streak, celebrated: milestone } })),
     [],
   );
+  const restore = useCallback((data: Partial<AppState>) => {
+    const m = migrate(data);
+    setState({ ...m, streak: settle(m.streak) });
+  }, []);
   const reset = useCallback(() => setState(DEFAULT_STATE), []);
 
   const value = useMemo(
@@ -218,6 +247,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       state,
       ready,
       pulse,
+      lastAdded,
       updateSettings,
       addExpense,
       updateExpense,
@@ -227,6 +257,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       reviewBill,
       markCheckin,
       setGoal,
+      decideRollover,
       applyGoalPlan,
       updateWishlist,
       updateTools,
@@ -235,8 +266,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       celebrate,
       updateBusiness,
       reset,
+      restore,
     }),
-    [state, ready, pulse, updateSettings, addExpense, updateExpense, deleteExpense, saveBill, deleteBill, reviewBill, markCheckin, setGoal, applyGoalPlan, updateWishlist, updateTools, logNoSpend, updateNotify, celebrate, updateBusiness, reset],
+    [state, ready, pulse, lastAdded, updateSettings, addExpense, updateExpense, deleteExpense, saveBill, deleteBill, reviewBill, markCheckin, setGoal, decideRollover, applyGoalPlan, updateWishlist, updateTools, logNoSpend, updateNotify, celebrate, updateBusiness, reset, restore],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

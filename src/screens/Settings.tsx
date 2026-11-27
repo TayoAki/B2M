@@ -4,19 +4,21 @@ import { Linking, Modal, Platform, ScrollView, Share, StyleSheet, Text, View } f
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Card, Confirm, Label, Row, SheetHeader } from '../components/ui';
 import { APP_NAME, APP_VERSION, PRIVACY_URL, SUPPORT_EMAIL } from '../config';
-import { computeBudget, describePay, fmt, toCsv } from '../lib/budget';
+import { computeBudget, describePay, fmt, shortDate, toCsv } from '../lib/budget';
+import { parseBackup, pickBackup, shareBackup } from '../lib/backup';
 import { useStore } from '../store';
 import { colors, space, type } from '../theme';
 
 type Sheet = null | 'privacy' | 'how';
 
 export function Settings() {
-  const { state, reset } = useStore();
+  const { state, reset, restore } = useStore();
   const { settings } = state;
   const b = computeBudget(state);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [confirm, setConfirm] = useState(false);
   const [notice, setNotice] = useState('');
+  const [pendingRestore, setPendingRestore] = useState<ReturnType<typeof parseBackup> | null>(null);
   const money = (c: number) => fmt(c, settings.currency, { trim: true });
   const subs = state.bills.filter((x) => x.kind === 'subscription');
 
@@ -128,11 +130,33 @@ export function Settings() {
         <View style={{ gap: space.sm }}>
           <Label>Your data</Label>
           <Card style={{ paddingVertical: 4 }}>
+            <Row
+              testID="row-backup"
+              icon="cloud-download-outline"
+              title="Back up everything"
+              subtitle="One file with your plan, bills, goals, business and history"
+              onPress={() => shareBackup(state).catch(() => setNotice('Could not create the backup. Please try again.'))}
+            />
+            <Row
+              testID="row-restore"
+              icon="refresh-outline"
+              title="Restore from a backup"
+              onPress={async () => {
+                try {
+                  const text = await pickBackup();
+                  if (!text) return;
+                  const parsed = parseBackup(text);
+                  setPendingRestore(parsed);
+                } catch (e) {
+                  setNotice(e instanceof Error ? e.message : 'Could not read that file.');
+                }
+              }}
+            />
             <Row icon="download-outline" title="Export expenses as CSV" onPress={exportCsv} />
             <Row icon="lock-closed-outline" title="Privacy policy" onPress={() => setSheet('privacy')} last />
           </Card>
           <Text style={[type.sub, { fontSize: 13 }]}>
-            Everything is stored on this device only. There is no account and nothing is uploaded.
+            Everything is stored on this device only. There is no account and nothing is uploaded, so keep a backup file somewhere safe.
           </Text>
         </View>
 
@@ -172,6 +196,12 @@ export function Settings() {
               <Line label="Paid to you first" value={'-' + money(settings.savingsCents + settings.investCents)} />
               {settings.shareCents > 0 ? <Line label="Set aside to share" value={'-' + money(settings.shareCents)} /> : null}
               <Line label="Bills before next payday" value={'-' + money(b.billsTotal)} />
+              {b.otherIncome.map((o) => (
+                <Line key={o.source.id + o.date.getTime()} label={`${o.source.name}, ${shortDate(o.date)}`} value={'+' + money(o.amountCents)} />
+              ))}
+              {b.received > 0 ? <Line label="Held back last paycheck for these bills" value={'+' + money(b.received)} /> : null}
+              {b.holdBack > 0 ? <Line label="Held back for next paycheck's bills" value={'-' + money(b.holdBack)} /> : null}
+              {b.carry !== 0 ? <Line label={b.carry < 0 ? 'Overspent last paycheck' : 'Left over from last paycheck'} value={(b.carry > 0 ? '+' : '') + money(b.carry)} /> : null}
               <Line label="Spent so far this paycheck" value={'-' + fmt(b.spentCycle - b.spentToday, settings.currency)} />
               <View style={{ height: 1, backgroundColor: colors.line }} />
               <Line
@@ -216,6 +246,7 @@ export function Settings() {
             </Text>
             <Text style={type.h2}>Backups</Text>
             <Text style={styles.para}>
+              {'"Back up everything" creates a file with all your data for you to keep wherever you choose. We never receive it. '}
               If device backups are turned on, your phone may include app data in your own backup. That backup is
               controlled by you and your platform account, not by us.
             </Text>
@@ -226,6 +257,18 @@ export function Settings() {
         </SafeAreaView>
       </Modal>
 
+      <Confirm
+        visible={!!pendingRestore}
+        title="Restore this backup?"
+        message={`This replaces everything on this phone with the backup${pendingRestore?.exportedAt ? ` from ${shortDate(new Date(pendingRestore.exportedAt))}` : ''}. It cannot be undone.`}
+        confirmLabel="Restore"
+        onCancel={() => setPendingRestore(null)}
+        onConfirm={() => {
+          if (pendingRestore) restore(pendingRestore.data);
+          setPendingRestore(null);
+          setNotice('Backup restored.');
+        }}
+      />
       <Confirm
         visible={confirm}
         title="Delete all your data?"

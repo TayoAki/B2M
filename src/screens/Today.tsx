@@ -24,15 +24,17 @@ const POKES = [
 ];
 
 export function Today() {
-  const { state, pulse, logNoSpend } = useStore();
+  const { state, pulse, logNoSpend, decideRollover } = useStore();
   const { settings, bills, expenses } = state;
   const now = new Date();
   const b = computeBudget(state, now);
   const todayStart = startOfDay(now).getTime();
   const todays = expenses.filter((e) => e.ts >= todayStart).sort((a, z) => z.ts - a.ts);
 
-  const over = b.leftToday < 0;
-  const shownLeft = useCountUp(Math.abs(b.leftToday));
+  // Short: the paycheck cannot cover its own bills, before any spending. Over: spending went past today's number.
+  const short = b.shortfall > 0;
+  const over = !short && b.leftToday < 0;
+  const shownLeft = useCountUp(short ? b.shortfall : Math.abs(b.leftToday));
   const money = (c: number) => fmt(c, settings.currency, { trim: true });
 
   // Nia reacts when an expense is logged, and to being poked.
@@ -53,11 +55,22 @@ export function Today() {
     return () => clearTimeout(t);
   }, [flash]);
 
+  const notes = [
+    b.carry < 0 ? `Includes ${money(b.carry)} overspent last paycheck` : '',
+    b.carry > 0 ? `Includes ${money(b.carry)} left over from last paycheck` : '',
+    b.received > 0 ? `Includes ${money(b.received)} held back last paycheck for these bills` : '',
+    b.holdBack > 0 ? `Holding ${money(b.holdBack)} back for next paycheck's bills` : '',
+    ...b.otherIncome.map((o) => `Includes ${money(o.amountCents)} from ${o.source.name} on ${shortDate(o.date)}`),
+  ].filter(Boolean);
+  const roll = state.rollovers[String(b.prevStart.getTime())];
+  const offerRollover = b.prevLeft >= 500 && !roll;
   const lowLeft = !over && b.allowanceToday > 0 && b.leftToday / b.allowanceToday < 0.25;
-  const mood: Mood = b.leftCycle < 0 || over ? 'over' : flash ? 'cheer' : lowLeft ? 'worried' : 'happy';
+  const mood: Mood = short ? 'worried' : b.leftCycle < 0 || over ? 'over' : flash ? 'cheer' : lowLeft ? 'worried' : 'happy';
   const message =
     flash ??
-    (b.leftCycle < 0
+    (short
+      ? `Bills are ${money(b.shortfall)} more than this paycheck. Keep spending tiny until payday.${settings.smoothBills ? ' From now on I will hold money back from lighter paychecks so this does not happen again.' : ''}`
+      : b.leftCycle < 0
       ? 'This paycheck is spent. Let\'s keep it tiny until payday.'
       : over
         ? `Over by ${money(-b.leftToday)} today. No stress, tomorrow adjusts.`
@@ -106,15 +119,19 @@ export function Today() {
           total={Math.max(1, b.allowanceToday)}
           segments={[{ value: ringValue, color: hero }]}
         >
-          <Text style={[type.label, { color: hero }]}>{over ? 'Over today' : 'Left today'}</Text>
+          <Text style={[type.label, { color: hero }]}>{short ? 'Short this paycheck' : over ? 'Over today' : 'Left today'}</Text>
           <View testID="left-today">
             <Money cents={shownLeft} currency={settings.currency} size={50} color="#fff" />
           </View>
-          <Text style={styles.heroSub}>of {fmt(Math.max(0, b.allowanceToday), settings.currency, { trim: true })}</Text>
+          <Text style={styles.heroSub}>
+            {short ? `bills ${fmt(b.billsTotal, settings.currency, { trim: true })}` : `of ${fmt(Math.max(0, b.allowanceToday), settings.currency, { trim: true })}`}
+          </Text>
         </Ring>
         <View style={[styles.pill, { backgroundColor: over ? 'rgba(232,84,62,0.22)' : 'rgba(200,241,105,0.16)' }]}>
           <Text style={[styles.pillText, { color: hero }]}>
-            {b.leftCycle < 0
+            {short
+              ? 'Nothing to spend until payday'
+              : b.leftCycle < 0
               ? `You are ${fmt(-b.leftCycle, settings.currency, { trim: true })} over for this paycheck`
               : over
                 ? `Tomorrow adjusts to ${fmt(b.tomorrowAllowance, settings.currency, { trim: true })}`
@@ -123,6 +140,15 @@ export function Today() {
                   : 'Payday is tomorrow'}
           </Text>
         </View>
+        {notes.length ? (
+          <View testID="hero-notes" style={{ alignSelf: 'stretch', gap: 2 }}>
+            {notes.map((n) => (
+              <Text key={n} style={styles.note}>
+                {n}
+              </Text>
+            ))}
+          </View>
+        ) : null}
         <View style={styles.stats}>
           <Stat label="Left this paycheck" value={fmt(b.leftCycle, settings.currency, { trim: true })} />
           <View style={styles.divider} />
@@ -131,6 +157,23 @@ export function Today() {
           <Stat label="Spent today" value={fmt(b.spentToday, settings.currency, { trim: true })} />
         </View>
       </FadeInUp>
+
+      {offerRollover ? (
+        <Card style={{ gap: space.sm, backgroundColor: colors.greenSoft }}>
+          <Text style={[type.body, { fontWeight: '800' }]}>Last paycheck ended with {money(b.prevLeft)} left</Text>
+          <Text style={type.sub}>Nice. Give it a job before it disappears into everyday spending.</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {state.goal ? (
+              <Button testID="roll-goal" title="Toward my goal" style={styles.rollBtn} onPress={() => { decideRollover(b.prevStart.getTime(), 'goal', b.prevLeft); haptic.success(); }} />
+            ) : null}
+            <Button testID="roll-cushion" title="Emergency fund" variant={state.goal ? 'ghost' : 'primary'} style={styles.rollBtn} onPress={() => { decideRollover(b.prevStart.getTime(), 'cushion', b.prevLeft); haptic.success(); }} />
+            <Button testID="roll-spend" title="Spend it this paycheck" variant="ghost" style={styles.rollBtn} onPress={() => { decideRollover(b.prevStart.getTime(), 'spend', b.prevLeft); haptic.press(); }} />
+          </View>
+          <Text testID="roll-keep" onPress={() => decideRollover(b.prevStart.getTime(), 'keep', b.prevLeft)} style={[type.sub, { fontSize: 13, textAlign: 'center' }]}>
+            Not now
+          </Text>
+        </Card>
+      ) : null}
 
       <FadeInUp delay={90} style={{ gap: space.sm }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -345,6 +388,8 @@ function GoalCard() {
       <Text style={[type.sub, { fontSize: 13 }, !p.onTrack && { color: colors.coral }]}>
         {p.done
           ? 'Goal reached!'
+          : p.expired
+            ? 'The date has passed. Extend it or close it.'
           : `${p.onTrack ? 'On track' : 'Behind'} · ${g.kind === 'save' ? `${money(p.perPaycheck)} a paycheck` : `${money(p.perMonth)} profit a month`} to finish on time`}
       </Text>
     </Pressable>
@@ -419,6 +464,8 @@ const styles = StyleSheet.create({
   billRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 12 },
   border: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   billAmount: { fontSize: 17, fontWeight: '700', color: colors.ink, fontVariant: ['tabular-nums'] },
+  note: { color: '#fff', opacity: 0.6, fontSize: 12, textAlign: 'center' },
+  rollBtn: { height: 44, paddingHorizontal: 16 },
   seeAll: { fontSize: 14, fontWeight: '700', color: colors.accent },
   goal: { backgroundColor: colors.card, borderRadius: radius.lg, padding: space.md, gap: 8 },
   goalEmpty: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.card, borderRadius: radius.lg, padding: space.md },

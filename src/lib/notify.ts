@@ -4,6 +4,9 @@ import { streakInfo } from './streak';
 
 export * from './notifyData';
 
+/** Most important first, used when a day has more than the limit. */
+const PRIORITY = ['danger', 'last', 'remind', 'bill', 'payday', 'checkin', 'wait', 'morning', 'comeback', 'lunch'];
+
 export type Planned = { id: string; date: Date; title: string; body: string; url: string };
 
 const at = (d: Date, h: number, m = 0) => {
@@ -14,8 +17,9 @@ const at = (d: Date, h: number, m = 0) => {
 const pick = <T,>(list: T[], seed: number) => list[Math.abs(seed) % list.length];
 
 /** Daily reminder lines, in Nia's voice, from polite to persistent. */
-function reminderLine(intensity: Intensity, n: number, seed: number) {
-  const streak = n > 0 ? `your ${n}-day streak` : 'a new streak';
+function reminderLine(intensity: Intensity, n: number, seed: number, exact: boolean) {
+  // Only today's count is certain; later reminders can't know whether the streak survived.
+  const streak = exact ? (n > 0 ? `your ${n}-day streak` : 'a new streak') : 'your streak';
   const gentle = [
     `Got a sec? Log today and keep ${streak} going.`,
     'Anything spent today? Ten seconds to log it.',
@@ -77,12 +81,12 @@ export function planNotifications(state: AppState, now: Date = new Date()): Plan
     }
 
     if (p.streak && !skipToday && !goneQuiet) {
-      add({ id: `remind-${d}`, date: at(day, p.hour, p.minute), title: 'Nia', body: reminderLine(p.intensity, n, d + n), url: '/' });
+      add({ id: `remind-${d}`, date: at(day, p.hour, p.minute), title: 'Nia', body: reminderLine(p.intensity, n, d + n, d === 0), url: '/' });
       if (p.intensity !== 'gentle' && n > 0) {
         add({
           id: `danger-${d}`,
-          date: at(day, Math.min(23, p.hour + 2), p.minute),
-          title: `${n}-day streak at risk`,
+          date: at(day, Math.min(22, p.hour + 2), p.hour + 2 >= 22 ? 0 : p.minute),
+          title: d === 0 ? `${n}-day streak at risk` : 'Your streak is at risk',
           body: `Your streak ends at midnight. Log something, or tap 'No spending today'.`,
           url: '/streak',
         });
@@ -92,9 +96,9 @@ export function planNotifications(state: AppState, now: Date = new Date()): Plan
         if (n > 0) {
           add({
             id: `last-${d}`,
-            date: at(day, 23, 0),
+            date: at(day, 22, 30),
             title: 'Last call',
-            body: `One hour left. ${n} days on the line. Don't make me start over.`,
+            body: d === 0 ? `${n} days on the line. Don't make me start over.` : "Your streak is on the line. Don't make me start over.",
             url: '/streak',
           });
         }
@@ -155,6 +159,17 @@ export function planNotifications(state: AppState, now: Date = new Date()): Plan
     }
   }
 
+  // Quiet hours, then a daily limit that keeps the most important ones.
+  const quietFrom = p.quiet === 'off' ? 24 : Number(p.quiet);
+  const inQuiet = (x: Planned) => x.date.getHours() >= quietFrom || x.date.getHours() < 8;
+  const limit = { gentle: 2, normal: 3, relentless: 5 }[p.intensity];
+  const rank = (x: Planned) => PRIORITY.findIndex((k) => x.id.startsWith(k));
+  const byDay = new Map<string, Planned[]>();
+  for (const x of out.filter((x) => !inQuiet(x))) {
+    const k = x.date.toDateString();
+    byDay.set(k, [...(byDay.get(k) ?? []), x]);
+  }
+  const kept = [...byDay.values()].flatMap((list) => list.sort((a, z) => rank(a) - rank(z)).slice(0, limit));
   // iOS keeps at most 64 pending notifications; keep the soonest.
-  return out.sort((a, z) => a.date.getTime() - z.date.getTime()).slice(0, 60);
+  return kept.sort((a, z) => a.date.getTime() - z.date.getTime()).slice(0, 60);
 }

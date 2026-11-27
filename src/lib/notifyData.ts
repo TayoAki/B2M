@@ -11,6 +11,7 @@ export type NotifyPrefs = {
   checkin: boolean;
   wait: boolean;
   comeback: boolean;
+  quiet: 'off' | '22' | '23'; // no notifications from this hour until 8 AM
 };
 
 export const DEFAULT_NOTIFY: NotifyPrefs = {
@@ -25,11 +26,12 @@ export const DEFAULT_NOTIFY: NotifyPrefs = {
   checkin: true,
   wait: true,
   comeback: true,
+  quiet: '23',
 };
 
 export const INTENSITY: Record<Intensity, { label: string; body: string }> = {
-  gentle: { label: 'Gentle', body: 'One reminder a day, only if you have not logged.' },
-  normal: { label: 'Normal', body: 'A reminder, then a nudge two hours later if your streak is at risk.' },
-  relentless: { label: 'Relentless', body: 'Lunch, evening, a late nudge and a last call. Nia will not let it go.' },
+  gentle: { label: 'Gentle', body: 'One reminder a day, only if you have not logged. At most 2 notifications a day.' },
+  normal: { label: 'Normal', body: 'A reminder, then a nudge two hours later if your streak is at risk. At most 3 a day.' },
+  relentless: { label: 'Relentless', body: 'Lunch, evening, a late nudge and a last call. Nia will not let it go. At most 5 a day.' },
 };
 

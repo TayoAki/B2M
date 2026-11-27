@@ -87,6 +87,8 @@ export function goalProgress(state: AppState, now: Date = new Date()) {
     perMonth: Math.ceil(remaining / monthsLeft / 100) * 100,
     onTrack: total >= expected,
     done: remaining === 0,
+    /** The date has passed and the target was not reached. */
+    expired: remaining > 0 && startOfDay(deadline) <= startOfDay(now),
     salesNeeded: avgSale > 0 ? Math.ceil(remaining / avgSale) : 0,
     avgSale,
   };
@@ -96,7 +98,7 @@ export function goalProgress(state: AppState, now: Date = new Date()) {
  * Banks what earlier paychecks set aside before the amount changes, so raising
  * or lowering it never rewrites past progress. The new amount counts from this paycheck.
  */
-export function rebaseGoal(state: AppState, now: Date = new Date()): Goal | null {
+export function rebaseGoal(state: AppState, now: Date = new Date(), scheduleChange = false): Goal | null {
   const g = state.goal;
   if (!g || g.kind !== 'save') return g;
   const before = paychecksSince(state, Math.max(g.startedAt, g.payFrom ?? 0), now, false);
@@ -104,7 +106,8 @@ export function rebaseGoal(state: AppState, now: Date = new Date()): Goal | null
   return {
     ...g,
     payBank: (g.payBank ?? 0) + before * state.settings.savingsCents,
-    payFrom: Math.max(start.getTime(), g.startedAt),
+    // After a schedule change the new paydays count from today, so no paycheck is counted twice.
+    payFrom: Math.max(scheduleChange ? startOfDay(now).getTime() : start.getTime(), g.startedAt),
   };
 }
 
@@ -120,7 +123,7 @@ export function maxForGoal(state: AppState, now: Date = new Date()) {
 /** What "paid to you first" would be to finish on time, capped at what fits. */
 export function goalPlan(state: AppState, now: Date = new Date()) {
   const p = goalProgress(state, now);
-  if (!p || p.goal.kind !== 'save') return null;
+  if (!p || p.goal.kind !== 'save' || p.expired) return null;
   const needed = p.perPaycheck;
   const cap = maxForGoal(state, now);
   const amount = Math.min(needed, cap);

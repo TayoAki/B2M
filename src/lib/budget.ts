@@ -22,7 +22,13 @@ export type Settings = {
   startedAt: number;
   lastCategory: string;
   checkins: number[]; // start-of-week timestamps of finished weekly check-ins
+  otherIncome: IncomeSource[]; // side jobs, owner's pay, benefits: each lands on its own paydays
+  smoothBills: boolean; // a lighter paycheck holds money back for a paycheck its bills would sink
 };
+/** Money that comes in besides the main paycheck. */
+export type IncomeSource = { id: string; name: string; amountCents: number; pay: PaySchedule; business?: boolean };
+/** What to do with what was left when a paycheck ended. */
+export type Rollover = { choice: 'goal' | 'cushion' | 'spend' | 'keep'; amountCents: number; at: number };
 export type BillKind = 'bill' | 'subscription';
 export type Bill = {
   id: string;
@@ -51,6 +57,7 @@ export type AppState = {
   bills: Bill[];
   expenses: Expense[];
   wishlist: WishItem[];
+  rollovers: Record<string, Rollover>; // keyed by the start of the paycheck that ended
   goal: Goal | null;
   business: Business | null;
   tools: Tools;
@@ -71,10 +78,13 @@ export const DEFAULT_STATE: AppState = {
     startedAt: 0,
     lastCategory: 'food',
     checkins: [],
+    otherIncome: [],
+    smoothBills: true,
   },
   bills: [],
   expenses: [],
   wishlist: [],
+  rollovers: {},
   goal: null,
   business: null,
   tools: DEFAULT_TOOLS,
@@ -171,6 +181,59 @@ export function billsIn(bills: Bill[], start: Date, end: Date) {
     .sort((a, z) => a.date.getTime() - z.date.getTime());
 }
 
+/** Paydays of a schedule that fall in [start, end). */
+export function paydaysIn(pay: PaySchedule, start: Date, end: Date) {
+  const out: Date[] = [];
+  let d = cycleBounds(start, pay).start;
+  if (d < start) d = cycleBounds(start, pay).end;
+  for (let i = 0; d < end && i < 60; i++) {
+    out.push(d);
+    d = cycleBounds(d, pay).end;
+  }
+  return out;
+}
+
+/** Income landing in one pay cycle: the main paycheck plus any other source paid inside it. */
+export function incomeIn(settings: Settings, start: Date, end: Date) {
+  const others = settings.otherIncome.flatMap((src) =>
+    paydaysIn(src.pay, start, end).map((date) => ({ source: src, date, amountCents: src.amountCents })),
+  );
+  return { total: settings.incomeCents + others.reduce((t, o) => t + o.amountCents, 0), others };
+}
+
+/** Money free in a cycle before spending: income minus its bills and what is set aside. */
+function freeIn(state: AppState, start: Date, end: Date) {
+  const s = state.settings;
+  const bills = billsIn(state.bills, start, end).reduce((t, d) => t + d.bill.amountCents, 0);
+  return incomeIn(s, start, end).total - bills - s.savingsCents - s.investCents - s.shareCents;
+}
+
+/**
+ * Bill smoothing: when the next paycheck's bills are bigger than that paycheck, this one
+ * holds back what it can to cover the gap, and the next one receives it.
+ */
+function smoothing(state: AppState, start: Date, end: Date) {
+  if (!state.settings.smoothBills) return { holdBack: 0, received: 0 };
+  const pay = state.settings.pay;
+  const here = freeIn(state, start, end);
+  const next = cycleBounds(end, pay);
+  const nextFree = freeIn(state, next.start, next.end);
+  const prev = cycleBounds(addDays(start, -1), pay);
+  const prevFree = freeIn(state, prev.start, prev.end);
+  // Split the two paychecks' money evenly, so the short one is not left at zero.
+  const hold = (mine: number, theirs: number) => (theirs < 0 && mine > 0 ? Math.min(mine, Math.ceil((mine - theirs) / 2)) : 0);
+  const holdBack = hold(here, nextFree);
+  // Only received if the app was in use during the previous paycheck, so it really was held back.
+  const began = startOfDay(state.settings.startedAt || Date.now());
+  const received = prev.end > began ? hold(prevFree, here) : 0;
+  return { holdBack, received };
+}
+
+const spentIn = (state: AppState, start: Date, end: Date) =>
+  state.expenses
+    .filter((e) => e.ts >= start.getTime() && e.ts < end.getTime() && !(state.settings.shareCents > 0 && e.category === 'giving'))
+    .reduce((t, e) => t + e.amountCents, 0);
+
 export function computeBudget(state: AppState, now: Date = new Date()) {
   const { settings, bills, expenses } = state;
   const { start, end } = cycleBounds(now, settings.pay);
@@ -181,7 +244,23 @@ export function computeBudget(state: AppState, now: Date = new Date()) {
   const due = billsIn(bills, start, end);
   const billsTotal = due.reduce((s, d) => s + d.bill.amountCents, 0);
   const setAside = settings.savingsCents + settings.investCents + settings.shareCents;
-  const spendable = settings.incomeCents - billsTotal - setAside;
+  const income = incomeIn(settings, start, end);
+  const free = income.total - billsTotal - setAside;
+  const { holdBack, received } = smoothing(state, start, end);
+
+  // Carry-over from the paycheck that just ended: overspending always follows you;
+  // money left over only joins this paycheck if the user chose that.
+  const prev = cycleBounds(addDays(start, -1), settings.pay);
+  const began = startOfDay(settings.startedAt || now.getTime());
+  const prevTracked = prev.end > began && start > began;
+  let prevLeft = 0;
+  if (prevTracked) {
+    const ps = smoothing(state, prev.start, prev.end);
+    prevLeft = freeIn(state, prev.start, prev.end) - ps.holdBack + ps.received - spentIn(state, prev.start, prev.end);
+  }
+  const roll = state.rollovers?.[String(prev.start.getTime())];
+  const carry = prevLeft < 0 ? prevLeft : roll?.choice === 'spend' ? prevLeft : 0;
+  const spendable = free - holdBack + received + carry;
 
   let spentCycle = 0;
   let spentToday = 0;
@@ -211,6 +290,16 @@ export function computeBudget(state: AppState, now: Date = new Date()) {
     due,
     billsTotal,
     setAside,
+    income: income.total,
+    otherIncome: income.others,
+    free,
+    holdBack,
+    received,
+    carry,
+    prevStart: prev.start,
+    prevLeft: prevTracked ? prevLeft : 0,
+    /** Bills and set-asides are bigger than the money in this paycheck, before any spending. */
+    shortfall: free - holdBack + received < 0 ? -(free - holdBack + received) : 0,
     sharingSpent,
     sharingLeft: settings.shareCents - sharingSpent,
     spendable,
@@ -289,12 +378,15 @@ export function runway(state: AppState, now: Date = new Date()) {
 
 /** What the next few paychecks look like once their bills and savings are taken out. */
 export function lookAhead(state: AppState, now: Date, n: number) {
-  const { incomeCents, savingsCents, investCents, shareCents, pay } = state.settings;
+  const { savingsCents, investCents, shareCents, pay } = state.settings;
   return nextPaydays(now, pay, n).map((start) => {
     const { end } = cycleBounds(start, pay);
     const due = billsIn(state.bills, start, end);
     const billsTotal = due.reduce((s, d) => s + d.bill.amountCents, 0);
-    return { start, end, due, billsTotal, free: incomeCents - billsTotal - savingsCents - investCents - shareCents };
+    const income = incomeIn(state.settings, start, end);
+    const raw = income.total - billsTotal - savingsCents - investCents - shareCents;
+    const { holdBack, received } = smoothing(state, start, end);
+    return { start, end, due, billsTotal, income: income.total, holdBack, received, raw, free: raw - holdBack + received };
   });
 }
 
@@ -378,22 +470,66 @@ export function checkinStreak(checkins: number[], now: Date = new Date()) {
   return n;
 }
 
+/** How each currency is written: decimals and whether the symbol goes after the amount. */
+const CURRENCY_META: Record<string, { decimals: number; suffix?: boolean }> = {
+  '¥': { decimals: 0 },
+  kr: { decimals: 2, suffix: true },
+};
+const metaFor = (currency: string) => CURRENCY_META[currency] ?? { decimals: 2 };
+
+/** Digit grouping and decimal mark from the phone's locale, with a plain fallback. */
+const groupNumber = (() => {
+  try {
+    const f = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0, useGrouping: true });
+    return (n: number) => f.format(n);
+  } catch {
+    return (n: number) => n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+})();
+const DECIMAL = (() => {
+  try {
+    return (1.5).toLocaleString().replace(/[0-9]/g, '').charAt(0) || '.';
+  } catch {
+    return '.';
+  }
+})();
+
 export function fmtParts(cents: number, currency: string) {
   const neg = cents < 0;
   const abs = Math.abs(cents);
-  const whole = Math.floor(abs / 100).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  const frac = (abs % 100).toString().padStart(2, '0');
-  return { sign: neg ? '-' : '', currency, whole, frac };
+  const { decimals, suffix } = metaFor(currency);
+  const units = decimals === 0 ? Math.round(abs / 100) : Math.floor(abs / 100);
+  const whole = groupNumber(units);
+  const frac = decimals === 0 ? '' : (abs % 100).toString().padStart(2, '0');
+  return { sign: neg ? '-' : '', currency, whole, frac, dec: DECIMAL, suffix: !!suffix };
 }
 export function fmt(cents: number, currency: string, opts: { trim?: boolean } = {}) {
   const p = fmtParts(cents, currency);
-  const tail = opts.trim && p.frac === '00' ? '' : `.${p.frac}`;
-  return `${p.sign}${p.currency}${p.whole}${tail}`;
+  const tail = !p.frac || (opts.trim && p.frac === '00') ? '' : `${p.dec}${p.frac}`;
+  return p.suffix ? `${p.sign}${p.whole}${tail} ${p.currency}` : `${p.sign}${p.currency}${p.whole}${tail}`;
 }
 
-/** Parse user text like "12.5" or "1,200" into cents. Returns 0 for junk. */
+/**
+ * Parse what someone typed into cents. Accepts "12.50", "12,50", "1,200", "1.234,56" and "1 200".
+ * The last separator is the decimal mark unless it is followed by exactly three digits
+ * (then it groups thousands, as in "1,200" or "1.200").
+ */
 export function parseCents(text: string) {
-  const n = parseFloat(text.replace(/[^0-9.]/g, ''));
+  const t = text.replace(/[\s '’]/g, '').replace(/[^0-9.,]/g, '');
+  if (!/[0-9]/.test(t)) return 0;
+  const seps = t.match(/[.,]/g) ?? [];
+  const last = Math.max(t.lastIndexOf('.'), t.lastIndexOf(','));
+  let decimalAt = -1;
+  if (last >= 0) {
+    const after = t.length - last - 1;
+    const mixed = t.includes('.') && t.includes(',');
+    const sameSepRepeated = !mixed && seps.length > 1;
+    if (mixed) decimalAt = last;
+    else if (!sameSepRepeated && after !== 3) decimalAt = last;
+  }
+  const whole = (decimalAt >= 0 ? t.slice(0, decimalAt) : t).replace(/[.,]/g, '') || '0';
+  const frac = decimalAt >= 0 ? t.slice(decimalAt + 1).replace(/[.,]/g, '') : '';
+  const n = parseFloat(`${whole}.${frac || '0'}`);
   return Number.isFinite(n) ? Math.round(n * 100) : 0;
 }
 export const centsToInput = (cents: number) =>
@@ -401,8 +537,20 @@ export const centsToInput = (cents: number) =>
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-export const shortDate = (d: Date) => `${MONTHS[d.getMonth()]} ${d.getDate()}`;
-export const longDate = (d: Date) => `${WEEKDAYS[d.getDay()]}, ${shortDate(d)}`;
+/** Dates in the phone's own style ("Nov 27", "27 Nov", "27. Nov."), falling back to US style. */
+const dateFmt = (opts: Intl.DateTimeFormatOptions, fallback: (d: Date) => string) => {
+  try {
+    const f = new Intl.DateTimeFormat(undefined, opts);
+    return (d: Date) => f.format(d);
+  } catch {
+    return fallback;
+  }
+};
+export const shortDate = dateFmt({ month: 'short', day: 'numeric' }, (d) => `${MONTHS[d.getMonth()]} ${d.getDate()}`);
+export const longDate = dateFmt(
+  { weekday: 'long', month: 'short', day: 'numeric' },
+  (d) => `${WEEKDAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}`,
+);
 export function dayLabel(ts: number, now: Date = new Date()) {
   const n = diffDays(new Date(ts), now);
   if (n === 0) return 'Today';

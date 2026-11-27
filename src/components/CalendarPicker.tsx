@@ -20,6 +20,7 @@ export function CalendarPicker({
   onSelect,
   marked,
   minDate,
+  maxDate,
   readOnly,
   testPrefix = 'cal',
 }: {
@@ -27,6 +28,7 @@ export function CalendarPicker({
   onSelect?: (d: Date) => void;
   marked?: (d: Date) => boolean;
   minDate?: Date;
+  maxDate?: Date;
   readOnly?: boolean;
   testPrefix?: string;
 }) {
@@ -48,6 +50,7 @@ export function CalendarPicker({
     setMonth(new Date(y, m + n, 1));
   };
   const canBack = !minDate || new Date(y, m, 1) > startOfDay(minDate);
+  const canForward = !maxDate || new Date(y, m + 1, 1) <= startOfDay(maxDate);
 
   return (
     <View style={styles.wrap}>
@@ -71,9 +74,10 @@ export function CalendarPicker({
             testID={`${testPrefix}-next`}
             accessibilityRole="button"
             accessibilityLabel="Next month"
+            disabled={!canForward}
             onPress={() => step(1)}
             hitSlop={8}
-            style={styles.nav}
+            style={[styles.nav, !canForward && { opacity: 0.3 }]}
           >
             <Ionicons name="chevron-forward" size={20} color={colors.ink} />
           </Pressable>
@@ -93,7 +97,7 @@ export function CalendarPicker({
             const on = !!selected && sameDay(d, selected);
             const mark = !on && !!marked?.(d);
             const isToday = sameDay(d, today);
-            const disabled = readOnly || (!!minDate && d < startOfDay(minDate));
+            const disabled = readOnly || (!!minDate && d < startOfDay(minDate)) || (!!maxDate && d > startOfDay(maxDate));
             return (
               <Pressable
                 key={i}

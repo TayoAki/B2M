@@ -202,6 +202,8 @@ export function Insights() {
                   {c.due.length
                     ? `${c.due.map((d) => d.bill.name).slice(0, 3).join(', ')}${c.due.length > 3 ? ` and ${c.due.length - 3} more` : ''}: ${money(c.billsTotal)}`
                     : 'No bills due'}
+                  {c.holdBack > 0 ? ` · holds back ${money(c.holdBack)} for the next one` : ''}
+                  {c.received > 0 ? ` · gets ${money(c.received)} held back for its bills` : ''}
                 </Text>
               </View>
               <View style={{ alignItems: 'flex-end' }}>

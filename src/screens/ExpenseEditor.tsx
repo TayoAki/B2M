@@ -5,8 +5,9 @@ import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View } fr
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { applyKey, Keypad } from '../components/Keypad';
 import { NATIVE, useAnimatedValue } from '../components/motion';
-import { Button, SheetHeader, tap } from '../components/ui';
-import { addDays, computeBudget, diffDays, fmt, parseCents, startOfDay, uid } from '../lib/budget';
+import { Button, Confirm, SheetHeader, tap } from '../components/ui';
+import { CalendarPicker } from '../components/CalendarPicker';
+import { addDays, computeBudget, diffDays, fmt, parseCents, shortDate, startOfDay, uid } from '../lib/budget';
 import { CATEGORIES, categoryById } from '../lib/categories';
 import { haptic } from '../lib/haptics';
 import { useStore } from '../store';
@@ -25,6 +26,8 @@ export function ExpenseEditor() {
   const [category, setCategory] = useState(state.settings.lastCategory);
   const [note, setNote] = useState('');
   const [daysAgo, setDaysAgo] = useState(0);
+  const [picking, setPicking] = useState(false);
+  const [confirmBig, setConfirmBig] = useState(false);
   const [first, setFirst] = useState(state.settings.lastCategory);
 
   useEffect(() => {
@@ -43,6 +46,11 @@ export function ExpenseEditor() {
     const already = editing && diffDays(new Date(editing.ts), new Date()) === 0 ? editing.amountCents : 0;
     return b.leftToday + already - (daysAgo === 0 ? cents : 0);
   }, [state, editing, cents, daysAgo]);
+
+  // A much bigger amount than usual is more often a typo than a purchase; ask first.
+  const usual = Math.max(computeBudget(state).allowanceToday, 1);
+  const looksBig = !editing && (cents >= 1000000 || (cents >= 50000 && cents > usual * 5));
+  const trySave = () => (looksBig ? setConfirmBig(true) : save());
 
   const save = () => {
     if (cents <= 0) return;
@@ -65,8 +73,9 @@ export function ExpenseEditor() {
     Animated.spring(pop, { toValue: 1, friction: 4, tension: 220, useNativeDriver: NATIVE }).start();
   };
 
-  const dayOptions = editing && daysAgo > 1 ? [0, 1, daysAgo] : [0, 1];
-  const dayName = (n: number) => (n === 0 ? 'Today' : n === 1 ? 'Yesterday' : `${n} days ago`);
+  const dayOptions = daysAgo > 1 ? [0, 1, daysAgo] : [0, 1, -1];
+  const dayName = (n: number) =>
+    n === 0 ? 'Today' : n === 1 ? 'Yesterday' : n === -1 ? 'Earlier' : shortDate(addDays(startOfDay(new Date()), -n));
 
   return (
       <SafeAreaView style={styles.wrap} edges={['bottom', 'top']}>
@@ -99,9 +108,11 @@ export function ExpenseEditor() {
                 key={n}
                 accessibilityRole="button"
                 accessibilityState={{ selected: daysAgo === n }}
+                testID={`day-${n === -1 ? 'earlier' : n}`}
                 onPress={() => {
                   tap();
-                  setDaysAgo(n);
+                  if (n === -1 || n > 1) setPicking(true);
+                  else setDaysAgo(n);
                 }}
                 style={[styles.dayChip, daysAgo === n && styles.dayChipOn]}
               >
@@ -109,6 +120,19 @@ export function ExpenseEditor() {
               </Pressable>
             ))}
           </View>
+          {picking ? (
+            <View style={styles.calendar}>
+              <CalendarPicker
+                testPrefix="exp-cal"
+                selected={addDays(startOfDay(new Date()), -daysAgo)}
+                maxDate={new Date()}
+                onSelect={(d) => {
+                  setDaysAgo(Math.max(0, diffDays(d, new Date())));
+                  setPicking(false);
+                }}
+              />
+            </View>
+          ) : null}
           <Animated.View style={{ transform: [{ scale: pop }] }}>
             <Text testID="amount" style={[styles.amount, !amount && { color: colors.faint }]} numberOfLines={1} adjustsFontSizeToFit>
               <Text style={styles.amountCurrency}>{currency}</Text>
@@ -189,7 +213,7 @@ export function ExpenseEditor() {
               testID="save-expense"
               title={editing ? 'Save changes' : 'Add expense'}
               disabled={cents <= 0}
-              onPress={save}
+              onPress={trySave}
               style={{ flex: 1 }}
             />
           </View>
@@ -199,12 +223,24 @@ export function ExpenseEditor() {
               : `${fmt(-preview, currency)} over today's number`}
           </Text>
         </View>
+      <Confirm
+        visible={confirmBig}
+        title={`Add ${fmt(cents, currency)}?`}
+        message="That is a lot more than you usually spend in a day. Check for an extra zero before adding it."
+        confirmLabel="Add it"
+        onCancel={() => setConfirmBig(false)}
+        onConfirm={() => {
+          setConfirmBig(false);
+          save();
+        }}
+      />
       </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: colors.bg },
+  calendar: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, borderWidth: 1.5, borderColor: colors.line, borderRadius: 26, backgroundColor: colors.card },
   amountBlock: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg, minHeight: 150 },
   dayToggle: { flexDirection: 'row', backgroundColor: colors.chip, borderRadius: radius.pill, padding: 3 },
   dayChip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: radius.pill },

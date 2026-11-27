@@ -52,6 +52,8 @@ export function newBusiness(name: string, offer: string, priceCents: number): Bu
 }
 
 const sum = (xs: { amountCents: number }[]) => xs.reduce((s, x) => s + x.amountCents, 0);
+/** Channels match regardless of case and stray spaces: "Instagram", "instagram " are one. */
+export const channelKey = (c: string) => c.trim().toLowerCase();
 
 /** Everything the summary and the marketing table need, for entries on or after `since`. */
 export function businessMetrics(b: Business, since = 0) {
@@ -70,8 +72,9 @@ export function businessMetrics(b: Business, since = 0) {
 
   const channels = new Map<string, { channel: string; spent: number; leads: number; won: number; revenue: number }>();
   const row = (channel: string) => {
-    if (!channels.has(channel)) channels.set(channel, { channel, spent: 0, leads: 0, won: 0, revenue: 0 });
-    return channels.get(channel)!;
+    const k = channelKey(channel);
+    if (!channels.has(k)) channels.set(k, { channel: channel.trim(), spent: 0, leads: 0, won: 0, revenue: 0 });
+    return channels.get(k)!;
   };
   for (const s of spends) row(s.channel).spent += s.amountCents;
   for (const c of leads) {
@@ -94,12 +97,16 @@ export function businessMetrics(b: Business, since = 0) {
     won: won.length,
     onboarded,
     delivered,
-    sales: payments.length,
+    sales: payments.filter((p) => p.amountCents > 0).length,
+    refunds: -sum(payments.filter((p) => p.amountCents < 0)),
     closeRate: leads.length ? leadsWon / leads.length : 0,
     costPerLead: leads.length ? Math.round(spent / leads.length) : 0,
     costPerSale: won.length ? Math.round(spent / won.length) : 0,
     returnPerDollar: spent ? revenue / spent : 0,
-    avgSale: payments.length ? Math.round(revenue / payments.length) : b.priceCents,
+    avgSale: (() => {
+      const sales = payments.filter((p) => p.amountCents > 0);
+      return sales.length ? Math.round(sum(sales) / sales.length) : b.priceCents;
+    })(),
     channels: [...channels.values()].sort((a, z) => z.spent + z.revenue - (a.spent + a.revenue)),
     stages: {
       marketing: channels.size,
@@ -160,7 +167,7 @@ export function readiness(
   const avgRevenue = windows.reduce((s, w) => s + w.revenue, 0) / 3;
   const steady = avgRevenue > 0 && windows.every((w) => w.revenue >= avgRevenue * 0.8);
   const leadsPerMonth = windows.reduce((s, w) => s + w.leads, 0) / 3;
-  const allPayments = b.customers.flatMap((c) => c.payments.map((p, i) => ({ ...p, repeat: i > 0 })));
+  const allPayments = b.customers.flatMap((c) => c.payments.filter((p) => p.amountCents > 0).map((p, i) => ({ ...p, repeat: i > 0 })));
   const total = allPayments.reduce((s, p) => s + p.amountCents, 0);
   const repeatShare = total ? allPayments.filter((p) => p.repeat).reduce((s, p) => s + p.amountCents, 0) / total : 0;
   const r = b.readiness ?? { health: false, backup: false };

@@ -38,7 +38,8 @@
           "color": "#2F6B4F",
           "enableRemoteNotifications": false
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "scheme": "leftover"
   }

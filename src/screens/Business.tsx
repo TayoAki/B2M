@@ -208,6 +208,8 @@ function Pipeline({ business: b, onEdit }: { business: BusinessT; onEdit: () => 
         </View>
       </FadeInUp>
 
+      <OwnerPay business={b} profit30={businessMetrics(b, since).profit} />
+
       <Pressable
         testID="open-ready"
         accessibilityRole="button"
@@ -383,6 +385,55 @@ function Pipeline({ business: b, onEdit }: { business: BusinessT; onEdit: () => 
         />
       ) : null}
     </ScrollView>
+  );
+}
+
+/** Pay yourself from the business: a monthly income source that feeds the daily number. */
+function OwnerPay({ business: b, profit30 }: { business: BusinessT; profit30: number }) {
+  const { state, updateSettings } = useStore();
+  const s = state.settings;
+  const money = (c: number) => fmt(c, s.currency, { trim: true });
+  const src = s.otherIncome.find((x) => x.business);
+  const [open, setOpen] = useState(false);
+  const [amount, setAmount] = useState(src ? centsToInput(src.amountCents) : '');
+  const [day, setDay] = useState(src && src.pay.kind === 'monthly' ? src.pay.day : 1);
+  const save = () => {
+    const next = { id: src?.id ?? uid(), name: `${b.name} owner's pay`, amountCents: parseCents(amount), pay: { kind: 'monthly' as const, day }, business: true };
+    updateSettings({ otherIncome: [...s.otherIncome.filter((x) => !x.business), ...(next.amountCents > 0 ? [next] : [])] });
+    haptic.success();
+    setOpen(false);
+  };
+  return (
+    <Card style={{ gap: space.sm }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+        <IconCircle icon="wallet-outline" size={44} />
+        <View style={{ flex: 1 }}>
+          <Text style={[type.body, { fontWeight: '700' }]}>{src ? `You pay yourself ${money(src.amountCents)} a month` : 'Pay yourself from the business'}</Text>
+          <Text style={type.sub}>{src ? 'Added to your daily number on payday.' : 'Turn profit into income your daily number can use.'}</Text>
+        </View>
+        <Pressable testID="owner-pay-edit" accessibilityRole="button" onPress={() => setOpen(!open)} hitSlop={10}>
+          <Ionicons name={open ? 'chevron-up' : 'create-outline'} size={20} color={colors.ink} />
+        </Pressable>
+      </View>
+      {src && profit30 < src.amountCents ? (
+        <Text style={[type.sub, { fontSize: 13, color: colors.coral }]}>
+          Profit in the last 30 days was {money(profit30)}, less than you pay yourself. Lower it until sales catch up.
+        </Text>
+      ) : null}
+      {open ? (
+        <View style={{ gap: space.sm }}>
+          <Field label="Each month" prefix={s.currency} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0" testID="owner-pay-amount" />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {[1, 15, 31].map((dd) => (
+              <Pressable key={dd} accessibilityRole="radio" accessibilityState={{ checked: day === dd }} onPress={() => setDay(dd)} style={[styles.period, day === dd && styles.periodOn, { borderWidth: 1.5, borderColor: colors.line }]}>
+                <Text style={[styles.periodText, day === dd && { color: '#fff' }]}>{dd === 31 ? 'Last day' : dd === 1 ? 'On the 1st' : 'On the 15th'}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <Button testID="owner-pay-save" title={parseCents(amount) > 0 ? 'Save' : src ? 'Stop paying myself' : 'Save'} onPress={save} />
+        </View>
+      ) : null}
+    </Card>
   );
 }
 

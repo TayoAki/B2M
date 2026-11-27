@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
-import { Text } from 'react-native';
+import { Switch, Text, View } from 'react-native';
+import { OtherIncomeEditor } from '../components/OtherIncomeEditor';
 import { CurrencyPicker, PaySchedulePicker } from '../components/PlanFields';
 import { closeRoute, RouteSheet } from '../components/RouteSheet';
 import { Button, Field } from '../components/ui';
 import { centsToInput, parseCents } from '../lib/budget';
 import { haptic } from '../lib/haptics';
 import { useStore } from '../store';
-import { type } from '../theme';
+import { colors, space, type } from '../theme';
 
 export function PlanEditor() {
   const { state, updateSettings } = useStore();
@@ -18,6 +19,7 @@ export function PlanEditor() {
   const [cushion, setCushion] = useState(centsToInput(settings.cushionCents));
   const [pay, setPay] = useState(settings.pay);
   const [currency, setCurrency] = useState(settings.currency);
+  const [smooth, setSmooth] = useState(settings.smoothBills);
 
   const save = () => {
     updateSettings({
@@ -28,6 +30,7 @@ export function PlanEditor() {
       cushionCents: parseCents(cushion),
       pay,
       currency,
+      smoothBills: smooth,
     });
     haptic.success();
     closeRoute();
@@ -40,6 +43,16 @@ export function PlanEditor() {
     >
       <Field label="Take-home pay per paycheck" prefix={currency} value={income} onChangeText={setIncome} keyboardType="decimal-pad" placeholder="0" />
       <PaySchedulePicker value={pay} onChange={setPay} />
+      <OtherIncomeEditor />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+        <View style={{ flex: 1 }}>
+          <Text style={[type.body, { fontWeight: '700' }]}>Even out heavy bill paychecks</Text>
+          <Text style={[type.sub, { fontSize: 13 }]}>
+            When a paycheck cannot cover its bills, the one before holds money back so both get the same daily number.
+          </Text>
+        </View>
+        <Switch testID="smooth-bills" value={smooth} onValueChange={setSmooth} trackColor={{ true: colors.accent, false: colors.line }} />
+      </View>
       <Field
         label="Paid to you first, each paycheck"
         prefix={currency}

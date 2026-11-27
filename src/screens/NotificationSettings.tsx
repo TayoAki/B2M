@@ -93,6 +93,21 @@ export function NotificationSettings() {
       </View>
 
       <View style={{ gap: space.sm }}>
+        <Label>Quiet hours</Label>
+        <Chips
+          testPrefix="quiet"
+          options={[
+            { id: 'off', label: 'Off' },
+            { id: '22', label: '10 PM to 8 AM' },
+            { id: '23', label: '11 PM to 8 AM' },
+          ]}
+          value={n.quiet}
+          onChange={(q) => updateNotify({ quiet: q as NotifyPrefs['quiet'] })}
+        />
+        <Text style={[type.sub, { fontSize: 13 }]}>Nothing is sent in quiet hours.</Text>
+      </View>
+
+      <View style={{ gap: space.sm }}>
         <Label>What to send</Label>
         <Card style={{ paddingVertical: 4 }}>
           {TYPES.map((t, i) => (

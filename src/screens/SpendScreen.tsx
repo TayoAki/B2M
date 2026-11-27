@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { closeRoute, RouteSheet } from '../components/RouteSheet';
 import { Button, Field, Label } from '../components/ui';
 import { addDays, parseCents, startOfDay, uid } from '../lib/budget';
-import { CHANNEL_SUGGESTIONS } from '../lib/business';
+import { CHANNEL_SUGGESTIONS, channelKey } from '../lib/business';
 import { haptic } from '../lib/haptics';
 import { useStore } from '../store';
 import { colors, radius, space, type } from '../theme';
@@ -11,14 +11,16 @@ import { colors, radius, space, type } from '../theme';
 export function SpendScreen() {
   const { state, updateBusiness } = useStore();
   const b = state.business;
-  const used = [...new Set((b?.spends ?? []).map((s) => s.channel))];
-  const options = [...used, ...CHANNEL_SUGGESTIONS.filter((c) => !used.includes(c))];
+  const used = [...new Map((b?.spends ?? []).map((s) => [channelKey(s.channel), s.channel.trim()])).values()];
+  const options = [...used, ...CHANNEL_SUGGESTIONS.filter((c) => !used.some((u) => channelKey(u) === channelKey(c)))];
   const [channel, setChannel] = useState(used[0] ?? '');
   const [custom, setCustom] = useState('');
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
   const [daysAgo, setDaysAgo] = useState(0);
-  const finalChannel = custom.trim() || channel;
+  // A typed channel that matches an existing one reuses its spelling, so stats stay together.
+  const typed = custom.trim();
+  const finalChannel = typed ? (options.find((o) => channelKey(o) === channelKey(typed)) ?? typed) : channel;
 
   const save = () => {
     const ts = daysAgo === 0 ? Date.now() : addDays(startOfDay(new Date()), -daysAgo).getTime() + 12 * 3600000;

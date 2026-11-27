@@ -6,17 +6,19 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BillsEditor } from '../components/BillsEditor';
 import { Mascot } from '../components/Mascot';
 import { ReminderAsk } from '../components/ReminderAsk';
+import { parseBackup, pickBackup } from '../lib/backup';
 import { FadeInUp } from '../components/motion';
 import { CurrencyPicker, PaySchedulePicker } from '../components/PlanFields';
 import { Button, Card, Field, Money } from '../components/ui';
-import { centsToInput, computeBudget, fmt, parseCents } from '../lib/budget';
+import { centsToInput, computeBudget, fmt, parseCents, shortDate } from '../lib/budget';
 import { useStore } from '../store';
 import { colors, radius, space, type } from '../theme';
 
 const STEPS = 6;
 
 export function Onboarding() {
-  const { state, updateSettings } = useStore();
+  const { state, updateSettings, restore } = useStore();
+  const [restoreError, setRestoreError] = useState('');
   const { settings } = state;
   const [step, setStep] = useState(0);
   const [income, setIncome] = useState(centsToInput(settings.incomeCents));
@@ -71,6 +73,23 @@ export function Onboarding() {
           >
             <Text style={styles.limeButtonText}>Get started</Text>
           </Pressable>
+          <Pressable
+            testID="welcome-restore"
+            accessibilityRole="button"
+            accessibilityLabel="Restore from a backup"
+            onPress={async () => {
+              try {
+                const text = await pickBackup();
+                if (text) restore(parseBackup(text).data);
+              } catch (e) {
+                setRestoreError(e instanceof Error ? e.message : 'Could not read that file.');
+              }
+            }}
+            style={{ alignSelf: 'center', padding: space.sm, marginTop: space.xs }}
+          >
+            <Text style={{ color: '#fff', opacity: 0.75, fontWeight: '600' }}>Restore from a backup</Text>
+          </Pressable>
+          {restoreError ? <Text style={{ color: colors.coral, textAlign: 'center' }}>{restoreError}</Text> : null}
         </View>
       </SafeAreaView>
     );
@@ -206,6 +225,12 @@ export function Onboarding() {
                   <Line label="Set aside to share" value={'-' + fmt(settings.shareCents, settings.currency, { trim: true })} />
                 ) : null}
                 <Line label="Bills before next payday" value={'-' + fmt(b.billsTotal, settings.currency, { trim: true })} />
+                {b.otherIncome.map((o) => (
+                  <Line key={o.source.id + o.date.getTime()} label={`${o.source.name}, ${shortDate(o.date)}`} value={'+' + fmt(o.amountCents, settings.currency, { trim: true })} />
+                ))}
+                {b.holdBack > 0 ? (
+                  <Line label="Held back for next paycheck's bills" value={'-' + fmt(b.holdBack, settings.currency, { trim: true })} />
+                ) : null}
                 <View style={{ height: 1, backgroundColor: colors.line }} />
                 <Line label="Free to spend this paycheck" value={fmt(b.spendable, settings.currency, { trim: true })} bold />
               </Card>
