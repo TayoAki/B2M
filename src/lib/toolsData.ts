@@ -17,6 +17,16 @@ export type Windfall = {
   ts: number;
   parts: { label: string; amountCents: number }[];
 };
+/** FIRE: enough invested that it pays for your life, so work becomes optional. */
+export type FirePlan = {
+  age: number;
+  spendYearCents: number | null; // null: use what your life costs today, from the app
+  returnPct: number; // yearly growth after inflation
+  withdrawPct: number; // the share you can take out each year
+  extraMonthlyCents: number; // trying out investing more (or less) than the plan
+};
+export const DEFAULT_FIRE: Omit<FirePlan, 'age'> = { spendYearCents: null, returnPct: 5, withdrawPct: 4, extraMonthlyCents: 0 };
+
 export type Tools = {
   giving: { yearLimitCents: number; requests: GiveRequest[] };
   debts: Debt[];
@@ -25,6 +35,7 @@ export type Tools = {
   windfalls: Windfall[];
   taxRate: number;
   includeDebtMins: boolean;
+  fire: FirePlan | null;
 };
 
 export const DEFAULT_TOOLS: Tools = {
@@ -35,5 +46,6 @@ export const DEFAULT_TOOLS: Tools = {
   windfalls: [],
   taxRate: 22,
   includeDebtMins: true,
+  fire: null,
 };
 

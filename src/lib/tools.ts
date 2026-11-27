@@ -33,7 +33,7 @@ export function baseline(state: AppState, now: Date = new Date()) {
   const g = goalProgress(state, now);
   const goalExtra = g && g.goal.kind === 'save' ? Math.max(0, g.perMonth - m.paidFirst) : 0;
   const rows = [
-    { id: 'bills', label: 'Bills', amount: m.bills, color: '#15150F' },
+    { id: 'bills', label: 'Bills', amount: m.bills, color: '#8A877E' },
     { id: 'everyday', label: 'Everyday spending', amount: m.everyday, color: '#E8843E' },
     { id: 'first', label: 'Paid to you first', amount: m.paidFirst, color: '#2F6B4F' },
     { id: 'share', label: 'Sharing', amount: m.sharing, color: '#B7791F' },

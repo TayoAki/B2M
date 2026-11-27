@@ -50,6 +50,7 @@ function RootStack() {
         <Stack.Screen name="notifications" options={{ presentation: 'modal' }} />
         <Stack.Screen name="invest" options={{ presentation: 'modal' }} />
         <Stack.Screen name="holding" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="fire" options={{ presentation: 'modal' }} />
       </Stack.Protected>
     </Stack>
     </>

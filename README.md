@@ -87,6 +87,16 @@ Track crypto, stocks and funds, and accounts like a 401(k) or IRA in one place (
 
 The math is in `src/lib/portfolio.ts`, the price calls in `src/lib/crypto.ts`.
 
+### FIRE plan
+
+Money toolkit → FIRE plan, or the lime card on Investing. Your FIRE number is what your life costs a year divided by a safe withdrawal rate (4% by default, so 25 times a year of spending). The yearly cost starts from your bills and everyday spending.
+
+- **Date:** when your investments plus what your plan invests each month reach the number, growing at 5% a year after inflation (4–7% to choose). Shown as "Work optional at 52".
+- **Try it:** steppers for investing a month (±$50) and spending a year (±$1,000) show how many years sooner or later, then "Invest $X a paycheck" puts the new amount into your plan.
+- **Flavours:** Lean (0.75×), FIRE, Fat (1.5×) with the age for each, plus Coast FIRE: enough invested that growth alone reaches the number by 65.
+
+The math is in `src/lib/fire.ts`.
+
 ### Price server
 
 `server.js` serves the web build and two endpoints, with no dependencies beyond Node:

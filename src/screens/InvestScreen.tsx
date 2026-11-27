@@ -10,6 +10,7 @@ import { Ring } from '../components/Ring';
 import { RouteSheet } from '../components/RouteSheet';
 import { Button, Card, Label, Money } from '../components/ui';
 import { fmt, shortDate } from '../lib/budget';
+import { fireSummary } from '../lib/fire';
 import { haptic } from '../lib/haptics';
 import {
   BUCKET_LABEL,
@@ -46,6 +47,7 @@ export function InvestScreen() {
   const points = historyFor(p, range).map((x) => x.cents);
   const empty = p.holdings.length === 0;
   const now = new Date().getTime();
+  const fire = state.tools.fire ? fireSummary(state, state.tools.fire) : null;
 
   const message = empty
     ? 'Add what you own and see it in one place. Crypto updates by itself. Stocks you update when you like.'
@@ -146,6 +148,27 @@ export function InvestScreen() {
             </Card>
           ) : null}
         </View>
+      ) : null}
+
+      {!empty ? (
+        <Pressable
+          testID="open-fire"
+          accessibilityRole="button"
+          accessibilityLabel="FIRE plan"
+          onPress={() => router.push('/fire')}
+          style={({ pressed }) => [styles.fire, pressed && { opacity: 0.8 }]}
+        >
+          <Ionicons name="flame" size={22} color={colors.onLime} />
+          <View style={{ flex: 1 }}>
+            <Text style={[type.body, { fontWeight: '800', color: colors.onLime }]}>
+              {fire ? (fire.reached ? 'You have reached your FIRE number' : fire.fiAge !== null ? `Work optional at ${Math.floor(fire.fiAge)}` : 'Your FIRE plan') : 'When could work be optional?'}
+            </Text>
+            <Text style={[type.sub, { color: colors.onLime, opacity: 0.8 }]}>
+              {fire ? `${Math.round(fire.pct * 100)}% of ${money(fire.target)}` : 'See your FIRE number and date'}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.onLime} />
+        </Pressable>
       ) : null}
 
       {s.total > 0 ? (
@@ -255,6 +278,7 @@ const styles = StyleSheet.create({
   retry: { minHeight: 44, paddingHorizontal: space.sm, justifyContent: 'center' },
   retryText: { color: colors.accent, fontWeight: '700', fontSize: 14 },
   stat: { flex: 1, gap: 2 },
+  fire: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.lime, borderRadius: radius.lg, padding: space.md },
   statValue: { fontSize: 20, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] },
   statLabel: { ...type.sub, fontSize: 12 },
   legend: { flexDirection: 'row', alignItems: 'center', gap: 8 },

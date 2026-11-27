@@ -39,6 +39,54 @@ export function Chips<T extends string | number>({
   );
 }
 
+/** A value with − and + buttons, for trying out amounts. */
+export function Stepper({
+  label,
+  value,
+  sub,
+  onMinus,
+  onPlus,
+  minusDisabled,
+  testID,
+}: {
+  label: string;
+  value: string;
+  sub?: string;
+  onMinus: () => void;
+  onPlus: () => void;
+  minusDisabled?: boolean;
+  testID?: string;
+}) {
+  const btn = (icon: 'remove' | 'add', onPress: () => void, disabled?: boolean, id?: string) => (
+    <Pressable
+      testID={id}
+      accessibilityRole="button"
+      accessibilityLabel={`${icon === 'add' ? 'More' : 'Less'}: ${label}`}
+      disabled={disabled}
+      onPress={() => {
+        haptic.select();
+        onPress();
+      }}
+      style={({ pressed }) => [styles.stepBtn, disabled && { opacity: 0.35 }, pressed && { transform: [{ scale: 0.92 }] }]}
+    >
+      <Ionicons name={icon} size={22} color={colors.ink} />
+    </Pressable>
+  );
+  return (
+    <View style={styles.stepper} accessible={false}>
+      {btn('remove', onMinus, minusDisabled, testID && `${testID}-minus`)}
+      <View style={{ flex: 1, alignItems: 'center' }}>
+        <Text style={[type.sub, { fontSize: 13 }]} maxFontSizeMultiplier={1.3}>{label}</Text>
+        <Text testID={testID} style={styles.stepValue} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.3}>
+          {value}
+        </Text>
+        {sub ? <Text style={[type.sub, { fontSize: 12 }]} maxFontSizeMultiplier={1.3}>{sub}</Text> : null}
+      </View>
+      {btn('add', onPlus, false, testID && `${testID}-plus`)}
+    </View>
+  );
+}
+
 export function Bar({ value, color = colors.accent, height = 8 }: { value: number; color?: string; height?: number }) {
   return (
     <View style={{ height, borderRadius: height / 2, backgroundColor: colors.chip, overflow: 'hidden' }}>
@@ -113,6 +161,9 @@ export function Tip({ children, icon = 'bulb-outline' }: { children: React.React
 }
 
 const styles = StyleSheet.create({
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: 6 },
+  stepBtn: { width: 48, height: 48, borderRadius: 24, borderWidth: 1.5, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  stepValue: { fontSize: 26, fontWeight: '800', color: colors.ink, letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { paddingHorizontal: 14, height: 44, borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, justifyContent: 'center' },
   chipOn: { backgroundColor: colors.strong, borderColor: colors.strong },
