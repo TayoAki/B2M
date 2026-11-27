@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { dropPhoto } from './photos';
-import type { Fit, Measurements, Profile, Source, SuitDesign, Units } from './types';
+import type { Fit, Measurements, Profile, ScanRecord, Source, SuitDesign, Units } from './types';
 
 const KEY = 'nyoni/v1';
 
@@ -10,6 +10,8 @@ type State = {
   units: Units;
   profile: Profile;
   designs: SuitDesign[];
+  /** Code a Nyoni tailor enters once to log tailor checks from this phone. */
+  tailorCode: string;
 };
 
 const initial: State = {
@@ -25,13 +27,15 @@ const initial: State = {
     updatedAt: null,
   },
   designs: [],
+  tailorCode: '',
 };
 
 type Store = State & {
   ready: boolean;
   setUnits: (u: Units) => void;
   setBasics: (b: { heightCm: number; weightKg: number; fit: Fit }) => void;
-  setMeasurements: (m: Measurements, source: Source, observations?: string[]) => void;
+  setMeasurements: (m: Measurements, source: Source, observations?: string[], scan?: ScanRecord | null) => void;
+  setTailorCode: (code: string) => void;
   saveDesign: (d: SuitDesign) => void;
   deleteDesign: (id: string) => void;
   eraseEverything: () => Promise<void>;
@@ -66,14 +70,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [],
   );
   const setMeasurements = useCallback(
-    (measurements: Measurements, source: Source, observations: string[] = []) =>
+    (measurements: Measurements, source: Source, observations: string[] = [], scan: ScanRecord | null = null) =>
       setState((s) => ({
         ...s,
         onboarded: true,
-        profile: { ...s.profile, measurements, source, observations, updatedAt: Date.now() },
+        profile: { ...s.profile, measurements, source, observations, updatedAt: Date.now(), lastScan: scan },
       })),
     [],
   );
+  const setTailorCode = useCallback((tailorCode: string) => setState((s) => ({ ...s, tailorCode })), []);
   const saveDesign = useCallback(
     (d: SuitDesign) =>
       setState((s) => ({ ...s, designs: [d, ...s.designs.filter((x) => x.id !== d.id)] })),
@@ -94,8 +99,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [state.designs]);
 
   const value = useMemo(
-    () => ({ ...state, ready, setUnits, setBasics, setMeasurements, saveDesign, deleteDesign, eraseEverything }),
-    [state, ready, setUnits, setBasics, setMeasurements, saveDesign, deleteDesign, eraseEverything],
+    () => ({ ...state, ready, setUnits, setBasics, setMeasurements, setTailorCode, saveDesign, deleteDesign, eraseEverything }),
+    [state, ready, setUnits, setBasics, setMeasurements, setTailorCode, saveDesign, deleteDesign, eraseEverything],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

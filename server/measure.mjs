@@ -8,7 +8,7 @@ const API_KEY = process.env.LLM_API_KEY || process.env.OPENROUTER_API_KEY || '';
 export const KEYS = ['chest', 'waist', 'hips', 'shoulders', 'sleeve', 'neck', 'inseam'];
 
 // Generous human limits in cm. Anything outside is a model error, not a person.
-const LIMITS = {
+export const LIMITS = {
   chest: [70, 160],
   waist: [55, 160],
   hips: [70, 160],

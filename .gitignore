@@ -42,3 +42,8 @@ yarn-error.*
 
 # env
 .env
+
+# python
+__pycache__/
+*.pyc
+*.task

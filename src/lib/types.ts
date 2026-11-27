@@ -44,6 +44,23 @@ export const MEASUREMENT_HELP: Record<keyof Measurements, string> = {
 
 export type Source = 'scan' | 'estimate' | 'manual';
 
+export type ScanMethod = 'ai' | 'geometry' | 'combined';
+
+/** Both readings from the last photo scan, kept so a tailor can compare them with a tape. No photos. */
+export type ScanRecord = {
+  at: number;
+  method: ScanMethod;
+  shown: Measurements;
+  raw: {
+    ai: Measurements;
+    geometry: { measurements: Measurements; uncalibrated: Measurements; calibration: string } | null;
+    config: string;
+  };
+  heightCm: number;
+  weightKg: number;
+  fit: Fit;
+};
+
 export type Profile = {
   heightCm: number;
   weightKg: number;
@@ -53,6 +70,7 @@ export type Profile = {
   /** Things the scan noticed about posture or build. */
   observations: string[];
   updatedAt: number | null;
+  lastScan?: ScanRecord | null;
 };
 
 export type SuitDesign = {

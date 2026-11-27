@@ -1,0 +1,22 @@
+{
+  "version": "ai-only-until-calibrated",
+  "note": "How much each measurement trusts the geometry service (1) versus the AI model (0). Written by scripts/calibrate.mjs from tailor tape measurements. Until then the app shows the AI model's numbers and records geometry alongside them.",
+  "geometryWeight": {
+    "chest": 0,
+    "waist": 0,
+    "hips": 0,
+    "shoulders": 0,
+    "sleeve": 0,
+    "neck": 0,
+    "inseam": 0
+  },
+  "aiOffset": {
+    "chest": 0,
+    "waist": 0,
+    "hips": 0,
+    "shoulders": 0,
+    "sleeve": 0,
+    "neck": 0,
+    "inseam": 0
+  }
+}

@@ -66,3 +66,10 @@ test('photo check rejects an unknown pose and handles upstream errors', async ()
   const body = { choices: [{ message: { content: '{"ok":false,"issue":"too_dark"}' } }] };
   assert.deepEqual(await checkPhoto({ image: 'x', pose: 'side' }, async () => ({ ok: true, json: async () => body })), { ok: true, verdict: { ok: false, issue: 'too_dark' } });
 });
+
+test('the arms-out rule is never applied to the side photo', async () => {
+  const body = { choices: [{ message: { content: '{"ok":false,"issue":"arms_too_close"}' } }] };
+  const reply = async () => ({ ok: true, json: async () => body });
+  assert.deepEqual(await checkPhoto({ image: 'x', pose: 'side' }, reply), { ok: true, verdict: { ok: true, issue: null } });
+  assert.deepEqual(await checkPhoto({ image: 'x', pose: 'front' }, reply), { ok: true, verdict: { ok: false, issue: 'arms_too_close' } });
+});

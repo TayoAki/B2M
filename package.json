@@ -42,7 +42,8 @@
     "test": "node --test src/lib/*.test.mjs server/*.test.mjs",
     "lint": "expo lint",
     "build:web": "expo export --platform web --output-dir dist",
-    "start:web": "node scripts/serve-web.mjs dist"
+    "start:web": "node scripts/serve-web.mjs dist",
+    "calibrate": "node scripts/calibrate.mjs"
   },
   "private": true,
   "engines": {

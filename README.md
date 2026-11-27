@@ -27,7 +27,7 @@ Getting the right suit size without a tape measure or a tailor. Most online suit
 ```bash
 npm install
 cp .env.example .env   # then fill in the values
-npm run server         # measurement API on :8787 (needs LLM_API_KEY)
+npm run server         # API on :8787 (needs LLM_API_KEY; set GEOMETRY_URL to use the geometry service)
 npx expo start
 ```
 
@@ -35,15 +35,24 @@ The camera needs a development build or a real device (`npx expo run:ios`, or `e
 
 ## How the scan works
 
-1. The app takes a front and a side photo, shrinks them, and posts them with height and weight to `POST /v1/measure`.
-2. `server/` (plain Node, no dependencies) sends them to a vision model through any OpenAI-compatible endpoint and validates the reply. Photos are held in memory only.
-3. The app blends the model's reading with a height-and-weight estimate (`src/lib/estimate.ts`) so one bad reading cannot produce an absurd size, then maps measurements to sizes (`src/lib/sizing.ts`).
+1. **Hands-free capture.** Once the phone is propped upright and still (`src/lib/level.ts`), the app counts down and takes a front photo (arms held out) and a side photo, with voice prompts.
+2. **Framing check per photo.** `POST /v1/check` first asks the geometry service (free, ~0.1 s: whole body in frame, facing the right way, arms clear), then a fast AI model (lighting, loose clothes). A bad photo is retaken on the spot.
+3. **Two readers, one scan.** `POST /v1/measure` sends both photos to:
+   - the **geometry service** (`geometry/`, Python + MediaPipe): measures from 33 body points and the person's outline. Lengths are distances between joints; chest, waist, hips and neck are ellipses from front width and side depth. Scale comes from the person's height.
+   - an **AI vision model**, which estimates measurements and writes the tailor notes.
+4. **Which numbers are shown** is set per measurement in `server/scan-config.json`. Until tailor data proves the geometry is more accurate, the app shows the AI numbers and records both.
 
-The scan is hands-free. Once the phone is propped upright and still (`src/lib/level.ts`), the app counts down, takes the front and side photos with voice prompts, and checks each one with a fast model (`POST /v1/check`) so a bad photo is retaken on the spot.
+Photos are never stored by either service.
 
-The suit builder previews every design as an AI-generated photo (`POST /v1/render`, which sends design choices only). The photo updates a moment after the last change, so quick taps make one photo, not one each. Saved designs keep their photo as a file on the phone.
+## Calibration and accuracy
 
-Results are estimates, and the app says so. Sizing is men's US suit sizing (chest in inches plus S/R/L/XL length) with EU and UK equivalents.
+The scan's real accuracy is only known from tape measurements. In the app, **Settings → Tailor check**: straight after a scan, a Nyoni tailor enters their tape measurements and the sizes that fit best, with the customer's consent. The scan's numbers stay hidden until the tailor saves. Records hold measurements, height, weight and fit only (no photos or names) and are kept on a Railway volume.
+
+```bash
+CALIBRATION_URL=https://<api domain> CALIBRATION_TOKEN=<token> npm run calibrate
+```
+
+This prints the average error, bias and share within 1" for each measurement and method (tested on people left out of the fit), plus how often the jacket and trouser sizes matched what fitted. Add `--write` to save new fits to `geometry/calibration.json` and `server/scan-config.json`; a measurement only changes once it has 8 or more tailor checks. Commit and push both files to deploy. Aim for 15–20 people across a range of builds, then repeat as more fittings come in.
 
 ## Before you submit to the App Store
 

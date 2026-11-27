@@ -26,7 +26,18 @@ export default function Analyzing() {
     analyzeScan(profile.heightCm, profile.weightKg).then((r) => {
       if (!live) return;
       if (r.ok) {
-        setMeasurements(blendScan(r.measurements, profile.heightCm, profile.weightKg), 'scan', r.observations);
+        // AI-only readings are steadied with the height-and-weight estimate; calibrated
+        // geometry readings are used as measured.
+        const shown = r.method === 'ai' ? blendScan(r.measurements, profile.heightCm, profile.weightKg) : r.measurements;
+        setMeasurements(shown, 'scan', r.observations, {
+          at: Date.now(),
+          method: r.method,
+          shown,
+          raw: r.raw,
+          heightCm: profile.heightCm,
+          weightKg: profile.weightKg,
+          fit: profile.fit,
+        });
         clearScanSession();
         goHome();
       } else {

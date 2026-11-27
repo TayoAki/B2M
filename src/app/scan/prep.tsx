@@ -11,9 +11,9 @@ import { useStore } from '../../lib/store';
 import { c, space } from '../../theme';
 
 const TIPS = [
-  ['Wear fitted clothes', 'A T-shirt and trousers. Take off jackets, hoodies and anything baggy.'],
+  ['Wear fitted clothes', 'A T-shirt and slim trousers, bare feet or socks. Take off jackets, hoodies and anything baggy.'],
   ['Prop your phone upright', 'Lean it on a shelf or chair at about hip height. Once it is steady, the camera starts by itself.'],
-  ['Step back and follow the voice', 'Stand about 8 feet (2.5 m) away. The app counts down, takes both photos and tells you if one needs a retake.'],
+  ['Step back and follow the voice', 'Stand about 8 feet (2.5 m) away with your arms held out a little. The app counts down, takes both photos and tells you if one needs a retake.'],
 ];
 
 export default function Prep() {

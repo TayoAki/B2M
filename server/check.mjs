@@ -5,9 +5,9 @@ const BASE_URL = process.env.LLM_BASE_URL || 'https://openrouter.ai/api/v1';
 const MODEL = process.env.CHECK_MODEL || 'anthropic/claude-haiku-5.5';
 const API_KEY = process.env.LLM_API_KEY || process.env.OPENROUTER_API_KEY || '';
 
-const ISSUES = ['no_person', 'too_close', 'feet_cut_off', 'head_cut_off', 'not_facing', 'not_side_on', 'too_dark', 'baggy_clothes', 'more_than_one'];
+const ISSUES = ['no_person', 'arms_too_close', 'too_close', 'feet_cut_off', 'head_cut_off', 'not_facing', 'not_side_on', 'too_dark', 'baggy_clothes', 'more_than_one'];
 
-const PROMPT = (pose) => `This photo is for measuring a person for a suit. The person should be ${pose === 'front' ? 'facing the camera' : 'standing side-on to the camera'}, whole body visible from the top of the head to the feet.
+const PROMPT = (pose) => `This photo is for measuring a person for a suit. The person should be ${pose === 'front' ? 'facing the camera with arms held out a little from their sides, so there is a gap between arms and waist' : 'standing side-on to the camera with arms hanging straight down, which is correct for this photo'}, whole body visible from the top of the head to the feet, in fitted clothes.
 Reply with JSON only: {"ok": true|false, "issue": null|"${ISSUES.join('"|"')}"}
 Set ok to true if it is good enough to measure from, even if not perfect. Pick the single most important issue otherwise.`;
 
@@ -47,6 +47,8 @@ export async function checkPhoto({ image, pose }, fetchImpl = fetch) {
   });
   if (!res.ok) return { ok: false, reason: 'upstream' };
   const data = await res.json();
-  const verdict = parseCheck(data?.choices?.[0]?.message?.content);
+  let verdict = parseCheck(data?.choices?.[0]?.message?.content);
+  // Arms belong at the sides in the side photo, so that complaint never applies there.
+  if (verdict && pose === 'side' && verdict.issue === 'arms_too_close') verdict = { ok: true, issue: null };
   return verdict ? { ok: true, verdict } : { ok: false, reason: 'bad_response' };
 }

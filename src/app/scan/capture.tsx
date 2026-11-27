@@ -20,12 +20,14 @@ const NEXT_DELAY = 6;
 const MAX_TRIES = 3;
 
 const POSE: Record<Pose, { title: string; text: string }> = {
-  front: { title: 'Photo 1 of 2: face the camera', text: 'Feet apart, arms slightly away from your body.' },
+  front: { title: 'Photo 1 of 2: face the camera', text: 'Feet apart, arms held out from your sides like an A.' },
   side: { title: 'Photo 2 of 2: turn to your right', text: 'Side-on to the camera, arms straight down.' },
 };
 
 const ISSUE: Record<FrameIssue, string> = {
   no_person: 'I could not see you. Stand in the middle of the picture.',
+  arms_too_close: 'Hold your arms out from your sides, so there is a gap at your waist.',
+  too_far: 'You are too far away. Take a step closer.',
   too_close: 'You are too close. Take a step back.',
   feet_cut_off: 'Your feet are cut off. Take a step back.',
   head_cut_off: 'Your head is cut off. Take a step back.',

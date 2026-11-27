@@ -74,6 +74,11 @@ export default function Settings() {
         <Row label="Terms of Use" onPress={() => router.push('/legal/terms')} />
       </Card>
 
+      <H2 style={s.head}>For Nyoni Couture tailors</H2>
+      <Card style={s.card}>
+        <Row first label="Tailor check" value="Compare a scan with your tape" onPress={() => router.push('/tailor')} />
+      </Card>
+
       <H2 style={s.head}>Your data</H2>
       <Small style={{ marginBottom: space.sm, fontSize: 14, lineHeight: 20 }}>
         {config.appName} has no accounts. Your measurements and designs are stored only on this phone, and

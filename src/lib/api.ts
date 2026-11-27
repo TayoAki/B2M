@@ -1,9 +1,9 @@
 import { config } from './config';
 import { fabricName } from './designs';
-import type { Measurements, SuitDesign } from './types';
+import type { Measurements, ScanMethod, ScanRecord, SuitDesign } from './types';
 
 export type ScanResult =
-  | { ok: true; measurements: Measurements; observations: string[]; confidence: 'low' | 'medium' | 'high' }
+  | { ok: true; measurements: Measurements; method: ScanMethod; raw: ScanRecord['raw']; observations: string[]; confidence: 'low' | 'medium' | 'high' }
   | { ok: false; reason: 'unusable_photos'; message: string }
   | { ok: false; reason: 'unavailable' };
 
@@ -72,7 +72,7 @@ export async function renderPhoto(d: SuitDesign): Promise<string | null> {
 }
 
 export type FrameIssue =
-  | 'no_person' | 'too_close' | 'feet_cut_off' | 'head_cut_off' | 'not_facing'
+  | 'no_person' | 'arms_too_close' | 'too_far' | 'too_close' | 'feet_cut_off' | 'head_cut_off' | 'not_facing'
   | 'not_side_on' | 'too_dark' | 'baggy_clothes' | 'more_than_one';
 
 /**
@@ -92,5 +92,28 @@ export async function checkFrame(image: string, pose: 'front' | 'side'): Promise
     return { pass: !!data.pass, issue: data.issue ?? null };
   } catch {
     return null;
+  }
+}
+
+export type TailorCheck = {
+  tape: Partial<Measurements>;
+  bestJacket?: string;
+  bestTrouserWaist?: number;
+  consent: true;
+} & Pick<ScanRecord, 'heightCm' | 'weightKg' | 'fit' | 'method' | 'shown' | 'raw'>;
+
+/** Send a tailor's tape measurements for the last scan. Measurements only, no photos or names. */
+export async function sendTailorCheck(code: string, body: TailorCheck): Promise<'saved' | 'wrong_code' | 'failed'> {
+  if (!config.apiUrl) return 'failed';
+  try {
+    const res = await fetch(`${config.apiUrl}/v1/calibration`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-tailor-code': code },
+      body: JSON.stringify(body),
+    });
+    if (res.status === 401) return 'wrong_code';
+    return res.ok ? 'saved' : 'failed';
+  } catch {
+    return 'failed';
   }
 }

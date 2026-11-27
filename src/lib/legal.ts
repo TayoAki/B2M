@@ -30,6 +30,12 @@ export const privacy: Section[] = [
     ],
   },
   {
+    title: 'Tailor checks',
+    body: [
+      'To make the scan more accurate, Nyoni Couture tailors can compare a scan with a tape measure. This only happens when a tailor enters a staff code and you agree on the screen. It sends your scan readings, the tape measurements, your height, weight, fit preference and best-fitting sizes to our server, where they are stored to tune the scan. It never includes photos, your name or contact details.',
+    ],
+  },
+  {
     title: 'Sharing',
     body: [
       'We do not sell or share your data with advertisers or data brokers. Data leaves your phone only for the scan described above, or when you choose to share your size card or a design using your phone\'s share sheet.',
@@ -38,7 +44,7 @@ export const privacy: Section[] = [
   {
     title: 'Deleting your data',
     body: [
-      'Open Settings and tap "Delete all my data" to erase everything the app has stored. Deleting the app does the same. Because nothing is kept on our servers, there is nothing further to remove.',
+      'Open Settings and tap "Delete all my data" to erase everything the app has stored. Deleting the app does the same. Apart from tailor checks you agreed to, nothing is kept on our servers. Tailor-check records are not linked to your name or phone; to have one removed, contact us with the date and time of your fitting.',
     ],
   },
   {
