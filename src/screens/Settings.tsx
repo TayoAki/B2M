@@ -20,7 +20,6 @@ export function Settings() {
   const [notice, setNotice] = useState('');
   const [pendingRestore, setPendingRestore] = useState<ReturnType<typeof parseBackup> | null>(null);
   const money = (c: number) => fmt(c, settings.currency, { trim: true });
-  const subs = state.bills.filter((x) => x.kind === 'subscription');
 
   const exportCsv = async () => {
     const csv = toCsv(state);
@@ -88,40 +87,8 @@ export function Settings() {
               testID="row-tools"
               icon="construct-outline"
               title="Money toolkit"
-              subtitle="Debts, credit, emergency fund, giving, your year"
+              subtitle="Money plan, check-ins, subscriptions, debts, credit and more"
               onPress={() => router.push('/tools')}
-            />
-            <Row
-              testID="row-split"
-              icon="pie-chart-outline"
-              title="Money plan"
-              subtitle={
-                settings.investCents + settings.shareCents > 0
-                  ? `${money(settings.savingsCents)} saved · ${money(settings.investCents)} invested · ${money(settings.shareCents)} shared`
-                  : 'Try the 55 / 20 / 15 / 10 split'
-              }
-              onPress={() => router.push('/split')}
-            />
-            <Row
-              testID="row-wait"
-              icon="hourglass-outline"
-              title="Waiting list"
-              subtitle={`${state.wishlist.filter((w) => w.status === 'waiting').length} waiting · ${money(state.wishlist.filter((w) => w.status === 'skipped').reduce((t, w) => t + w.amountCents, 0))} saved by waiting`}
-              onPress={() => router.push('/wait')}
-            />
-            <Row
-              testID="row-checkin"
-              icon="calendar-outline"
-              title="Weekly check-in"
-              subtitle="Thirty seconds every Friday"
-              onPress={() => router.push('/checkin')}
-            />
-            <Row
-              testID="row-audit"
-              icon="cut-outline"
-              title="Subscription check"
-              subtitle={subs.length ? `${subs.length} ${subs.length === 1 ? 'subscription' : 'subscriptions'}` : 'Nothing to check yet'}
-              onPress={() => router.push('/audit')}
               last
             />
           </Card>

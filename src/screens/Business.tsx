@@ -165,7 +165,7 @@ function Pipeline({ business: b, onEdit }: { business: BusinessT; onEdit: () => 
             }}
             style={[styles.period, period === id && styles.periodOn]}
           >
-            <Text style={[styles.periodText, period === id && { color: '#fff' }]}>{label}</Text>
+            <Text style={[styles.periodText, period === id && { color: colors.onStrong }]}>{label}</Text>
           </Pressable>
         ))}
       </View>
@@ -173,7 +173,7 @@ function Pipeline({ business: b, onEdit }: { business: BusinessT; onEdit: () => 
       <FadeInUp style={styles.hero}>
         <Text style={[type.label, { color: m.profit < 0 ? colors.coral : colors.lime }]}>Profit</Text>
         <View testID="biz-profit">
-          <Money cents={m.profit} currency={currency} size={46} color="#fff" />
+          <Money cents={m.profit} currency={currency} size={46} color={colors.onStrong} />
         </View>
         <View style={{ alignSelf: 'stretch', gap: 8, marginTop: space.sm }}>
           <HeroLine label="Revenue" value={money(m.revenue)} />
@@ -184,23 +184,24 @@ function Pipeline({ business: b, onEdit }: { business: BusinessT; onEdit: () => 
 
       <FadeInUp delay={80} style={{ gap: space.sm }}>
         <Label>Your pipeline</Label>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+        <View testID="pipeline" style={styles.funnelRow}>
           {[
             { label: 'Spent', value: money(m.spent) },
             { label: 'Leads', value: `${m.leads}` },
             { label: 'Sales', value: `${m.won}` },
             { label: 'Onboarded', value: `${m.onboarded}` },
             { label: 'Delivered', value: `${m.delivered}` },
-          ].map((f, i, arr) => (
-            <View key={f.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <View style={styles.funnel}>
-                <Text style={styles.funnelValue}>{f.value}</Text>
-                <Text style={styles.funnelLabel}>{f.label}</Text>
-              </View>
-              {i < arr.length - 1 ? <Ionicons name="chevron-forward" size={14} color={colors.faint} /> : null}
+          ].map((f) => (
+            <View key={f.label} style={styles.funnel} accessible accessibilityLabel={`${f.label}: ${f.value}`}>
+              <Text style={styles.funnelValue} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}>
+                {f.value}
+              </Text>
+              <Text style={styles.funnelLabel} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}>
+                {f.label}
+              </Text>
             </View>
           ))}
-        </ScrollView>
+        </View>
         <View style={{ flexDirection: 'row', gap: space.sm }}>
           <Ratio label="Cost per sale" value={m.won ? money(m.costPerSale) : '-'} />
           <Ratio label="Close rate" value={m.leads ? `${Math.round(m.closeRate * 100)}%` : '-'} />
@@ -225,7 +226,7 @@ function Pipeline({ business: b, onEdit }: { business: BusinessT; onEdit: () => 
         <Ionicons name="chevron-forward" size={18} color={colors.faint} />
       </Pressable>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+      <View style={styles.tabs}>
         {TABLES.map((t) => {
           const on = t.id === table;
           return (
@@ -240,15 +241,15 @@ function Pipeline({ business: b, onEdit }: { business: BusinessT; onEdit: () => 
               }}
               style={[styles.tab, on && styles.tabOn]}
             >
-              <Ionicons name={t.icon} size={16} color={on ? '#fff' : colors.ink} />
-              <Text style={[styles.tabText, on && { color: '#fff' }]}>{t.label}</Text>
+              <Ionicons name={t.icon} size={16} color={on ? colors.onStrong : colors.ink} />
+              <Text style={[styles.tabText, on && { color: colors.onStrong }]}>{t.label}</Text>
               <View style={[styles.count, on && { backgroundColor: 'rgba(255,255,255,0.2)' }]}>
-                <Text style={[styles.countText, on && { color: '#fff' }]}>{all.stages[t.id]}</Text>
+                <Text style={[styles.countText, on && { color: colors.onStrong }]}>{all.stages[t.id]}</Text>
               </View>
             </Pressable>
           );
         })}
-      </ScrollView>
+      </View>
       <Text style={[type.sub, { marginTop: -space.sm }]}>{TABLES.find((t) => t.id === table)!.blurb}</Text>
 
       {table === 'marketing' ? <MarketingTable business={b} money={money} metrics={m} /> : null}
@@ -426,7 +427,7 @@ function OwnerPay({ business: b, profit30 }: { business: BusinessT; profit30: nu
           <View style={{ flexDirection: 'row', gap: 8 }}>
             {[1, 15, 31].map((dd) => (
               <Pressable key={dd} accessibilityRole="radio" accessibilityState={{ checked: day === dd }} onPress={() => setDay(dd)} style={[styles.period, day === dd && styles.periodOn, { borderWidth: 1.5, borderColor: colors.line }]}>
-                <Text style={[styles.periodText, day === dd && { color: '#fff' }]}>{dd === 31 ? 'Last day' : dd === 1 ? 'On the 1st' : 'On the 15th'}</Text>
+                <Text style={[styles.periodText, day === dd && { color: colors.onStrong }]}>{dd === 31 ? 'Last day' : dd === 1 ? 'On the 1st' : 'On the 15th'}</Text>
               </Pressable>
             ))}
           </View>
@@ -578,7 +579,7 @@ function StageList({
                       pressed && { transform: [{ scale: 0.97 }] },
                     ]}
                   >
-                    <Text style={[styles.actionText, a.tone !== 'ghost' && { color: '#fff' }]}>{a.label}</Text>
+                    <Text style={[styles.actionText, a.tone !== 'ghost' && { color: colors.onStrong }]}>{a.label}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -594,8 +595,8 @@ function StageList({
 function HeroLine({ label, value }: { label: string; value: string }) {
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-      <Text style={{ color: '#fff', opacity: 0.65, fontSize: 15 }}>{label}</Text>
-      <Text style={{ color: '#fff', fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{value}</Text>
+      <Text style={{ color: colors.onStrong, opacity: 0.65, fontSize: 15 }}>{label}</Text>
+      <Text style={{ color: colors.onStrong, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{value}</Text>
     </View>
   );
 }
@@ -613,13 +614,14 @@ const styles = StyleSheet.create({
   body: { padding: space.md, gap: space.lg, paddingBottom: 120 },
   head: { flexDirection: 'row', alignItems: 'flex-end', gap: space.md },
   ready: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.card, borderRadius: radius.lg, padding: space.md },
-  iconBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { width: 44, height: 44, borderRadius: 20, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   periods: { flexDirection: 'row', backgroundColor: colors.chip, borderRadius: radius.pill, padding: 3, alignSelf: 'flex-start' },
-  period: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: radius.pill },
-  periodOn: { backgroundColor: colors.ink },
+  period: { paddingHorizontal: 14, minHeight: 38, justifyContent: 'center', borderRadius: radius.pill },
+  periodOn: { backgroundColor: colors.strong },
   periodText: { fontSize: 13, fontWeight: '700', color: colors.sub },
-  hero: { backgroundColor: colors.ink, borderRadius: radius.lg + 6, padding: space.lg, alignItems: 'flex-start', gap: 2 },
-  funnel: { backgroundColor: colors.card, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 10, minWidth: 76, alignItems: 'center' },
+  hero: { backgroundColor: colors.strong, borderRadius: radius.lg + 6, padding: space.lg, alignItems: 'flex-start', gap: 2 },
+  funnelRow: { flexDirection: 'row', gap: 4 },
+  funnel: { flex: 1, backgroundColor: colors.card, borderRadius: radius.md, paddingHorizontal: 4, paddingVertical: 10, alignItems: 'center' },
   funnelValue: { fontSize: 18, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] },
   funnelLabel: { ...type.sub, fontSize: 12 },
   ratio: { flex: 1, backgroundColor: colors.card, borderRadius: radius.md, padding: space.sm, alignItems: 'center' },
@@ -630,13 +632,14 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingLeft: 12,
     paddingRight: 6,
-    height: 40,
+    height: 44,
     borderRadius: radius.pill,
     backgroundColor: colors.card,
     borderWidth: 1.5,
     borderColor: colors.line,
   },
-  tabOn: { backgroundColor: colors.ink, borderColor: colors.ink },
+  tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  tabOn: { backgroundColor: colors.strong, borderColor: colors.strong },
   tabText: { fontSize: 14, fontWeight: '700', color: colors.ink },
   count: { minWidth: 24, height: 24, borderRadius: 12, backgroundColor: colors.chip, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   countText: { fontSize: 12, fontWeight: '800', color: colors.ink },
@@ -644,11 +647,11 @@ const styles = StyleSheet.create({
   border: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   amount: { fontSize: 16, fontWeight: '700', color: colors.ink, fontVariant: ['tabular-nums'] },
   avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.lime, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontSize: 17, fontWeight: '800', color: colors.ink },
+  avatarText: { fontSize: 17, fontWeight: '800', color: colors.onLime },
   steps: { gap: 4, paddingLeft: 4 },
   step: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
-  action: { flex: 1, height: 42, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  actionMain: { backgroundColor: colors.ink },
+  action: { flex: 1, height: 44, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  actionMain: { backgroundColor: colors.strong },
   actionGhost: { borderWidth: 1.5, borderColor: colors.line },
   actionText: { fontSize: 14, fontWeight: '700', color: colors.ink },
   mRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, gap: 4 },

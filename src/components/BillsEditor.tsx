@@ -115,8 +115,8 @@ export function BillsEditor() {
                 }}
                 style={[styles.kind, kind === k && styles.kindOn]}
               >
-                <Ionicons name={k === 'bill' ? 'receipt-outline' : 'repeat'} size={16} color={kind === k ? '#fff' : colors.ink} />
-                <Text style={[styles.kindText, kind === k && { color: '#fff' }]}>{k === 'bill' ? 'Bill' : 'Subscription'}</Text>
+                <Ionicons name={k === 'bill' ? 'receipt-outline' : 'repeat'} size={16} color={kind === k ? colors.onStrong : colors.ink} />
+                <Text style={[styles.kindText, kind === k && { color: colors.onStrong }]}>{k === 'bill' ? 'Bill' : 'Subscription'}</Text>
               </Pressable>
             ))}
           </View>
@@ -199,7 +199,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: colors.line,
   },
-  kindOn: { backgroundColor: colors.ink, borderColor: colors.ink },
+  kindOn: { backgroundColor: colors.strong, borderColor: colors.strong },
   kindText: { fontSize: 14, fontWeight: '700', color: colors.ink },
   calWrap: { borderWidth: 1.5, borderColor: colors.line, borderRadius: radius.lg, overflow: 'hidden' },
 });

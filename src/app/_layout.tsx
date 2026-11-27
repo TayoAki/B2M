@@ -4,13 +4,14 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GoalAutopilot } from '../components/GoalAutopilot';
+import { Loading } from '../components/Loading';
 import { NotificationBridge } from '../components/NotificationBridge';
 import { StoreProvider, useStore } from '../store';
 import { colors } from '../theme';
 
 function RootStack() {
   const { state, ready } = useStore();
-  if (!ready) return <View style={styles.blank} />;
+  if (!ready) return <Loading />;
   const onboarded = state.settings.onboarded;
   return (
     <>
@@ -58,7 +59,7 @@ export default function RootLayout() {
         <View style={styles.frame}>
           <RootStack />
         </View>
-        <StatusBar style="dark" />
+        <StatusBar style="auto" />
       </StoreProvider>
     </SafeAreaProvider>
   );
@@ -66,5 +67,4 @@ export default function RootLayout() {
 
 const styles = StyleSheet.create({
   frame: { flex: 1, backgroundColor: colors.bg, width: '100%', maxWidth: 520, alignSelf: 'center' },
-  blank: { flex: 1, backgroundColor: colors.bg },
 });

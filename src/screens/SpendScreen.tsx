@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { closeRoute, RouteSheet } from '../components/RouteSheet';
+import { closeRoute, RouteSheet, useDirty } from '../components/RouteSheet';
 import { Button, Field, Label } from '../components/ui';
 import { addDays, parseCents, startOfDay, uid } from '../lib/budget';
 import { CHANNEL_SUGGESTIONS, channelKey } from '../lib/business';
@@ -32,8 +32,11 @@ export function SpendScreen() {
     closeRoute();
   };
 
+  const dirty = useDirty([custom, amount, note]);
+
   return (
     <RouteSheet
+      dirty={dirty}
       title="Log marketing spend"
       footer={<Button testID="save-spend" title="Log spend" disabled={!finalChannel || parseCents(amount) <= 0} onPress={save} />}
     >
@@ -59,7 +62,7 @@ export function SpendScreen() {
                 }}
                 style={[styles.chip, on && styles.chipOn]}
               >
-                <Text style={[styles.chipText, on && { color: '#fff' }]}>{c}</Text>
+                <Text style={[styles.chipText, on && { color: colors.onStrong }]}>{c}</Text>
               </Pressable>
             );
           })}
@@ -78,7 +81,7 @@ export function SpendScreen() {
             }}
             style={[styles.day, daysAgo === i && styles.dayOn]}
           >
-            <Text style={[styles.dayText, daysAgo === i && { color: '#fff' }]}>{d}</Text>
+            <Text style={[styles.dayText, daysAgo === i && { color: colors.onStrong }]}>{d}</Text>
           </Pressable>
         ))}
       </View>
@@ -90,10 +93,10 @@ export function SpendScreen() {
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { paddingHorizontal: 14, height: 38, borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, justifyContent: 'center' },
-  chipOn: { backgroundColor: colors.ink, borderColor: colors.ink },
+  chipOn: { backgroundColor: colors.strong, borderColor: colors.strong },
   chipText: { fontSize: 14, fontWeight: '600', color: colors.ink },
   days: { flexDirection: 'row', backgroundColor: colors.chip, borderRadius: radius.pill, padding: 3, alignSelf: 'flex-start' },
   day: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: radius.pill },
-  dayOn: { backgroundColor: colors.ink },
+  dayOn: { backgroundColor: colors.strong },
   dayText: { fontSize: 13, fontWeight: '700', color: colors.sub },
 });

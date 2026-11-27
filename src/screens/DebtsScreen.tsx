@@ -44,6 +44,7 @@ export function DebtsScreen() {
   return (
     <RouteSheet title="Debts">
       <MascotSays
+        compact
         mood={high.length ? 'worried' : debts.length ? 'happy' : 'wave'}
         message={
           debts.length === 0
@@ -73,8 +74,8 @@ export function DebtsScreen() {
             <Pressable testID={`debt-${d.name}`} accessibilityRole="button" onPress={() => setOpen(isOpen ? null : d.id)}>
               <Card style={{ gap: space.sm }}>
                 <View style={styles.row}>
-                  <View style={[styles.rank, i === 0 && { backgroundColor: colors.ink }]}>
-                    <Text style={[styles.rankText, i === 0 && { color: '#fff' }]}>{i + 1}</Text>
+                  <View style={[styles.rank, i === 0 && { backgroundColor: colors.strong }]}>
+                    <Text style={[styles.rankText, i === 0 && { color: colors.onStrong }]}>{i + 1}</Text>
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={[type.body, { fontWeight: '700' }]}>{d.name}</Text>

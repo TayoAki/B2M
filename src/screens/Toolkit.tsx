@@ -20,6 +20,7 @@ export function Toolkit() {
   const give = givingYear(state);
   const base = baseline(state);
   const credit = state.tools.credit;
+  const subs = state.bills.filter((b) => b.kind === 'subscription');
   const tools: { href: Href; icon: IconName; title: string; status: string; id: string }[] = [
     { id: 'year', href: '/year', icon: 'map-outline', title: 'Your year', status: y ? `Month ${y.month} · ${y.done} of ${y.total} steps` : 'A 12-month plan, one step at a time' },
     { id: 'split', href: '/split', icon: 'pie-chart-outline', title: 'Money plan', status: s.investCents ? `${money(s.investCents)} invested each paycheck` : '55 / 20 / 15 / 10' },
@@ -29,6 +30,8 @@ export function Toolkit() {
     { id: 'credit', href: '/credit', icon: 'speedometer-outline', title: 'Credit habits', status: credit.scores.length ? `Score ${credit.scores[credit.scores.length - 1].score}` : credit.limitCents ? `${Math.round(utilization(state) * 100)}% of limits used` : 'Five habits that move your score' },
     { id: 'giving', href: '/giving', icon: 'gift-outline', title: 'Sharing', status: give.limit ? `${money(Math.max(0, give.left))} left to give this year` : 'Set a giving limit' },
     { id: 'windfall', href: '/windfall', icon: 'cash-outline', title: 'Windfall plan', status: 'Bonus or refund? Give it a job first' },
+    { id: 'checkin', href: '/checkin', icon: 'calendar-outline', title: 'Weekly check-in', status: 'Thirty seconds to look back' },
+    { id: 'audit', href: '/audit', icon: 'cut-outline', title: 'Subscription check', status: subs.length ? `${subs.length} ${subs.length === 1 ? 'subscription' : 'subscriptions'}` : 'Nothing to check yet' },
     { id: 'wait', href: '/wait', icon: 'hourglass-outline', title: 'Waiting list', status: `${state.wishlist.filter((w) => w.status === 'waiting').length} waiting` },
   ];
   return (

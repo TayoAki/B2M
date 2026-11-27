@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { closeRoute, RouteSheet } from '../components/RouteSheet';
+import { closeRoute, RouteSheet, useDirty } from '../components/RouteSheet';
 import { Button, Card, Confirm, Field, Label } from '../components/ui';
 import { centsToInput, fmt, parseCents, shortDate, uid } from '../lib/budget';
 import { CHANNEL_SUGGESTIONS, channelKey, Customer, CustomerStage, FREE_SOURCES, lifetimeValue, MoneyEntry, moveCustomer } from '../lib/business';
@@ -34,6 +34,7 @@ export function LeadScreen() {
   const [cost, setCost] = useState('');
   const [refund, setRefund] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const dirty = useDirty([name, contact, source, value, notes, payment, cost, refund]);
 
   if (!b) {
     return (
@@ -82,6 +83,7 @@ export function LeadScreen() {
 
   return (
     <RouteSheet
+      dirty={dirty}
       title={cur ? cur.name : 'New lead'}
       footer={<Button testID="save-lead" title={cur ? 'Save' : 'Add lead'} disabled={!name.trim()} onPress={save} />}
     >
@@ -109,7 +111,7 @@ export function LeadScreen() {
                     }}
                     style={[styles.stage, on && styles.stageOn]}
                   >
-                    <Text style={[styles.stageText, on && { color: '#fff' }]} numberOfLines={1}>
+                    <Text style={[styles.stageText, on && { color: colors.onAccent }]} numberOfLines={1}>
                       {s.label}
                     </Text>
                   </Pressable>
@@ -142,7 +144,7 @@ export function LeadScreen() {
               }}
               style={[styles.chip, source === s && styles.chipOn]}
             >
-              <Text style={[styles.chipText, source === s && { color: '#fff' }]}>{s}</Text>
+              <Text style={[styles.chipText, source === s && { color: colors.onStrong }]}>{s}</Text>
             </Pressable>
           ))}
         </View>
@@ -265,7 +267,7 @@ function Box({ label, value }: { label: string; value: string }) {
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { paddingHorizontal: 14, height: 38, borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, justifyContent: 'center' },
-  chipOn: { backgroundColor: colors.ink, borderColor: colors.ink },
+  chipOn: { backgroundColor: colors.strong, borderColor: colors.strong },
   chipText: { fontSize: 14, fontWeight: '600', color: colors.ink },
   track: { flexDirection: 'row', gap: 4 },
   stage: { flex: 1, height: 34, borderRadius: 8, backgroundColor: colors.chip, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },

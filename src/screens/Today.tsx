@@ -10,7 +10,7 @@ import { Button, Card, EmptyState, IconCircle, Label, Money } from '../component
 import { computeBudget, diffDays, fmt, longDate, paidToYou, shortDate, startOfDay, weekSummary } from '../lib/budget';
 import { goalProgress } from '../lib/goal';
 import { yearProgress } from '../lib/tools';
-import { streakInfo } from '../lib/streak';
+import { dayKey, streakInfo } from '../lib/streak';
 import { haptic } from '../lib/haptics';
 import { StreakPill } from '../components/Streak';
 import { useStore } from '../store';
@@ -24,7 +24,7 @@ const POKES = [
 ];
 
 export function Today() {
-  const { state, pulse, logNoSpend, decideRollover } = useStore();
+  const { state, pulse, logNoSpend, decideRollover, updateSettings } = useStore();
   const { settings, bills, expenses } = state;
   const now = new Date();
   const b = computeBudget(state, now);
@@ -64,6 +64,18 @@ export function Today() {
   ].filter(Boolean);
   const roll = state.rollovers[String(b.prevStart.getTime())];
   const offerRollover = b.prevLeft >= 500 && !roll;
+  // A leftover is only real if spending was logged. Count the days you showed up last paycheck.
+  const prevFrom = Math.max(b.prevStart.getTime(), startOfDay(settings.startedAt || now.getTime()).getTime());
+  const prevDays = Math.max(1, diffDays(new Date(prevFrom), b.start));
+  const loggedDays = state.streak.days.filter((k) => k >= dayKey(prevFrom) && k < dayKey(b.start)).length;
+  const [trustLeftover, setTrustLeftover] = useState(false);
+  const askLogged = offerRollover && !trustLeftover && loggedDays / prevDays < 0.5;
+  const [showAll, setShowAll] = useState(false);
+  const snoozed = settings.snoozed ?? {};
+  const snooze = (key: string) => {
+    haptic.select();
+    updateSettings({ snoozed: { ...snoozed, [key]: now.getTime() + 3 * 86400000 } });
+  };
   const lowLeft = !over && b.allowanceToday > 0 && b.leftToday / b.allowanceToday < 0.25;
   const mood: Mood = short ? 'worried' : b.leftCycle < 0 || over ? 'over' : flash ? 'cheer' : lowLeft ? 'worried' : 'happy';
   const message =
@@ -79,7 +91,7 @@ export function Today() {
           : lowLeft
             ? `Nearly at today's number. ${money(b.leftToday)} left.`
             : `Looking good. ${money(b.leftToday)} left for today.`);
-  const hero = over ? colors.coral : colors.lime;
+  const hero = over ? colors.coralBright : colors.lime;
   const ringValue = over ? b.allowanceToday : Math.max(0, b.leftToday);
 
   const upcoming = b.due.filter((d) => d.date.getTime() >= todayStart);
@@ -93,6 +105,67 @@ export function Today() {
   const year = yearProgress(state, now);
   const streak = streakInfo(state.streak, now);
   const adjust = state.goal?.lastAdjust && !state.goal.lastAdjust.seen ? state.goal.lastAdjust : null;
+
+  type Suggestion = { key: string; testID: string; icon: NudgeIcon; title: string; body: string; onPress: () => void };
+  const all: (Suggestion | false)[] = [
+    !!adjust && {
+      key: `adjust-${adjust.ts}`,
+      testID: 'nudge-adjust',
+      icon: 'flag-outline',
+      title: 'Payday adjustment',
+      body: `To keep your goal on track, paid to you first went from ${money(adjust.from)} to ${money(adjust.to)} a paycheck.`,
+      onPress: () => router.push('/goal'),
+    },
+    readyToDecide.length > 0 && {
+      key: 'wait-ready',
+      testID: 'nudge-wait',
+      icon: 'hourglass-outline',
+      title: 'Ready to decide',
+      body: `${readyToDecide.length} ${readyToDecide.length === 1 ? 'thing has' : 'things have'} waited long enough. Still want ${readyToDecide.length === 1 ? 'it' : 'them'}?`,
+      onPress: () => router.push('/wait'),
+    },
+    weekend && !week.done && {
+      key: `checkin-${dayKey(b.start)}`,
+      testID: 'nudge-checkin',
+      icon: 'calendar',
+      title: 'Your weekly check-in',
+      body: `Thirty seconds to look back at the week.${week.streak ? ` Keep your ${week.streak}-week streak.` : ''}`,
+      onPress: () => router.push('/checkin'),
+    },
+    !state.notify.asked && {
+      key: 'remind',
+      testID: 'nudge-remind',
+      icon: 'notifications-outline',
+      title: 'Protect your streak',
+      body: 'Let Nia remind you at night if you have not logged.',
+      onPress: () => router.push('/remind'),
+    },
+    staleSubs.length > 0 && {
+      key: 'audit',
+      testID: 'nudge-audit',
+      icon: 'cut-outline',
+      title: 'Check your subscriptions',
+      body: `${subs.length} ${subs.length === 1 ? 'subscription' : 'subscriptions'}, ${money(subs.reduce((t, x) => t + x.amountCents, 0) * 12)} a year. Still using them all?`,
+      onPress: () => router.push('/audit'),
+    },
+    !!year?.nextTask && {
+      key: `year-${year.month}`,
+      testID: 'nudge-year',
+      icon: 'map-outline',
+      title: `Month ${year.month} of your year`,
+      body: `${year.current.title}. Next: ${year.nextTask.title.toLowerCase()}.`,
+      onPress: () => router.push('/year'),
+    },
+    waiting.length > 0 && readyToDecide.length === 0 && {
+      key: 'wait',
+      testID: 'nudge-wait',
+      icon: 'hourglass-outline',
+      title: 'Waiting list',
+      body: `${waiting.length} ${waiting.length === 1 ? 'thing' : 'things'} cooling off, ${money(waiting.reduce((t, w) => t + w.amountCents, 0))} in all.`,
+      onPress: () => router.push('/wait'),
+    },
+  ];
+  const suggestions = all.filter((x): x is Suggestion => !!x && !((snoozed[x.key] ?? 0) > now.getTime()));
 
   return (
     <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
@@ -119,12 +192,16 @@ export function Today() {
           total={Math.max(1, b.allowanceToday)}
           segments={[{ value: ringValue, color: hero }]}
         >
-          <Text style={[type.label, { color: hero }]}>{short ? 'Short this paycheck' : over ? 'Over today' : 'Left today'}</Text>
+          <Text style={[type.label, { color: hero }]} maxFontSizeMultiplier={1.3}>{short ? 'Short this paycheck' : over ? 'Over budget today' : 'Left today'}</Text>
           <View testID="left-today">
-            <Money cents={shownLeft} currency={settings.currency} size={50} color="#fff" />
+            <Money cents={shownLeft} currency={settings.currency} size={50} color={colors.onStrong} />
           </View>
-          <Text style={styles.heroSub}>
-            {short ? `bills ${fmt(b.billsTotal, settings.currency, { trim: true })}` : `of ${fmt(Math.max(0, b.allowanceToday), settings.currency, { trim: true })}`}
+          <Text style={styles.heroSub} maxFontSizeMultiplier={1.3}>
+            {short
+              ? `bills are ${money(b.billsTotal)}`
+              : over
+                ? `today's number was ${money(Math.max(0, b.allowanceToday))}`
+                : `left of ${money(Math.max(0, b.allowanceToday))}`}
           </Text>
         </Ring>
         <View style={[styles.pill, { backgroundColor: over ? 'rgba(232,84,62,0.22)' : 'rgba(200,241,105,0.16)' }]}>
@@ -158,8 +235,19 @@ export function Today() {
         </View>
       </FadeInUp>
 
-      {offerRollover ? (
-        <Card style={{ gap: space.sm, backgroundColor: colors.greenSoft }}>
+      {askLogged ? (
+        <Card testID="roll-ask" style={{ gap: space.sm }}>
+          <Text style={[type.body, { fontWeight: '800' }]}>Did you log everything last paycheck?</Text>
+          <Text style={type.sub}>
+            It shows {money(b.prevLeft)} left, but you only logged on {loggedDays} of {prevDays} days. If some spending is missing, that money is already gone.
+          </Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            <Button testID="roll-yes" title="Yes, it's all there" style={styles.rollBtn} onPress={() => { haptic.press(); setTrustLeftover(true); }} />
+            <Button testID="roll-missed" title="No, I missed some" variant="ghost" style={styles.rollBtn} onPress={() => { decideRollover(b.prevStart.getTime(), 'keep', 0); haptic.press(); }} />
+          </View>
+        </Card>
+      ) : offerRollover ? (
+        <Card testID="roll-card" style={{ gap: space.sm, backgroundColor: colors.greenSoft }}>
           <Text style={[type.body, { fontWeight: '800' }]}>Last paycheck ended with {money(b.prevLeft)} left</Text>
           <Text style={type.sub}>Nice. Give it a job before it disappears into everyday spending.</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -169,16 +257,16 @@ export function Today() {
             <Button testID="roll-cushion" title="Emergency fund" variant={state.goal ? 'ghost' : 'primary'} style={styles.rollBtn} onPress={() => { decideRollover(b.prevStart.getTime(), 'cushion', b.prevLeft); haptic.success(); }} />
             <Button testID="roll-spend" title="Spend it this paycheck" variant="ghost" style={styles.rollBtn} onPress={() => { decideRollover(b.prevStart.getTime(), 'spend', b.prevLeft); haptic.press(); }} />
           </View>
-          <Text testID="roll-keep" onPress={() => decideRollover(b.prevStart.getTime(), 'keep', b.prevLeft)} style={[type.sub, { fontSize: 13, textAlign: 'center' }]}>
-            Not now
-          </Text>
+          <Pressable testID="roll-keep" accessibilityRole="button" onPress={() => decideRollover(b.prevStart.getTime(), 'keep', b.prevLeft)} style={styles.textBtn}>
+            <Text style={[type.sub, { fontSize: 14, fontWeight: '600' }]}>Not now</Text>
+          </Pressable>
         </Card>
       ) : null}
 
       <FadeInUp delay={90} style={{ gap: space.sm }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <Label>{"Today's spending"}</Label>
-          <Pressable testID="see-history" accessibilityRole="button" accessibilityLabel="See all spending" onPress={() => router.push('/history')} hitSlop={10}>
+          <Pressable testID="see-history" accessibilityRole="button" accessibilityLabel="See all spending" onPress={() => router.push('/history')} style={styles.seeAllBtn}>
             <Text style={styles.seeAll}>See all</Text>
           </Pressable>
         </View>
@@ -219,105 +307,45 @@ export function Today() {
         </Card>
       </FadeInUp>
 
-      <FadeInUp delay={120}>
+      <FadeInUp delay={120} style={styles.tiles}>
         <GoalCard />
-      </FadeInUp>
-
-      <FadeInUp delay={140}>
         <Pressable
           testID="pay-first"
           accessibilityRole="button"
-          accessibilityLabel="Pay yourself first"
+          accessibilityLabel={`Paid to you first, ${paid.perCheck > 0 ? `${money(paid.perCheck)} this paycheck` : 'nothing yet'}`}
           onPress={() => router.push('/plan')}
-          style={({ pressed }) => [styles.payFirst, pressed && { opacity: 0.85 }]}
+          style={({ pressed }) => [styles.tile, { backgroundColor: colors.lime }, pressed && { opacity: 0.85 }]}
         >
-          <View style={styles.payIcon}>
-            <Ionicons name="shield-checkmark" size={22} color={colors.ink} />
+          <View style={styles.tileHead}>
+            <Ionicons name="shield-checkmark" size={18} color={colors.onLime} />
+            <Text style={[styles.tileLabel, { color: colors.onLime }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>Paid to you</Text>
           </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[type.label, { color: colors.ink }]}>Paid to you first</Text>
-            {paid.perCheck > 0 ? (
-              <>
-                <Text style={styles.payValue}>{money(paid.perCheck)} this paycheck</Text>
-                <Text style={styles.paySub}>
-                  {settings.investCents > 0
-                    ? `${money(settings.savingsCents)} saved · ${money(settings.investCents)} invested`
-                    : `${money(paid.total)} set aside over ${paid.checks} ${paid.checks === 1 ? 'paycheck' : 'paychecks'}`}
-                  {settings.shareCents > 0 ? ` · ${money(Math.max(0, b.sharingLeft))} left to share` : ''}
-                </Text>
-              </>
-            ) : (
-              <>
-                <Text style={styles.payValue}>Nothing yet</Text>
-                <Text style={styles.paySub}>Set aside even a little from every paycheck, before anything else.</Text>
-              </>
-            )}
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={colors.ink} />
+          <Text style={[styles.tileValue, { color: colors.onLime }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.3}>
+            {paid.perCheck > 0 ? money(paid.perCheck) : 'Nothing yet'}
+          </Text>
+          <Text style={[styles.tileSub, { color: colors.onLime }]} numberOfLines={2} maxFontSizeMultiplier={1.3}>
+            {paid.perCheck > 0
+              ? settings.shareCents > 0
+                ? `each paycheck · ${money(Math.max(0, b.sharingLeft))} left to share`
+                : `each paycheck · ${money(paid.total)} so far`
+              : 'Set some aside before anything else'}
+          </Text>
         </Pressable>
       </FadeInUp>
 
-      {(weekend && !week.done) || staleSubs.length > 0 || waiting.length > 0 || !!year?.nextTask || !state.notify.asked || !!adjust ? (
+      {suggestions.length ? (
         <View style={{ gap: space.sm }}>
-          <Label>For you</Label>
-          {weekend && !week.done ? (
-            <Nudge
-              testID="nudge-checkin"
-              icon="calendar"
-              title="Your Friday check-in"
-              body={`Thirty seconds to look back at the week.${week.streak ? ` Keep your ${week.streak}-week streak.` : ''}`}
-              onPress={() => router.push('/checkin')}
-            />
-          ) : null}
-          {staleSubs.length > 0 ? (
-            <Nudge
-              testID="nudge-audit"
-              icon="cut-outline"
-              title="Check your subscriptions"
-              body={`${subs.length} ${subs.length === 1 ? 'subscription' : 'subscriptions'}, ${money(subs.reduce((t, x) => t + x.amountCents, 0) * 12)} a year. Still using them all?`}
-              onPress={() => router.push('/audit')}
-            />
-          ) : null}
-          {adjust ? (
-            <Nudge
-              testID="nudge-adjust"
-              icon="flag-outline"
-              title="Payday adjustment"
-              body={`To keep your goal on track, paid to you first went from ${money(adjust.from)} to ${money(adjust.to)} a paycheck.`}
-              onPress={() => router.push('/goal')}
-            />
-          ) : null}
-          {!state.notify.asked ? (
-            <Nudge
-              testID="nudge-remind"
-              icon="notifications-outline"
-              title="Protect your streak"
-              body="Let Nia remind you at night if you have not logged."
-              onPress={() => router.push('/remind')}
-            />
-          ) : null}
-          {year?.nextTask ? (
-            <Nudge
-              testID="nudge-year"
-              icon="map-outline"
-              title={`Month ${year.month} of your year`}
-              body={`${year.current.title}. Next: ${year.nextTask.title.toLowerCase()}.`}
-              onPress={() => router.push('/year')}
-            />
-          ) : null}
-          {waiting.length > 0 ? (
-            <Nudge
-              testID="nudge-wait"
-              icon="hourglass-outline"
-              title={readyToDecide.length ? 'Ready to decide' : 'Waiting list'}
-              body={
-                readyToDecide.length
-                  ? `${readyToDecide.length} ${readyToDecide.length === 1 ? 'thing has' : 'things have'} waited long enough. Still want ${readyToDecide.length === 1 ? 'it' : 'them'}?`
-                  : `${waiting.length} ${waiting.length === 1 ? 'thing' : 'things'} cooling off, ${money(waiting.reduce((t, w) => t + w.amountCents, 0))} in all.`
-              }
-              onPress={() => router.push('/wait')}
-            />
-          ) : null}
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Label>For you</Label>
+            {suggestions.length > 1 ? (
+              <Pressable testID="see-suggestions" accessibilityRole="button" onPress={() => { haptic.select(); setShowAll((v) => !v); }} style={styles.seeAllBtn}>
+                <Text style={styles.seeAll}>{showAll ? 'Show less' : `See all (${suggestions.length})`}</Text>
+              </Pressable>
+            ) : null}
+          </View>
+          {(showAll ? suggestions : suggestions.slice(0, 1)).map(({ key, ...n }) => (
+            <Nudge key={key} {...n} onDismiss={() => snooze(key)} />
+          ))}
         </View>
       ) : null}
 
@@ -358,80 +386,97 @@ function GoalCard() {
   const money = (c: number) => fmt(c, state.settings.currency, { trim: true });
   if (!p) {
     return (
-      <Pressable testID="goal-card" accessibilityRole="button" accessibilityLabel="Set a goal" onPress={() => router.push('/goal')} style={styles.goalEmpty}>
-        <IconCircle icon="flag-outline" size={44} />
-        <View style={{ flex: 1 }}>
-          <Text style={[type.body, { fontWeight: '700' }]}>Set a goal</Text>
-          <Text style={type.sub}>Save {money(2000000)} or make {money(2000000)}. Leftover maps out each paycheck.</Text>
+      <Pressable testID="goal-card" accessibilityRole="button" accessibilityLabel="Set a goal" onPress={() => router.push('/goal')} style={({ pressed }) => [styles.tile, pressed && { opacity: 0.85 }]}>
+        <View style={styles.tileHead}>
+          <Ionicons name="flag-outline" size={18} color={colors.accent} />
+          <Text style={styles.tileLabel} numberOfLines={1} maxFontSizeMultiplier={1.3}>Goal</Text>
         </View>
-        <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+        <Text style={styles.tileValue} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.3}>Set a goal</Text>
+        <Text style={styles.tileSub} numberOfLines={2} maxFontSizeMultiplier={1.3}>Save or make {money(2000000)}</Text>
       </Pressable>
     );
   }
   const g = p.goal;
   return (
-    <Pressable testID="goal-card" accessibilityRole="button" accessibilityLabel="Your goal" onPress={() => router.push('/goal')} style={styles.goal}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+    <Pressable
+      testID="goal-card"
+      accessibilityRole="button"
+      accessibilityLabel={`Goal: ${g.kind === 'save' ? 'save' : 'make'} ${money(g.targetCents)}, ${Math.round(p.pct * 100)}% there`}
+      onPress={() => router.push('/goal')}
+      style={({ pressed }) => [styles.tile, pressed && { opacity: 0.85 }]}
+    >
+      <View style={styles.tileHead}>
         <Ionicons name={g.kind === 'save' ? 'flag' : 'trending-up'} size={18} color={colors.accent} />
-        <Text style={[type.label, { flex: 1, color: colors.ink }]}>
-          {g.kind === 'save' ? 'Save' : 'Make'} {money(g.targetCents)} by {shortDate(new Date(g.deadline))}
+        <Text style={styles.tileLabel} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+          {g.kind === 'save' ? 'Save' : 'Make'} {money(g.targetCents)}
         </Text>
-        <Ionicons name="chevron-forward" size={18} color={colors.faint} />
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-        <Text style={styles.goalValue}>{money(p.total)}</Text>
-        <Text style={type.sub}>{Math.round(p.pct * 100)}% there</Text>
-      </View>
+      <Text style={styles.tileValue} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.3}>{money(p.total)}</Text>
       <View style={styles.goalTrack}>
         <View style={[styles.goalFill, { width: `${Math.max(2, p.pct * 100)}%` }]} />
       </View>
-      <Text style={[type.sub, { fontSize: 13 }, !p.onTrack && { color: colors.coral }]}>
+      <Text style={[styles.tileSub, !p.onTrack && !p.done && { color: colors.coral }]} numberOfLines={2} maxFontSizeMultiplier={1.3}>
         {p.done
           ? 'Goal reached!'
           : p.expired
-            ? 'The date has passed. Extend it or close it.'
-          : `${p.onTrack ? 'On track' : 'Behind'} · ${g.kind === 'save' ? `${money(p.perPaycheck)} a paycheck` : `${money(p.perMonth)} profit a month`} to finish on time`}
+            ? 'The date has passed'
+            : `${p.onTrack ? 'On track' : 'Behind'} · by ${shortDate(new Date(g.deadline))}`}
       </Text>
     </Pressable>
   );
 }
+
+type NudgeIcon = React.ComponentProps<typeof Ionicons>['name'];
 
 function Nudge({
   icon,
   title,
   body,
   onPress,
+  onDismiss,
   testID,
 }: {
-  icon: React.ComponentProps<typeof Ionicons>['name'];
+  icon: NudgeIcon;
   title: string;
   body: string;
   onPress: () => void;
+  onDismiss: () => void;
   testID?: string;
 }) {
   return (
-    <Pressable
-      testID={testID}
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      onPress={onPress}
-      style={({ pressed }) => [styles.nudge, pressed && { opacity: 0.7 }]}
-    >
-      <IconCircle icon={icon} size={44} />
-      <View style={{ flex: 1 }}>
-        <Text style={[type.body, { fontWeight: '700' }]}>{title}</Text>
-        <Text style={[type.sub, { marginTop: 2 }]}>{body}</Text>
-      </View>
-      <Ionicons name="chevron-forward" size={18} color={colors.faint} />
-    </Pressable>
+    <View style={styles.nudge}>
+      <Pressable
+        testID={testID}
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        accessibilityHint={body}
+        onPress={onPress}
+        style={({ pressed }) => [styles.nudgeMain, pressed && { opacity: 0.7 }]}
+      >
+        <IconCircle icon={icon} size={44} />
+        <View style={{ flex: 1 }}>
+          <Text style={[type.body, { fontWeight: '700' }]}>{title}</Text>
+          <Text style={[type.sub, { marginTop: 2 }]}>{body}</Text>
+        </View>
+      </Pressable>
+      <Pressable
+        testID={testID ? `${testID}-dismiss` : undefined}
+        accessibilityRole="button"
+        accessibilityLabel={`Not now: ${title}`}
+        onPress={onDismiss}
+        style={styles.dismiss}
+      >
+        <Ionicons name="close" size={20} color={colors.faint} />
+      </Pressable>
+    </View>
   );
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <View style={{ flex: 1, alignItems: 'center' }}>
-      <Text style={styles.statValue}>{value}</Text>
-      <Text style={styles.statLabel}>{label}</Text>
+      <Text style={styles.statValue} maxFontSizeMultiplier={1.3} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+      <Text style={styles.statLabel} maxFontSizeMultiplier={1.3}>{label}</Text>
     </View>
   );
 }
@@ -439,7 +484,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 const styles = StyleSheet.create({
   body: { padding: space.md, gap: space.lg, paddingBottom: 120 },
   hero: {
-    backgroundColor: colors.ink,
+    backgroundColor: colors.strong,
     borderRadius: radius.lg + 6,
     alignItems: 'center',
     paddingTop: space.lg,
@@ -447,7 +492,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     gap: space.md,
   },
-  heroSub: { color: '#fff', opacity: 0.6, fontSize: 14, marginTop: 2 },
+  heroSub: { color: colors.onStrong, opacity: 0.6, fontSize: 14, marginTop: 2 },
   pill: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.pill },
   pillText: { fontSize: 13, fontWeight: '700', textAlign: 'center' },
   stats: {
@@ -459,30 +504,26 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   divider: { width: 1, backgroundColor: 'rgba(255,255,255,0.12)' },
-  statValue: { color: '#fff', fontSize: 17, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  statLabel: { color: '#fff', opacity: 0.55, fontSize: 12, marginTop: 2 },
+  statValue: { color: colors.onStrong, fontSize: 17, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  statLabel: { color: colors.onStrong, opacity: 0.55, fontSize: 12, marginTop: 2 },
   billRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 12 },
   border: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   billAmount: { fontSize: 17, fontWeight: '700', color: colors.ink, fontVariant: ['tabular-nums'] },
-  note: { color: '#fff', opacity: 0.6, fontSize: 12, textAlign: 'center' },
+  note: { color: colors.onStrong, opacity: 0.6, fontSize: 12, textAlign: 'center' },
   rollBtn: { height: 44, paddingHorizontal: 16 },
   seeAll: { fontSize: 14, fontWeight: '700', color: colors.accent },
-  goal: { backgroundColor: colors.card, borderRadius: radius.lg, padding: space.md, gap: 8 },
-  goalEmpty: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.card, borderRadius: radius.lg, padding: space.md },
-  goalValue: { fontSize: 26, fontWeight: '800', color: colors.ink, letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
+  seeAllBtn: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end', marginVertical: -10 },
+  textBtn: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  tiles: { flexDirection: 'row', gap: space.sm },
+  tile: { flex: 1, backgroundColor: colors.card, borderRadius: radius.lg, padding: space.md, gap: 6, minHeight: 132 },
+  tileHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  tileLabel: { ...type.label, color: colors.ink, flex: 1 },
+  tileValue: { fontSize: 22, fontWeight: '800', color: colors.ink, letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
+  tileSub: { fontSize: 13, color: colors.sub, lineHeight: 17 },
   goalTrack: { height: 8, borderRadius: 4, backgroundColor: colors.chip, overflow: 'hidden' },
   goalFill: { height: 8, borderRadius: 4, backgroundColor: colors.accent },
-  payFirst: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    backgroundColor: colors.lime,
-    borderRadius: radius.lg,
-    padding: space.md,
-  },
-  payIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.55)', alignItems: 'center', justifyContent: 'center' },
-  payValue: { fontSize: 18, fontWeight: '800', color: colors.ink, marginTop: 2 },
-  paySub: { fontSize: 13, color: colors.ink, opacity: 0.75, marginTop: 2 },
-  nudge: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.card, borderRadius: radius.lg, padding: space.md },
+  nudge: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderRadius: radius.lg },
+  nudgeMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, paddingRight: 0 },
+  dismiss: { width: 48, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   cycle: { ...type.sub, fontSize: 13, textAlign: 'center' },
 });

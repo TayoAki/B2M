@@ -95,6 +95,7 @@ export function WindfallScreen() {
       }
     >
       <MascotSays
+        compact
         mood={done ? 'cheer' : 'happy'}
         bounceKey={bounce}
         message={
@@ -188,7 +189,7 @@ function Toggle({ on, onPress, label, testID }: { on: boolean; onPress: () => vo
 }
 
 const styles = StyleSheet.create({
-  pause: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: '#FDF1C7' },
+  pause: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.warmSoft },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 12 },
   border: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   icon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.chip, alignItems: 'center', justifyContent: 'center' },

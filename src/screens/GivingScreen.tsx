@@ -48,6 +48,7 @@ export function GivingScreen() {
   return (
     <RouteSheet title="Sharing">
       <MascotSays
+        compact
         mood={y.left < 0 ? 'worried' : 'happy'}
         message={
           flash ??
@@ -174,8 +175,8 @@ export function GivingScreen() {
 
 const styles = StyleSheet.create({
   toggle: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: 4 },
-  avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#F6E7C4', alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontSize: 17, fontWeight: '800', color: '#8A5A1A' },
+  avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.warmSoft, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { fontSize: 17, fontWeight: '800', color: colors.warm },
   amount: { fontSize: 17, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] },
   pill: { borderRadius: radius.pill },
 });

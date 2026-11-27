@@ -106,7 +106,7 @@ export function ReminderAsk({ onDone }: { onDone: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  phone: { backgroundColor: colors.ink, borderRadius: radius.lg + 6, padding: space.md, paddingVertical: space.xl },
+  phone: { backgroundColor: colors.strong, borderRadius: radius.lg + 6, padding: space.md, paddingVertical: space.xl },
   banner: { flexDirection: 'row', gap: space.sm, backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: radius.md + 2, padding: space.sm + 2 },
   icon: { width: 38, height: 38, borderRadius: 9 },
   app: { fontSize: 11, fontWeight: '600', color: colors.sub },

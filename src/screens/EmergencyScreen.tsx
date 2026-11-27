@@ -23,6 +23,7 @@ export function EmergencyScreen() {
   return (
     <RouteSheet title="Emergency fund">
       <MascotSays
+        compact
         mood={e.months >= 6 ? 'cheer' : e.months >= 1 ? 'happy' : 'worried'}
         bounceKey={bounce}
         message={
@@ -51,7 +52,7 @@ export function EmergencyScreen() {
           {e.milestones.map((m, i) => (
             <View key={m.months} style={[styles.row, i < 2 && styles.border]}>
               <View style={[styles.medal, m.reached && { backgroundColor: colors.lime }]}>
-                <Ionicons name={m.reached ? 'trophy' : 'lock-closed-outline'} size={18} color={colors.ink} />
+                <Ionicons name={m.reached ? 'trophy' : 'lock-closed-outline'} size={18} color={m.reached ? colors.onLime : colors.ink} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[type.body, { fontWeight: '700' }]}>

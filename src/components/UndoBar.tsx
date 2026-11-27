@@ -61,11 +61,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: colors.ink,
+    backgroundColor: colors.strong,
     borderRadius: radius.md,
     paddingHorizontal: space.md,
     paddingVertical: 14,
   },
-  text: { color: '#fff', fontSize: 15, fontWeight: '600' },
+  text: { color: colors.onStrong, fontSize: 15, fontWeight: '600' },
   undo: { color: colors.lime, fontSize: 15, fontWeight: '800' },
 });

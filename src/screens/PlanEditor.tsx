@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Switch, Text, View } from 'react-native';
 import { OtherIncomeEditor } from '../components/OtherIncomeEditor';
 import { CurrencyPicker, PaySchedulePicker } from '../components/PlanFields';
-import { closeRoute, RouteSheet } from '../components/RouteSheet';
+import { closeRoute, RouteSheet, useDirty } from '../components/RouteSheet';
 import { Button, Field } from '../components/ui';
 import { centsToInput, parseCents } from '../lib/budget';
 import { haptic } from '../lib/haptics';
@@ -36,8 +36,11 @@ export function PlanEditor() {
     closeRoute();
   };
 
+  const dirty = useDirty([income, savings, invest, share, cushion, pay, currency, smooth]);
+
   return (
     <RouteSheet
+      dirty={dirty}
       title="Paycheck and payday"
       footer={<Button testID="save-plan" title="Save" onPress={save} disabled={parseCents(income) <= 0} />}
     >

@@ -62,7 +62,7 @@ export function WaitList() {
 
   return (
     <RouteSheet title="Waiting list">
-      <MascotSays mood={flash || saved > 0 ? 'cheer' : 'happy'} message={message} bounceKey={bounce} />
+      <MascotSays compact mood={flash || saved > 0 ? 'cheer' : 'happy'} message={message} bounceKey={bounce} />
 
       <View style={{ flexDirection: 'row', gap: space.sm }}>
         <Card style={styles.stat}>
@@ -94,8 +94,8 @@ export function WaitList() {
               }}
               style={[styles.chip, hours === h && styles.chipOn]}
             >
-              <Ionicons name="hourglass-outline" size={15} color={hours === h ? '#fff' : colors.ink} />
-              <Text style={[styles.chipText, hours === h && { color: '#fff' }]}>Wait {h} hours</Text>
+              <Ionicons name="hourglass-outline" size={15} color={hours === h ? colors.onStrong : colors.ink} />
+              <Text style={[styles.chipText, hours === h && { color: colors.onStrong }]}>Wait {h} hours</Text>
             </Pressable>
           ))}
         </View>
@@ -121,7 +121,7 @@ export function WaitList() {
             }}
             style={[styles.tab, tab === id && styles.tabOn]}
           >
-            <Text style={[styles.tabText, tab === id && { color: '#fff' }]}>
+            <Text style={[styles.tabText, tab === id && { color: colors.onStrong }]}>
               {label} {byTab(id).length ? `(${byTab(id).length})` : ''}
             </Text>
           </Pressable>
@@ -186,7 +186,7 @@ export function WaitList() {
                         }}
                         style={[styles.action, styles.actionMain]}
                       >
-                        <Text style={[styles.actionText, { color: '#fff' }]}>Still want it, buy</Text>
+                        <Text style={[styles.actionText, { color: colors.onStrong }]}>Still want it, buy</Text>
                       </Pressable>
                     ) : null}
                   </View>
@@ -221,18 +221,18 @@ const styles = StyleSheet.create({
   stat: { flex: 1, gap: 2 },
   statValue: { fontSize: 24, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] },
   chip: { flex: 1, flexDirection: 'row', gap: 6, height: 42, borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
-  chipOn: { backgroundColor: colors.ink, borderColor: colors.ink },
+  chipOn: { backgroundColor: colors.strong, borderColor: colors.strong },
   chipText: { fontSize: 14, fontWeight: '700', color: colors.ink },
   tabs: { flexDirection: 'row', backgroundColor: colors.chip, borderRadius: radius.pill, padding: 3 },
   tab: { flex: 1, paddingVertical: 9, borderRadius: radius.pill, alignItems: 'center' },
-  tabOn: { backgroundColor: colors.ink },
+  tabOn: { backgroundColor: colors.strong },
   tabText: { fontSize: 13, fontWeight: '700', color: colors.sub },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   amount: { fontSize: 17, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] },
   track: { height: 6, borderRadius: radius.pill, backgroundColor: colors.chip, overflow: 'hidden' },
   fill: { height: 6, borderRadius: radius.pill, backgroundColor: colors.lime },
   action: { flex: 1, height: 42, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  actionMain: { backgroundColor: colors.ink },
+  actionMain: { backgroundColor: colors.strong },
   actionGhost: { borderWidth: 1.5, borderColor: colors.line },
   actionGreen: { backgroundColor: colors.greenSoft },
   actionText: { fontSize: 14, fontWeight: '700', color: colors.ink },

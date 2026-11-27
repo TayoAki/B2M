@@ -20,6 +20,7 @@ export function BaselineScreen() {
   return (
     <RouteSheet title="Your baseline">
       <MascotSays
+        compact
         mood={b.gap >= 0 ? 'happy' : 'worried'}
         message={
           b.gap >= 0

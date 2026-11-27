@@ -1,7 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import {
+  InputAccessoryView,
+  Keyboard,
   Modal,
+  Platform,
   Pressable,
   StyleProp,
   StyleSheet,
@@ -20,12 +23,20 @@ import { Mascot, Mood } from './Mascot';
 
 export const tap = haptic.select;
 
-export function Card({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
-  return <View style={[styles.card, style]}>{children}</View>;
+export function Card({ children, style, testID }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) {
+  return (
+    <View testID={testID} style={[styles.card, style]}>
+      {children}
+    </View>
+  );
 }
 
 export function Label({ children, style }: { children: React.ReactNode; style?: StyleProp<TextStyle> }) {
-  return <Text style={[type.label, style]}>{children}</Text>;
+  return (
+    <Text style={[type.label, style]} maxFontSizeMultiplier={1.4}>
+      {children}
+    </Text>
+  );
 }
 
 export function Button({
@@ -43,8 +54,8 @@ export function Button({
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }) {
-  const bg = variant === 'primary' ? colors.ink : variant === 'danger' ? colors.coral : 'transparent';
-  const fg = variant === 'ghost' ? colors.ink : '#fff';
+  const bg = variant === 'primary' ? colors.strong : variant === 'danger' ? colors.coral : 'transparent';
+  const fg = variant === 'ghost' ? colors.ink : variant === 'danger' ? colors.onCoral : colors.onStrong;
   return (
     <Pressable
       testID={testID}
@@ -65,7 +76,9 @@ export function Button({
         style,
       ]}
     >
-      <Text style={[styles.buttonText, { color: fg }]}>{title}</Text>
+      <Text style={[styles.buttonText, { color: fg }]} maxFontSizeMultiplier={1.4}>
+        {title}
+      </Text>
     </Pressable>
   );
 }
@@ -125,6 +138,7 @@ export function Money({
     <Text
       accessibilityLabel={label}
       numberOfLines={1}
+      maxFontSizeMultiplier={1.25}
       style={{ color, fontSize: s, fontWeight: '800', letterSpacing: -s * 0.03, fontVariant: ['tabular-nums'] }}
     >
       {p.sign}
@@ -141,24 +155,44 @@ export function Money({
   );
 }
 
+const NUMERIC = ['numeric', 'decimal-pad', 'number-pad', 'phone-pad'];
+
 export function Field({
   label,
   prefix,
   style,
   ...props
 }: TextInputProps & { label?: string; prefix?: string }) {
+  // iPhone number keyboards have no return key, so add a Done bar above them.
+  const id = React.useId();
+  const done = Platform.OS === 'ios' && NUMERIC.includes(props.keyboardType ?? '');
   return (
     <View style={{ gap: space.xs }}>
       {label ? <Label>{label}</Label> : null}
       <View style={styles.field}>
-        {prefix ? <Text style={styles.fieldPrefix}>{prefix}</Text> : null}
+        {prefix ? (
+          <Text style={styles.fieldPrefix} maxFontSizeMultiplier={1.4}>
+            {prefix}
+          </Text>
+        ) : null}
         <TextInput
           placeholderTextColor={colors.faint}
           accessibilityLabel={label}
+          maxFontSizeMultiplier={1.4}
+          inputAccessoryViewID={done ? id : undefined}
           style={[styles.fieldInput, style]}
           {...props}
         />
       </View>
+      {done ? (
+        <InputAccessoryView nativeID={id}>
+          <View style={styles.doneBar}>
+            <Pressable accessibilityRole="button" onPress={() => Keyboard.dismiss()} style={styles.doneBtn}>
+              <Text style={styles.doneText}>Done</Text>
+            </Pressable>
+          </View>
+        </InputAccessoryView>
+      ) : null}
     </View>
   );
 }
@@ -174,11 +208,13 @@ export function SheetHeader({
 }) {
   return (
     <View style={styles.sheetHeader}>
-      <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close">
+      <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" style={styles.headerBtn}>
         <Ionicons name="close" size={26} color={colors.ink} />
       </Pressable>
-      <Text style={styles.sheetTitle}>{title}</Text>
-      <View style={{ minWidth: 26, alignItems: 'flex-end' }}>{right}</View>
+      <Text style={styles.sheetTitle} maxFontSizeMultiplier={1.4} numberOfLines={1}>
+        {title}
+      </Text>
+      <View style={[styles.headerBtn, { alignItems: 'flex-end' }]}>{right}</View>
     </View>
   );
 }
@@ -297,9 +333,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: space.md,
-    paddingVertical: space.md,
+    paddingVertical: space.xs,
   },
-  sheetTitle: { fontSize: 17, fontWeight: '700', color: colors.ink },
+  sheetTitle: { fontSize: 17, fontWeight: '700', color: colors.ink, flexShrink: 1 },
+  headerBtn: { minWidth: 44, minHeight: 44, justifyContent: 'center' },
+  doneBar: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    backgroundColor: colors.chip,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.line,
+    paddingHorizontal: space.sm,
+  },
+  doneBtn: { minHeight: 44, paddingHorizontal: space.md, justifyContent: 'center' },
+  doneText: { fontSize: 17, fontWeight: '700', color: colors.accent },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 14 },
   rowBorder: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   scrim: {

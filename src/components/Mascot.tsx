@@ -22,7 +22,7 @@ const BADGE: Record<Mood, { icon: IconName; color: string; bg: string } | null> 
   wave: { icon: 'hand-left', color: '#B7791F', bg: '#FDF1C7' },
   cheer: { icon: 'sparkles', color: '#B7791F', bg: '#FDF1C7' },
   worried: { icon: 'alert', color: '#B45309', bg: '#FFE8C2' },
-  over: { icon: 'trending-down', color: '#fff', bg: colors.coral },
+  over: { icon: 'trending-down', color: colors.onCoral, bg: colors.coral },
 };
 
 export function Mascot({
@@ -169,12 +169,15 @@ export function MascotSays({
   bounceKey,
   onPress,
   dark,
+  compact,
 }: {
   message: string;
   mood: Mood;
   bounceKey?: number;
   onPress?: () => void;
   dark?: boolean;
+  /** A smaller Nia for tool screens, where the content should lead. */
+  compact?: boolean;
 }) {
   const pop = useAnimatedValue(1);
   useEffect(() => {
@@ -183,7 +186,7 @@ export function MascotSays({
   }, [pop, message]);
   return (
     <View style={styles.says}>
-      <Mascot size={104} mood={mood} bounceKey={bounceKey} onPress={onPress} />
+      <Mascot size={compact ? 64 : 104} mood={mood} bounceKey={bounceKey} onPress={onPress} />
       <Animated.View
         style={[
           styles.bubble,
@@ -192,7 +195,7 @@ export function MascotSays({
         ]}
       >
         <View style={[styles.tail, dark && { backgroundColor: '#2C2C26' }]} />
-        <Text testID="mascot-message" style={[styles.bubbleText, dark && { color: '#fff' }]}>
+        <Text testID="mascot-message" style={[styles.bubbleText, compact && { fontSize: 14, lineHeight: 19 }, dark && { color: colors.onStrong }]} maxFontSizeMultiplier={1.4}>
           {message}
         </Text>
       </Animated.View>

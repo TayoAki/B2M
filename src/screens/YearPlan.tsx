@@ -30,7 +30,7 @@ export function YearPlan() {
           />
         }
       >
-        <MascotSays mood="wave" message="Twelve months. Six steps. Small moves every month add up to a different life." />
+        <MascotSays compact mood="wave" message="Twelve months. Six steps. Small moves every month add up to a different life." />
         {YEAR.map((ph) => (
           <Card key={ph.id} style={styles.intro}>
             <Text style={styles.months}>{ph.months[0] === ph.months[1] ? `Month ${ph.months[0]}` : `Months ${ph.months[0]}–${ph.months[1]}`}</Text>
@@ -48,6 +48,7 @@ export function YearPlan() {
   return (
     <RouteSheet title="Your year">
       <MascotSays
+        compact
         mood={p.done === p.total ? 'cheer' : 'happy'}
         message={
           p.nextTask ? `Month ${p.month}: ${p.current.title.toLowerCase()}. Next up: ${p.nextTask.title.toLowerCase()}.` : 'Every step done. Reward yourself, then set next year up.'
@@ -67,7 +68,7 @@ export function YearPlan() {
             <View key={ph.id} style={styles.step}>
               <View style={styles.rail}>
                 <View style={[styles.node, phase === 'now' && styles.nodeNow, all && styles.nodeDone]}>
-                  {all ? <Ionicons name="checkmark" size={16} color="#fff" /> : <Text style={[styles.nodeText, phase === 'now' && { color: '#fff' }]}>{i + 1}</Text>}
+                  {all ? <Ionicons name="checkmark" size={16} color={colors.onAccent} /> : <Text style={[styles.nodeText, phase === 'now' && { color: colors.onStrong }]}>{i + 1}</Text>}
                 </View>
                 {i < YEAR.length - 1 ? <View style={[styles.line, (phase === 'past' || all) && { backgroundColor: colors.accent }]} /> : null}
               </View>
@@ -112,10 +113,10 @@ const styles = StyleSheet.create({
   step: { flexDirection: 'row', gap: space.sm },
   rail: { width: 32, alignItems: 'center' },
   node: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.chip, alignItems: 'center', justifyContent: 'center', marginTop: space.md },
-  nodeNow: { backgroundColor: colors.ink },
+  nodeNow: { backgroundColor: colors.strong },
   nodeDone: { backgroundColor: colors.accent },
   nodeText: { fontSize: 14, fontWeight: '800', color: colors.ink },
   line: { flex: 1, width: 3, backgroundColor: colors.line, borderRadius: 2 },
   phase: { flex: 1, gap: 4, marginBottom: space.md },
-  phaseNow: { borderWidth: 2, borderColor: colors.ink, borderRadius: radius.lg },
+  phaseNow: { borderWidth: 2, borderColor: colors.strong, borderRadius: radius.lg },
 });

@@ -159,25 +159,10 @@ export function Insights() {
       >
         <IconCircle icon="construct-outline" size={40} />
         <View style={{ flex: 1 }}>
-          <Text style={[type.body, { fontWeight: '700' }]}>Money toolkit</Text>
-          <Text style={[type.sub, { color: colors.ink }]}>Debts, credit, emergency fund, your year and more</Text>
+          <Text style={[type.body, { fontWeight: '700', color: colors.onLime }]}>Money toolkit</Text>
+          <Text style={[type.sub, { color: colors.onLime }]}>Check-ins, subscriptions, debts, credit and more</Text>
         </View>
-        <Ionicons name="chevron-forward" size={18} color={colors.ink} />
-      </Pressable>
-
-      <Pressable
-        testID="open-checkin"
-        accessibilityRole="button"
-        accessibilityLabel="Weekly check-in"
-        onPress={() => router.push('/checkin')}
-        style={({ pressed }) => [styles.link, pressed && { opacity: 0.7 }]}
-      >
-        <IconCircle icon="calendar" size={40} />
-        <View style={{ flex: 1 }}>
-          <Text style={[type.body, { fontWeight: '700' }]}>Weekly check-in</Text>
-          <Text style={type.sub}>See this week at a glance</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+        <Ionicons name="chevron-forward" size={18} color={colors.onLime} />
       </Pressable>
 
       <FadeInUp delay={120} style={{ gap: space.sm }}>
@@ -262,7 +247,7 @@ export function Insights() {
         </Pressable>
       </FadeInUp>
 
-      {history.some((c) => c.total > 0) ? (
+      {done.length > 0 ? (
         <FadeInUp delay={220} style={{ gap: space.sm }}>
           <Label>Last three paychecks</Label>
           <Card style={{ gap: space.md }}>
@@ -297,6 +282,8 @@ export function Insights() {
         </FadeInUp>
       ) : null}
 
+      {/* Leaks need a few finished paychecks to compare; until then the section only explains itself. */}
+      {done.length >= 2 || leaks.length > 0 ? (
       <FadeInUp delay={260} style={{ gap: space.sm }}>
         <Label>Leak check</Label>
         <Card style={{ paddingVertical: 4 }}>
@@ -325,6 +312,7 @@ export function Insights() {
           )}
         </Card>
       </FadeInUp>
+      ) : null}
     </ScrollView>
   );
 }

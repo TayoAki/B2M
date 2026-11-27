@@ -63,9 +63,9 @@ export function StreakScreen() {
             const missed = !future && !isActive && !isFrozen && d < today;
             return (
               <View key={w} style={{ alignItems: 'center', gap: 6 }}>
-                <Text style={[styles.dayLabel, d.getTime() === today.getTime() && { color: FLAME }]}>{w}</Text>
-                <View style={[styles.dot, isActive && { backgroundColor: FLAME, borderColor: FLAME }, isFrozen && { backgroundColor: '#8FD3FF', borderColor: '#8FD3FF' }]}>
-                  {isActive ? <Ionicons name="flame" size={16} color="#fff" /> : isFrozen ? <Ionicons name="snow" size={16} color="#fff" /> : missed ? <Ionicons name="close" size={16} color={colors.faint} /> : null}
+                <Text style={[styles.dayLabel, d.getTime() === today.getTime() && { color: colors.flame }]}>{w}</Text>
+                <View style={[styles.dot, isActive && { backgroundColor: FLAME, borderColor: FLAME }, isFrozen && { backgroundColor: colors.ice, borderColor: colors.ice }]}>
+                  {isActive ? <Ionicons name="flame" size={16} color={colors.onStrong} /> : isFrozen ? <Ionicons name="snow" size={16} color={colors.onStrong} /> : missed ? <Ionicons name="close" size={16} color={colors.faint} /> : null}
                 </View>
               </View>
             );
@@ -138,8 +138,8 @@ export function StreakScreen() {
               const k = dayKey(d);
               return (
                 <View key={i} style={{ flex: 1, alignItems: 'center', paddingVertical: 3 }}>
-                  <View style={[styles.cal, active.has(k) && { backgroundColor: '#FFE9D6' }, frozen.has(k) && { backgroundColor: '#DDF1FF' }, d.getTime() === today.getTime() && { borderWidth: 1.5, borderColor: FLAME }]}>
-                    <Text style={[styles.calText, active.has(k) && { color: FLAME, fontWeight: '800' }]}>{d.getDate()}</Text>
+                  <View style={[styles.cal, active.has(k) && { backgroundColor: colors.flameSoft }, frozen.has(k) && { backgroundColor: colors.iceSoft }, d.getTime() === today.getTime() && { borderWidth: 1.5, borderColor: FLAME }]}>
+                    <Text style={[styles.calText, active.has(k) && { color: colors.flame, fontWeight: '800' }]}>{d.getDate()}</Text>
                   </View>
                 </View>
               );
@@ -166,12 +166,12 @@ export function StreakScreen() {
 }
 
 const styles = StyleSheet.create({
-  count: { fontSize: 72, fontWeight: '900', color: FLAME, letterSpacing: -2, marginTop: -12, lineHeight: 80 },
-  title: { fontSize: 26, fontWeight: '900', color: FLAME, letterSpacing: -0.5, marginTop: -8 },
+  count: { fontSize: 72, fontWeight: '900', color: colors.flame, letterSpacing: -2, marginTop: -12, lineHeight: 80 },
+  title: { fontSize: 26, fontWeight: '900', color: colors.flame, letterSpacing: -0.5, marginTop: -8 },
   dayLabel: { fontSize: 12, fontWeight: '700', color: colors.sub },
   dot: { width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   freeze: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  freezeIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#DDF1FF', alignItems: 'center', justifyContent: 'center' },
+  freezeIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.iceSoft, alignItems: 'center', justifyContent: 'center' },
   cal: { width: 34, height: 34, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   calText: { fontSize: 14, fontWeight: '600', color: colors.ink },
   record: { flex: 1, gap: 2 },

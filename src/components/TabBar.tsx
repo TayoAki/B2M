@@ -33,7 +33,7 @@ export function TabBar({ tab, onTab, onAdd }: { tab: string; onTab: (t: Tab) => 
         style={styles.item}
       >
         <Ionicons name={on ? t.iconOn : t.icon} size={23} color={on ? colors.ink : colors.faint} />
-        <Text style={[styles.label, { color: on ? colors.ink : colors.faint }]}>{t.label}</Text>
+        <Text style={[styles.label, { color: on ? colors.ink : colors.sub }]} maxFontSizeMultiplier={1.2}>{t.label}</Text>
       </Pressable>
     );
   };
@@ -51,7 +51,7 @@ export function TabBar({ tab, onTab, onAdd }: { tab: string; onTab: (t: Tab) => 
           }}
           style={({ pressed }) => [styles.add, pressed && { transform: [{ scale: 0.94 }] }]}
         >
-          <Ionicons name="add" size={34} color={colors.ink} />
+          <Ionicons name="add" size={34} color={colors.onLime} />
         </Pressable>
       </View>
       {TABS.slice(2).map(item)}
@@ -67,7 +67,7 @@ const styles = StyleSheet.create({
     borderTopColor: colors.line,
     paddingTop: 8,
   },
-  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  item: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: 3 },
   label: { fontSize: 11, fontWeight: '600' },
   add: {
     width: 62,

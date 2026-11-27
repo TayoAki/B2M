@@ -37,13 +37,13 @@ export function Onboarding() {
 
   if (step === 0) {
     return (
-      <SafeAreaView style={[styles.wrap, { backgroundColor: colors.ink }]}>
+      <SafeAreaView style={[styles.wrap, { backgroundColor: colors.strong }]}>
         <StatusBar style="light" />
         <View style={styles.welcome}>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginBottom: space.xl }}>
             <FadeInUp style={styles.badge}>
               <Text style={styles.badgeText}>Left today</Text>
-              <Money cents={4250} currency="$" size={56} color={colors.ink} />
+              <Money cents={4250} currency="$" size={56} color={colors.onLime} />
             </FadeInUp>
             <View style={styles.halo}>
               <Mascot size={150} mood="wave" onPress={() => {}} />
@@ -58,7 +58,7 @@ export function Onboarding() {
             {['No bank login', 'No account or sign-up', 'Your data stays on this phone'].map((t) => (
               <View key={t} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <Ionicons name="checkmark-circle" size={20} color={colors.lime} />
-                <Text style={{ color: '#fff', fontSize: 16 }}>{t}</Text>
+                <Text style={{ color: colors.onStrong, fontSize: 16 }}>{t}</Text>
               </View>
             ))}
           </View>
@@ -85,11 +85,11 @@ export function Onboarding() {
                 setRestoreError(e instanceof Error ? e.message : 'Could not read that file.');
               }
             }}
-            style={{ alignSelf: 'center', padding: space.sm, marginTop: space.xs }}
+            style={{ alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: space.md, marginTop: space.xs }}
           >
-            <Text style={{ color: '#fff', opacity: 0.75, fontWeight: '600' }}>Restore from a backup</Text>
+            <Text style={{ color: colors.onStrong, opacity: 0.75, fontWeight: '600' }}>Restore from a backup</Text>
           </Pressable>
-          {restoreError ? <Text style={{ color: colors.coral, textAlign: 'center' }}>{restoreError}</Text> : null}
+          {restoreError ? <Text style={{ color: colors.coralBright, textAlign: 'center' }}>{restoreError}</Text> : null}
         </View>
       </SafeAreaView>
     );
@@ -155,8 +155,8 @@ export function Onboarding() {
                 }}
                 style={[styles.eyl, settings.investCents > 0 && styles.eylOn]}
               >
-                <Text style={[styles.eylTitle, settings.investCents > 0 && { color: '#fff' }]}>Use the 55 / 20 / 15 / 10 plan</Text>
-                <Text style={[styles.eylBody, settings.investCents > 0 && { color: '#fff', opacity: 0.75 }]}>
+                <Text style={[styles.eylTitle, settings.investCents > 0 && { color: colors.onAccent }]}>Use the 55 / 20 / 15 / 10 plan</Text>
+                <Text style={[styles.eylBody, settings.investCents > 0 && { color: colors.onAccent, opacity: 0.8 }]}>
                   {settings.investCents > 0
                     ? `${fmt(settings.investCents, settings.currency, { trim: true })} to invest and ${fmt(settings.shareCents, settings.currency, { trim: true })} to share are set aside too. Fine-tune it later in Settings.`
                     : '15% saved, 20% invested, 10% shared, 55% to live on. From You Deserve to Be Rich.'}
@@ -178,8 +178,8 @@ export function Onboarding() {
                       }}
                       style={[styles.quickChip, parseCents(savings) === cents && cents > 0 && styles.quickOn]}
                     >
-                      <Text style={[styles.quickPct, parseCents(savings) === cents && cents > 0 && { color: '#fff' }]}>{pct}%</Text>
-                      <Text style={[styles.quickAmt, parseCents(savings) === cents && cents > 0 && { color: '#fff' }]}>
+                      <Text style={[styles.quickPct, parseCents(savings) === cents && cents > 0 && { color: colors.onStrong }]}>{pct}%</Text>
+                      <Text style={[styles.quickAmt, parseCents(savings) === cents && cents > 0 && { color: colors.onStrong }]}>
                         {fmt(cents, settings.currency, { trim: true })}
                       </Text>
                     </Pressable>
@@ -211,10 +211,10 @@ export function Onboarding() {
                 It resets every morning. Spend less today and tomorrow goes up. Spend more and it evens out over the
                 days left.
               </Text>
-              <Card style={{ backgroundColor: colors.ink, alignItems: 'center', paddingVertical: space.xl }}>
+              <Card style={{ backgroundColor: colors.strong, alignItems: 'center', paddingVertical: space.xl }}>
                 <Text style={[type.label, { color: colors.lime }]}>You can spend today</Text>
-                <Money cents={b.allowanceToday} currency={settings.currency} size={60} color="#fff" />
-                <Text style={{ color: '#fff', opacity: 0.7, marginTop: 4 }}>
+                <Money cents={b.allowanceToday} currency={settings.currency} size={60} color={colors.onStrong} />
+                <Text style={{ color: colors.onStrong, opacity: 0.7, marginTop: 4 }}>
                   {b.daysLeft} {b.daysLeft === 1 ? 'day' : 'days'} until payday
                 </Text>
               </Card>
@@ -234,10 +234,31 @@ export function Onboarding() {
                 <View style={{ height: 1, backgroundColor: colors.line }} />
                 <Line label="Free to spend this paycheck" value={fmt(b.spendable, settings.currency, { trim: true })} bold />
               </Card>
-              {b.spendable <= 0 ? (
-                <Text style={[styles.help, { color: colors.coral }]}>
-                  Your bills and savings are more than your income. Go back and adjust them to get a daily number.
-                </Text>
+              {b.spendable <= 0 || b.spendable < settings.incomeCents * 0.15 ? (
+                <Card testID="plan-warning" style={{ gap: space.sm, backgroundColor: colors.coralSoft }}>
+                  <Text style={[type.body, { fontWeight: '800', color: colors.coral }]}>
+                    {b.spendable <= 0 ? 'This plan does not fit your paycheck' : `Only ${fmt(b.allowanceToday, settings.currency)} a day to live on`}
+                  </Text>
+                  <Text style={[type.sub, { color: colors.ink }]}>
+                    {b.spendable <= 0
+                      ? 'Your bills and money set aside add up to more than you take home.'
+                      : 'After bills and money set aside there is very little left for food and getting around.'}
+                    {settings.investCents > 0 || settings.shareCents > 0
+                      ? ' Start smaller: save 10% for now and grow it later.'
+                      : ' Go back and lower your savings or check your bills.'}
+                  </Text>
+                  {settings.investCents > 0 || settings.shareCents > 0 || settings.savingsCents > settings.incomeCents * 0.1 ? (
+                    <Button
+                      testID="plan-smaller"
+                      title={`Save ${fmt(Math.round(settings.incomeCents * 0.1), settings.currency, { trim: true })} instead`}
+                      onPress={() => {
+                        const ten = Math.round(settings.incomeCents * 0.1);
+                        setSavings(centsToInput(ten));
+                        updateSettings({ savingsCents: ten, investCents: 0, shareCents: 0 });
+                      }}
+                    />
+                  ) : null}
+                </Card>
               ) : null}
             </>
           )}
@@ -277,9 +298,9 @@ const styles = StyleSheet.create({
     transform: [{ rotate: '-3deg' }],
   },
   halo: { marginLeft: space.sm, marginBottom: -6 },
-  badgeText: { ...type.label, color: colors.ink },
-  welcomeTitle: { color: '#fff', fontSize: 44, fontWeight: '800', letterSpacing: -1.5, lineHeight: 46 },
-  welcomeBody: { color: '#fff', opacity: 0.75, fontSize: 17, lineHeight: 25, marginTop: space.md },
+  badgeText: { ...type.label, color: colors.onLime },
+  welcomeTitle: { color: colors.onStrong, fontSize: 44, fontWeight: '800', letterSpacing: -1.5, lineHeight: 46 },
+  welcomeBody: { color: colors.onStrong, opacity: 0.75, fontSize: 17, lineHeight: 25, marginTop: space.md },
   limeButton: {
     height: 56,
     borderRadius: radius.pill,
@@ -287,10 +308,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  limeButtonText: { fontSize: 17, fontWeight: '700', color: colors.ink },
+  limeButtonText: { fontSize: 17, fontWeight: '700', color: colors.onLime },
   top: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, paddingVertical: space.md },
   progressTrack: { flex: 1, height: 6, borderRadius: 3, backgroundColor: colors.line, overflow: 'hidden' },
-  progressFill: { height: 6, borderRadius: 3, backgroundColor: colors.ink },
+  progressFill: { height: 6, borderRadius: 3, backgroundColor: colors.strong },
   body: { padding: space.lg, gap: space.lg, paddingBottom: space.xl },
   help: { ...type.sub, fontSize: 16, lineHeight: 23, marginTop: -space.sm },
   quick: { flexDirection: 'row', gap: space.sm },
@@ -307,7 +328,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: colors.line,
   },
-  quickOn: { backgroundColor: colors.ink, borderColor: colors.ink },
+  quickOn: { backgroundColor: colors.strong, borderColor: colors.strong },
   quickPct: { fontSize: 16, fontWeight: '800', color: colors.ink },
   quickAmt: { ...type.sub, fontSize: 13, marginTop: 2 },
   footer: { paddingHorizontal: space.lg, paddingBottom: space.md, paddingTop: space.sm },

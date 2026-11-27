@@ -27,7 +27,7 @@ export function CurrencyPicker({ value, onChange }: { value: string; onChange: (
             }}
             style={[styles.cell, { minWidth: 52 }, value === c && styles.on]}
           >
-            <Text style={[styles.text, value === c && { color: '#fff' }]}>{c}</Text>
+            <Text style={[styles.text, value === c && { color: colors.onStrong }]}>{c}</Text>
           </Pressable>
         ))}
       </View>
@@ -139,8 +139,8 @@ export function PaySchedulePicker({ value, onChange }: { value: PaySchedule; onC
             }}
             style={[styles.toggle, value.day >= 31 && styles.toggleOn]}
           >
-            <Ionicons name={value.day >= 31 ? 'checkbox' : 'square-outline'} size={20} color={value.day >= 31 ? '#fff' : colors.ink} />
-            <Text style={[styles.text, value.day >= 31 && { color: '#fff' }]}>Paid on the last day of the month</Text>
+            <Ionicons name={value.day >= 31 ? 'checkbox' : 'square-outline'} size={20} color={value.day >= 31 ? colors.onStrong : colors.ink} />
+            <Text style={[styles.text, value.day >= 31 && { color: colors.onStrong }]}>Paid on the last day of the month</Text>
           </Pressable>
           <Text style={styles.hint}>
             {value.day >= 31
@@ -156,7 +156,7 @@ export function PaySchedulePicker({ value, onChange }: { value: PaySchedule; onC
 const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   cell: {
-    height: 42,
+    height: 44,
     borderRadius: radius.sm,
     backgroundColor: colors.card,
     borderWidth: 1.5,
@@ -165,7 +165,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   day: { width: 42 },
-  on: { backgroundColor: colors.ink, borderColor: colors.ink },
+  on: { backgroundColor: colors.strong, borderColor: colors.strong },
   text: { fontSize: 15, fontWeight: '600', color: colors.ink },
   group: { backgroundColor: colors.card, borderRadius: radius.lg, paddingHorizontal: space.md },
   option: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 14 },
@@ -184,5 +184,5 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: colors.line,
   },
-  toggleOn: { backgroundColor: colors.ink, borderColor: colors.ink },
+  toggleOn: { backgroundColor: colors.strong, borderColor: colors.strong },
 });

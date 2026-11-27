@@ -35,7 +35,7 @@ export function Keypad({ onKey }: { onKey: (key: string) => void }) {
           {k === 'del' ? (
             <Ionicons name="backspace-outline" size={26} color={colors.ink} />
           ) : (
-            <Text style={styles.keyText}>{k}</Text>
+            <Text style={styles.keyText} maxFontSizeMultiplier={1.2}>{k}</Text>
           )}
         </Pressable>
       ))}

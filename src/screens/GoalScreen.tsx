@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { CalendarPicker } from '../components/CalendarPicker';
 import { MascotSays } from '../components/Mascot';
 import { Ring } from '../components/Ring';
-import { closeRoute, RouteSheet } from '../components/RouteSheet';
+import { closeRoute, RouteSheet, useDirty } from '../components/RouteSheet';
 import { Button, Card, Field, Label, Money } from '../components/ui';
 import { addDays, centsToInput, fmt, parseCents, shortDate, startOfDay, uid } from '../lib/budget';
 import { Goal, GoalKind, goalPlan, goalProgress } from '../lib/goal';
@@ -62,8 +62,11 @@ function GoalEditor({ initial, onSave }: { initial: Goal | null; onSave: (g: Goa
   const p = goalProgress({ ...state, goal: draft })!;
   const valid = draft.targetCents > 0 && deadline > new Date();
 
+  const dirty = useDirty([kind, amount, deadline.getTime(), start]);
+
   return (
     <RouteSheet
+      dirty={dirty}
       title={initial ? 'Edit goal' : 'Set a goal'}
       footer={<Button testID="save-goal" title={initial ? 'Save goal' : 'Set goal'} disabled={!valid} onPress={() => onSave(draft)} />}
     >
@@ -89,8 +92,8 @@ function GoalEditor({ initial, onSave }: { initial: Goal | null; onSave: (g: Goa
               style={[styles.kind, on && styles.kindOn]}
             >
               <Ionicons name={o.icon} size={26} color={on ? colors.lime : colors.ink} />
-              <Text style={[styles.kindTitle, on && { color: '#fff' }]}>{o.title}</Text>
-              <Text style={[styles.kindBody, on && { color: '#fff', opacity: 0.7 }]}>{o.body}</Text>
+              <Text style={[styles.kindTitle, on && { color: colors.onStrong }]}>{o.title}</Text>
+              <Text style={[styles.kindBody, on && { color: colors.onStrong, opacity: 0.7 }]}>{o.body}</Text>
             </Pressable>
           );
         })}
@@ -109,7 +112,7 @@ function GoalEditor({ initial, onSave }: { initial: Goal | null; onSave: (g: Goa
               }}
               style={[styles.chip, parseCents(amount) === a && styles.chipOn]}
             >
-              <Text style={[styles.chipText, parseCents(amount) === a && { color: '#fff' }]}>{money(a)}</Text>
+              <Text style={[styles.chipText, parseCents(amount) === a && { color: colors.onStrong }]}>{money(a)}</Text>
             </Pressable>
           ))}
         </View>
@@ -132,7 +135,7 @@ function GoalEditor({ initial, onSave }: { initial: Goal | null; onSave: (g: Goa
                 }}
                 style={[styles.chip, on && styles.chipOn]}
               >
-                <Text style={[styles.chipText, on && { color: '#fff' }]}>{h.label}</Text>
+                <Text style={[styles.chipText, on && { color: colors.onStrong }]}>{h.label}</Text>
               </Pressable>
             );
           })}
@@ -410,12 +413,12 @@ function Line({ label, value }: { label: string; value: string }) {
 
 const styles = StyleSheet.create({
   kind: { flex: 1, gap: 6, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line },
-  kindOn: { backgroundColor: colors.ink, borderColor: colors.ink },
+  kindOn: { backgroundColor: colors.strong, borderColor: colors.strong },
   kindTitle: { fontSize: 18, fontWeight: '800', color: colors.ink },
   kindBody: { ...type.sub, fontSize: 13 },
   chips: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   chip: { paddingHorizontal: 16, height: 40, borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, justifyContent: 'center' },
-  chipOn: { backgroundColor: colors.ink, borderColor: colors.ink },
+  chipOn: { backgroundColor: colors.strong, borderColor: colors.strong },
   chipText: { fontSize: 14, fontWeight: '700', color: colors.ink },
   need: { backgroundColor: colors.greenSoft, gap: 4 },
   needValue: { fontSize: 26, fontWeight: '800', color: colors.ink, letterSpacing: -0.5 },

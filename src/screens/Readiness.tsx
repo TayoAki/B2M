@@ -49,7 +49,7 @@ export function Readiness() {
 
   return (
     <RouteSheet title="Ready to go full-time?">
-      <MascotSays mood={passed === items.length ? 'cheer' : passed >= 4 ? 'happy' : 'worried'} message={verdict} />
+      <MascotSays compact mood={passed === items.length ? 'cheer' : passed >= 4 ? 'happy' : 'worried'} message={verdict} />
       <Card style={{ alignItems: 'center', gap: space.sm, paddingVertical: space.lg }}>
         <Ring size={170} stroke={16} track={colors.chip} total={items.length} segments={[{ value: passed, color: colors.accent }]}>
           <Text testID="ready-score" style={styles.score}>
@@ -116,6 +116,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: space.md, paddingVertical: 14, alignItems: 'flex-start' },
   border: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   track: { height: 6, borderRadius: radius.pill, backgroundColor: colors.chip, overflow: 'hidden', marginTop: 4 },
-  fill: { height: 6, borderRadius: radius.pill, backgroundColor: colors.ink },
+  fill: { height: 6, borderRadius: radius.pill, backgroundColor: colors.strong },
   tapHint: { fontSize: 13, fontWeight: '700', color: colors.ink, marginTop: 2 },
 });

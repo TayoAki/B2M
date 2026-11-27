@@ -117,15 +117,15 @@ export function CalendarPicker({
                     styles.day,
                     mark && { backgroundColor: colors.lime },
                     isToday && !on && !mark && { borderWidth: 1.5, borderColor: colors.line },
-                    on && { backgroundColor: colors.ink },
+                    on && { backgroundColor: colors.strong },
                   ]}
                 >
                   <Text
                     style={[
                       styles.dayText,
                       disabled && !mark && !on && { color: readOnly ? colors.ink : colors.faint },
-                      on && { color: '#fff', fontWeight: '800' },
-                      mark && { fontWeight: '800' },
+                      on && { color: colors.onStrong, fontWeight: '800' },
+                      mark && !on && { fontWeight: '800', color: colors.onLime },
                     ]}
                   >
                     {d.getDate()}
@@ -151,10 +151,10 @@ const styles = StyleSheet.create({
   wrap: { backgroundColor: colors.card, borderRadius: radius.lg, padding: space.md, gap: 4 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.xs },
   month: { fontSize: 17, fontWeight: '700', color: colors.ink },
-  nav: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.chip, alignItems: 'center', justifyContent: 'center' },
+  nav: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.chip, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row' },
   weekday: { flex: 1, textAlign: 'center', fontSize: 12, fontWeight: '700', color: colors.faint, paddingVertical: 4 },
   cell: { flex: 1, alignItems: 'center', paddingVertical: 2 },
-  day: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  day: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   dayText: { fontSize: 15, fontWeight: '600', color: colors.ink, fontVariant: ['tabular-nums'] },
 });

@@ -7,6 +7,7 @@ import { applyKey, Keypad } from '../components/Keypad';
 import { NATIVE, useAnimatedValue } from '../components/motion';
 import { Button, Confirm, SheetHeader, tap } from '../components/ui';
 import { CalendarPicker } from '../components/CalendarPicker';
+import { useDiscardGuard } from '../components/RouteSheet';
 import { addDays, computeBudget, diffDays, fmt, parseCents, shortDate, startOfDay, uid } from '../lib/budget';
 import { CATEGORIES, categoryById } from '../lib/categories';
 import { haptic } from '../lib/haptics';
@@ -41,6 +42,11 @@ export function ExpenseEditor() {
   }, [editing]);
 
   const cents = parseCents(amount);
+  // Editing an existing expense starts from its saved values; a new one starts empty.
+  const dirty = editing
+    ? cents !== editing.amountCents || category !== editing.category || note.trim() !== editing.note
+    : cents > 0 || note.trim().length > 0;
+  const { requestClose, guard } = useDiscardGuard(dirty);
   const preview = useMemo(() => {
     const b = computeBudget(state);
     const already = editing && diffDays(new Date(editing.ts), new Date()) === 0 ? editing.amountCents : 0;
@@ -81,7 +87,7 @@ export function ExpenseEditor() {
       <SafeAreaView style={styles.wrap} edges={['bottom', 'top']}>
         <SheetHeader
           title={editing ? 'Edit expense' : 'Add expense'}
-          onClose={close}
+          onClose={requestClose}
           right={
             editing ? (
               <Pressable
@@ -116,7 +122,7 @@ export function ExpenseEditor() {
                 }}
                 style={[styles.dayChip, daysAgo === n && styles.dayChipOn]}
               >
-                <Text style={[styles.dayChipText, daysAgo === n && { color: '#fff' }]}>{dayName(n)}</Text>
+                <Text style={[styles.dayChipText, daysAgo === n && { color: colors.onStrong }]}>{dayName(n)}</Text>
               </Pressable>
             ))}
           </View>
@@ -134,7 +140,7 @@ export function ExpenseEditor() {
             </View>
           ) : null}
           <Animated.View style={{ transform: [{ scale: pop }] }}>
-            <Text testID="amount" style={[styles.amount, !amount && { color: colors.faint }]} numberOfLines={1} adjustsFontSizeToFit>
+            <Text testID="amount" style={[styles.amount, !amount && { color: colors.faint }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}>
               <Text style={styles.amountCurrency}>{currency}</Text>
               {amount || '0'}
             </Text>
@@ -173,8 +179,8 @@ export function ExpenseEditor() {
                   }}
                   style={[styles.cat, on && { backgroundColor: c.color, borderColor: c.color }]}
                 >
-                  <Ionicons name={c.icon} size={16} color={on ? '#fff' : c.color} />
-                  <Text style={[styles.catText, on && { color: '#fff' }]}>{c.label}</Text>
+                  <Ionicons name={c.icon} size={16} color={on ? colors.onStrong : c.color} />
+                  <Text style={[styles.catText, on && { color: colors.onStrong }]}>{c.label}</Text>
                 </Pressable>
               );
             })}
@@ -234,6 +240,7 @@ export function ExpenseEditor() {
           save();
         }}
       />
+      {guard}
       </SafeAreaView>
   );
 }
@@ -242,9 +249,9 @@ const styles = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: colors.bg },
   calendar: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, borderWidth: 1.5, borderColor: colors.line, borderRadius: 26, backgroundColor: colors.card },
   amountBlock: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg, minHeight: 150 },
-  dayToggle: { flexDirection: 'row', backgroundColor: colors.chip, borderRadius: radius.pill, padding: 3 },
-  dayChip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: radius.pill },
-  dayChipOn: { backgroundColor: colors.ink },
+  dayToggle: { flexDirection: 'row', backgroundColor: colors.chip, borderRadius: radius.pill, padding: 2 },
+  dayChip: { paddingHorizontal: 16, minHeight: 40, justifyContent: 'center', borderRadius: radius.pill },
+  dayChipOn: { backgroundColor: colors.strong },
   dayChipText: { fontSize: 13, fontWeight: '700', color: colors.sub },
   amount: {
     fontSize: 68,
@@ -262,7 +269,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 14,
-    height: 40,
+    height: 44,
     borderRadius: radius.pill,
     backgroundColor: colors.card,
     borderWidth: 1.5,

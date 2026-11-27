@@ -64,6 +64,7 @@ export function SubscriptionCheck() {
     return (
       <RouteSheet title="Subscription check" footer={<Button testID="audit-start" title="Start the check" onPress={() => setStep(0)} />}>
         <MascotSays
+          compact
           mood="happy"
           message={`Let's make sure every subscription still earns its spot. ${queue.length} to go, about a minute.`}
         />
@@ -96,6 +97,7 @@ export function SubscriptionCheck() {
     return (
       <RouteSheet title="Subscription check" footer={<Button testID="audit-done" title="Done" onPress={closeRoute} />}>
         <MascotSays
+          compact
           mood="cheer"
           bounceKey={bounce}
           message={
@@ -174,5 +176,5 @@ const styles = StyleSheet.create({
   yearValue: { fontSize: 32, fontWeight: '800', color: colors.coral, letterSpacing: -1 },
   big: { fontSize: 24, fontWeight: '800', color: colors.ink, letterSpacing: -0.5 },
   track: { height: 6, borderRadius: 3, backgroundColor: colors.line, overflow: 'hidden' },
-  fill: { height: 6, borderRadius: 3, backgroundColor: colors.ink },
+  fill: { height: 6, borderRadius: 3, backgroundColor: colors.strong },
 });

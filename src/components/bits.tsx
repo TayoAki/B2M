@@ -31,7 +31,7 @@ export function Chips<T extends string | number>({
             }}
             style={[styles.chip, on && styles.chipOn]}
           >
-            <Text style={[styles.chipText, on && { color: '#fff' }]}>{o.label}</Text>
+            <Text style={[styles.chipText, on && { color: colors.onStrong }]}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -93,10 +93,12 @@ export function CheckRow({
 export function Stat({ value, label, tone = colors.ink }: { value: string; label: string; tone?: string }) {
   return (
     <View style={styles.stat}>
-      <Text style={[styles.statValue, { color: tone }]} numberOfLines={1} adjustsFontSizeToFit>
+      <Text style={[styles.statValue, { color: tone }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.3}>
         {value}
       </Text>
-      <Text style={[type.sub, { fontSize: 12 }]}>{label}</Text>
+      <Text style={[type.sub, { fontSize: 12 }]} maxFontSizeMultiplier={1.3}>
+        {label}
+      </Text>
     </View>
   );
 }
@@ -112,8 +114,8 @@ export function Tip({ children, icon = 'bulb-outline' }: { children: React.React
 
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingHorizontal: 14, height: 38, borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, justifyContent: 'center' },
-  chipOn: { backgroundColor: colors.ink, borderColor: colors.ink },
+  chip: { paddingHorizontal: 14, height: 44, borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, justifyContent: 'center' },
+  chipOn: { backgroundColor: colors.strong, borderColor: colors.strong },
   chipText: { fontSize: 14, fontWeight: '700', color: colors.ink },
   row: { flexDirection: 'row', gap: space.md, paddingVertical: 12, alignItems: 'flex-start' },
   border: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },

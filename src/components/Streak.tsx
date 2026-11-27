@@ -11,7 +11,7 @@ import { Mascot } from './Mascot';
 import { NATIVE, useAnimatedValue } from './motion';
 import { Button } from './ui';
 
-export const FLAME = '#FF7A1A';
+export const FLAME = colors.flameIcon;
 
 /** Flame and day count. Glows when today is done, greys out and pulses when the streak is at risk. */
 export function StreakPill() {
@@ -41,12 +41,12 @@ export function StreakPill() {
         haptic.select();
         router.push('/streak');
       }}
-      style={[styles.pill, s.activeToday && { backgroundColor: '#FFE9D6' }]}
+      style={[styles.pill, s.activeToday && { backgroundColor: colors.flameSoft }]}
     >
       <Animated.View style={{ transform: [{ scale: pulse }] }}>
         <Ionicons name="flame" size={20} color={s.activeToday ? FLAME : colors.faint} />
       </Animated.View>
-      <Text style={[styles.pillText, s.activeToday && { color: FLAME }]}>{s.current}</Text>
+      <Text style={[styles.pillText, s.activeToday && { color: colors.flame }]} maxFontSizeMultiplier={1.3}>{s.current}</Text>
     </Pressable>
   );
 }
@@ -95,9 +95,9 @@ export function StreakCelebration() {
 }
 
 const styles = StyleSheet.create({
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, height: 38, borderRadius: radius.pill, backgroundColor: colors.card },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 14, height: 44, borderRadius: radius.pill, backgroundColor: colors.card },
   pillText: { fontSize: 17, fontWeight: '800', color: colors.sub, fontVariant: ['tabular-nums'] },
   scrim: { flex: 1, backgroundColor: 'rgba(21,21,15,0.6)', alignItems: 'center', justifyContent: 'center', padding: space.lg },
   card: { backgroundColor: colors.card, borderRadius: radius.lg + 6, padding: space.lg, alignItems: 'center', gap: space.md, width: '100%', maxWidth: 380 },
-  count: { fontSize: 64, fontWeight: '900', color: FLAME, letterSpacing: -2, marginTop: -8 },
+  count: { fontSize: 64, fontWeight: '900', color: colors.flame, letterSpacing: -2, marginTop: -8 },
 });

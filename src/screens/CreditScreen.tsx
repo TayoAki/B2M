@@ -49,6 +49,7 @@ export function CreditScreen() {
   return (
     <RouteSheet title="Credit habits">
       <MascotSays
+        compact
         mood={doneCount >= 4 ? 'cheer' : 'happy'}
         message={`${doneCount} of ${HABITS.length} habits in place. Paying on time and keeping balances low do most of the work.`}
       />

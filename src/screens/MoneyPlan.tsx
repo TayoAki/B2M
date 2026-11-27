@@ -62,6 +62,7 @@ export function MoneyPlan() {
   return (
     <RouteSheet title="Money plan" footer={<Button testID="apply-plan" title="Use this plan" onPress={apply} disabled={income <= 0} />}>
       <MascotSays
+        compact
         mood={tight ? 'worried' : 'happy'}
         message={
           tight

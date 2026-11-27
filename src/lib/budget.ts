@@ -24,6 +24,7 @@ export type Settings = {
   checkins: number[]; // start-of-week timestamps of finished weekly check-ins
   otherIncome: IncomeSource[]; // side jobs, owner's pay, benefits: each lands on its own paydays
   smoothBills: boolean; // a lighter paycheck holds money back for a paycheck its bills would sink
+  snoozed?: Record<string, number>; // suggestion key -> hidden until this time
 };
 /** Money that comes in besides the main paycheck. */
 export type IncomeSource = { id: string; name: string; amountCents: number; pay: PaySchedule; business?: boolean };
