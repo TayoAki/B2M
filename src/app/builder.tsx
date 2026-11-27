@@ -3,7 +3,6 @@ import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SuitPreview } from '../components/figures';
-import { Suit3D } from '../components/suit3d/Suit3D';
 import { cachedPhoto, renderPhoto } from '../lib/api';
 import { Button, H2, Segmented, Small } from '../components/ui';
 import { designSpec, designTitle, FABRICS, newDesign } from '../lib/designs';
@@ -13,7 +12,7 @@ import { MEASUREMENT_KEYS, MEASUREMENT_LABELS, type SuitDesign } from '../lib/ty
 import { c, radius, space } from '../theme';
 
 const STEPS = ['Cloth', 'Jacket', 'Trousers', 'Finish', 'Summary'] as const;
-type View3 = 'drawing' | '3d' | 'photo';
+type Preview = 'drawing' | 'photo';
 
 /** AI photo of the design. Made on request, because each one costs money and takes a few seconds. */
 function PhotoPreview({ d, height }: { d: SuitDesign; height: number }) {
@@ -83,7 +82,7 @@ export default function Builder() {
   const existing = useMemo(() => designs.find((x) => x.id === id), [designs, id]);
   const [d, setD] = useState<SuitDesign>(() => existing ?? newDesign());
   const [step, setStep] = useState(existing ? STEPS.length - 1 : 0);
-  const [view, setView] = useState<View3>('drawing');
+  const [view, setView] = useState<Preview>('drawing');
   const set = <K extends keyof SuitDesign>(k: K, v: SuitDesign[K]) => setD((x) => ({ ...x, [k]: v }));
 
   const size = profile.measurements ? suitSize(profile.measurements, profile.heightCm, profile.fit) : null;
@@ -136,7 +135,6 @@ export default function Builder() {
 
       <View style={s.preview}>
         {view === 'drawing' && <SuitPreview d={d} height={last ? 200 : 250} />}
-        {view === '3d' && <Suit3D d={d} width={220} height={last ? 200 : 250} />}
         {view === 'photo' && <PhotoPreview d={d} height={last ? 200 : 250} />}
         <View style={s.viewSwitch}>
           <Segmented
@@ -144,7 +142,6 @@ export default function Builder() {
             onChange={setView}
             options={[
               { value: 'drawing', label: 'Drawing' },
-              { value: '3d', label: '3D' },
               { value: 'photo', label: 'AI photo' },
             ]}
           />
@@ -299,7 +296,7 @@ const s = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.md, height: 44 },
   close: { minWidth: 60, minHeight: 44, justifyContent: 'center' },
   preview: { alignItems: 'center', paddingTop: space.sm, backgroundColor: '#EFEBE3' },
-  viewSwitch: { width: 260, marginVertical: space.sm },
+  viewSwitch: { width: 220, marginVertical: space.sm },
   steps: { flexDirection: 'row', paddingHorizontal: space.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line },
   step: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
   stepOn: { borderBottomColor: c.ink },

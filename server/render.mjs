@@ -30,13 +30,14 @@ export function buildPrompt(d) {
   };
   if (typeof d?.colorName !== 'string' || !/^[A-Za-z ]{2,20}$/.test(d.colorName)) throw new Error('bad_design');
   return [
-    'Studio catalogue photograph of a tailored suit displayed on a headless tailor\'s dress form with trousers hanging below, full length from collar to trouser hem, straight-on front view, centred.',
+    'Studio catalogue photograph of a tailored suit worn on a full-length headless mannequin with arms and legs, so the jacket and the trousers are both worn, not hung or folded. Full length from collar to shoes, straight-on front view, centred, standing.',
     `Cloth: ${d.colorName.toLowerCase()} ${pick('pattern')} ${pick('cloth')}.`,
     `Jacket: ${pick('closure')}, ${pick('lapel')}, ${pick('pockets')}, ${pick('buttons')} buttons.`,
     `Trousers: matching cloth, ${pick('front')}, ${pick('leg')} cut, ${pick('hem')}.`,
     d.vest ? 'A matching waistcoat is visible under the jacket.' : 'No waistcoat.',
     'Worn with a white shirt and a plain dark navy tie.',
-    'Plain warm off-white seamless background (#EFEBE3), soft even studio light, sharp focus on the cloth texture. No person, no face, no text, no logo, no props.',
+    'The background is one flat, uniform warm off-white colour (#EFEBE3) filling the whole frame like a paper backdrop: no floor line, no wall, no stand, no shadows on a wall. Soft even studio light, sharp focus on the cloth texture.',
+    'Count the jacket front buttons carefully and match the number given. No person, no face, no skin, no text, no logo, no props.',
   ].join(' ');
 }
 
