@@ -50,3 +50,19 @@ test('render returns the image or a reason', async () => {
   assert.equal((await render(design, async () => ({ ok: true, json: async () => ({}) }))).reason, 'bad_response');
   assert.equal((await render({}, async () => ({ ok: true }))).reason, 'bad_request');
 });
+
+import { parseCheck, checkPhoto } from './check.mjs';
+
+test('photo check only accepts known verdicts', () => {
+  assert.deepEqual(parseCheck('{"ok": true, "issue": null}'), { ok: true, issue: null });
+  assert.deepEqual(parseCheck('Sure: {"ok": false, "issue": "feet_cut_off"}'), { ok: false, issue: 'feet_cut_off' });
+  assert.equal(parseCheck('{"ok": false, "issue": "make a joke"}'), null);
+  assert.equal(parseCheck('no json'), null);
+});
+
+test('photo check rejects an unknown pose and handles upstream errors', async () => {
+  assert.equal((await checkPhoto({ image: 'x', pose: 'back' })).reason, 'bad_request');
+  assert.equal((await checkPhoto({ image: 'x', pose: 'front' }, async () => ({ ok: false }))).reason, 'upstream');
+  const body = { choices: [{ message: { content: '{"ok":false,"issue":"too_dark"}' } }] };
+  assert.deepEqual(await checkPhoto({ image: 'x', pose: 'side' }, async () => ({ ok: true, json: async () => body })), { ok: true, verdict: { ok: false, issue: 'too_dark' } });
+});

@@ -5,14 +5,15 @@ import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { Body, Button, Card, Display, H2, Screen, Small } from '../../components/ui';
 import { estimateFromBasics } from '../../lib/estimate';
 import { config } from '../../lib/config';
+import { requestLevelPermission } from '../../lib/level';
 import { goHome } from '../../lib/nav';
 import { useStore } from '../../lib/store';
 import { c, space } from '../../theme';
 
 const TIPS = [
   ['Wear fitted clothes', 'A T-shirt and trousers. Take off jackets, hoodies and anything baggy.'],
-  ['Prop your phone upright', 'About hip height and 8 feet (2.5 m) away, leaning on a shelf or chair.'],
-  ['Fit your whole body in', 'Head to feet inside the outline, with a light behind the phone, not behind you.'],
+  ['Prop your phone upright', 'Lean it on a shelf or chair at about hip height. Once it is steady, the camera starts by itself.'],
+  ['Step back and follow the voice', 'Stand about 8 feet (2.5 m) away. The app counts down, takes both photos and tells you if one needs a retake.'],
 ];
 
 export default function Prep() {
@@ -21,6 +22,8 @@ export default function Prep() {
   const blocked = permission && !permission.granted && !permission.canAskAgain;
 
   const openCamera = async () => {
+    // Ask for motion access on this tap too: mobile browsers only allow it from a tap.
+    requestLevelPermission();
     const p = permission?.granted ? permission : await requestPermission();
     if (p.granted) router.push('/scan/capture');
   };
@@ -47,9 +50,10 @@ export default function Prep() {
           <Button kind="ghost" label="Skip photos, estimate from height and weight" onPress={useEstimate} />
         </>
       }>
-      <Display>Two photos, about a minute</Display>
+      <Display>Prop it up. The camera does the rest.</Display>
       <Body style={{ marginTop: space.sm }}>
-        One facing the camera, one turned sideways. A timer gives you time to step back.
+        Two hands-free photos: one facing the camera, one side-on. Turn your volume up to hear
+        the prompts.
       </Body>
 
       <View style={{ marginTop: space.lg, gap: space.md }}>

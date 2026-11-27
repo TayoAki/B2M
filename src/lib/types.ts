@@ -73,5 +73,8 @@ export type SuitDesign = {
   lining: 'full' | 'half' | 'unlined';
   buttons: 'dark' | 'light' | 'brass';
   monogram: string;
+  /** Saved AI photo (a file on the phone) and the look it was made for. */
+  photo?: string;
+  photoKey?: string;
   updatedAt: number;
 };

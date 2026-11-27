@@ -45,6 +45,11 @@ export function renderKey(d: SuitDesign) {
 
 export const cachedPhoto = (d: SuitDesign) => photos.get(renderKey(d)) ?? null;
 
+/** Put an already-known photo in the cache, e.g. one saved with a design. */
+export function seedPhoto(key: string, uri: string) {
+  photos.set(key, uri);
+}
+
 /** Ask the image model for a photo-style picture of this design. Sends design choices only. */
 export async function renderPhoto(d: SuitDesign): Promise<string | null> {
   const key = renderKey(d);
@@ -61,6 +66,30 @@ export async function renderPhoto(d: SuitDesign): Promise<string | null> {
     if (!res.ok || !data.ok) return null;
     photos.set(key, data.image);
     return data.image as string;
+  } catch {
+    return null;
+  }
+}
+
+export type FrameIssue =
+  | 'no_person' | 'too_close' | 'feet_cut_off' | 'head_cut_off' | 'not_facing'
+  | 'not_side_on' | 'too_dark' | 'baggy_clothes' | 'more_than_one';
+
+/**
+ * Quick check that one scan photo is usable. Returns null if the check could not run,
+ * in which case the scan carries on: the full measurement step checks again anyway.
+ */
+export async function checkFrame(image: string, pose: 'front' | 'side'): Promise<{ pass: boolean; issue: FrameIssue | null } | null> {
+  if (!config.apiUrl) return null;
+  try {
+    const res = await fetch(`${config.apiUrl}/v1/check`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ image, pose }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) return null;
+    return { pass: !!data.pass, issue: data.issue ?? null };
   } catch {
     return null;
   }

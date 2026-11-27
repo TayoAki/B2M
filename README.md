@@ -39,7 +39,9 @@ The camera needs a development build or a real device (`npx expo run:ios`, or `e
 2. `server/` (plain Node, no dependencies) sends them to a vision model through any OpenAI-compatible endpoint and validates the reply. Photos are held in memory only.
 3. The app blends the model's reading with a height-and-weight estimate (`src/lib/estimate.ts`) so one bad reading cannot produce an absurd size, then maps measurements to sizes (`src/lib/sizing.ts`).
 
-The suit builder has two previews: a flat drawing that updates as you tap, and an AI-generated photo made on request (`POST /v1/render`, which sends design choices only).
+The scan is hands-free. Once the phone is propped upright and still (`src/lib/level.ts`), the app counts down, takes the front and side photos with voice prompts, and checks each one with a fast model (`POST /v1/check`) so a bad photo is retaken on the spot.
+
+The suit builder previews every design as an AI-generated photo (`POST /v1/render`, which sends design choices only). The photo updates a moment after the last change, so quick taps make one photo, not one each. Saved designs keep their photo as a file on the phone.
 
 Results are estimates, and the app says so. Sizing is men's US suit sizing (chest in inches plus S/R/L/XL length) with EU and UK equivalents.
 

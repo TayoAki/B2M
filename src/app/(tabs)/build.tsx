@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { SuitPreview } from '../../components/figures';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Body, Button, Display, Eyebrow, Screen, Small } from '../../components/ui';
-import { designSpec, designTitle, newDesign } from '../../lib/designs';
+import { designSpec, designTitle } from '../../lib/designs';
+import { photoSource } from '../../lib/photos';
 import { useStore } from '../../lib/store';
 import { c, radius, space } from '../../theme';
 
@@ -16,11 +16,17 @@ export default function Build() {
         <Eyebrow>Build a suit</Eyebrow>
         <Display style={{ marginTop: space.sm }}>Design it before you order it</Display>
         <Body style={{ marginTop: space.sm }}>
-          Pick the cloth, lapel, pockets and trouser cut, and watch the suit change. You end up
-          with a spec sheet, in your sizes, to hand to any tailor.
+          Pick the cloth, lapel, pockets and trouser cut, and see a photo of your suit update as
+          you go. You end up with a spec sheet, in your sizes, to hand to any tailor.
         </Body>
         <View style={s.empty}>
-          <SuitPreview d={{ ...newDesign(), lapel: 'peak', pattern: 'pinstripe' }} height={300} />
+          <Image
+            source={require('../../../assets/sample-suit.jpg')}
+            accessibilityLabel="Example: a charcoal pinstripe double-breasted suit"
+            style={s.sample}
+            resizeMode="contain"
+          />
+          <Small style={{ marginTop: 6 }}>Example AI photo</Small>
         </View>
       </Screen>
     );
@@ -39,7 +45,11 @@ export default function Build() {
             onPress={() => router.push({ pathname: '/builder', params: { id: d.id } })}
             style={({ pressed }) => [s.item, pressed && { opacity: 0.8 }]}>
             <View style={s.thumb}>
-              <SuitPreview d={d} height={96} />
+              {photoSource(d.photo) ? (
+                <Image source={{ uri: photoSource(d.photo)! }} style={s.thumbImg} accessibilityIgnoresInvertColors />
+              ) : (
+                <Text style={s.thumbEmpty}>No photo</Text>
+              )}
             </View>
             <View style={{ flex: 1 }}>
               <Text style={s.title}>{designTitle(d)}</Text>
@@ -64,6 +74,9 @@ const s = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: c.line,
   },
-  thumb: { backgroundColor: c.stage, borderRadius: radius.sm, paddingHorizontal: 8, paddingVertical: 6 },
+  thumb: { width: 72, height: 96, backgroundColor: c.stage, borderRadius: radius.sm, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  thumbImg: { width: 72, height: 96 },
+  thumbEmpty: { fontSize: 11, color: c.muted },
+  sample: { width: 240, height: 320, borderRadius: 8 },
   title: { fontSize: 16, fontWeight: '600', color: c.ink, marginBottom: 2 },
 });

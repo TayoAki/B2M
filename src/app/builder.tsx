@@ -1,57 +1,104 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { SuitPreview } from '../components/figures';
-import { cachedPhoto, renderPhoto } from '../lib/api';
+import { cachedPhoto, renderKey, renderPhoto, seedPhoto } from '../lib/api';
 import { config } from '../lib/config';
 import { Button, H2, Segmented, Small } from '../components/ui';
 import { designSpec, designTitle, FABRICS, newDesign } from '../lib/designs';
 import { fmtLen, suitSize } from '../lib/sizing';
+import { dropPhoto, keepPhoto, photoSource } from '../lib/photos';
 import { useStore } from '../lib/store';
 import { MEASUREMENT_KEYS, MEASUREMENT_LABELS, type SuitDesign } from '../lib/types';
 import { c, radius, space } from '../theme';
 
 const STEPS = ['Cloth', 'Jacket', 'Trousers', 'Finish', 'Summary'] as const;
-type Preview = 'drawing' | 'photo';
+type Shown = { key: string; uri: string };
 
-/** AI photo of the design. Made on request, because each one costs money and takes a few seconds. */
-function PhotoPreview({ d, height }: { d: SuitDesign; height: number }) {
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const [, bump] = useState(0);
-  const uri = cachedPhoto(d);
-  const make = async () => {
-    setBusy(true);
-    setFailed(false);
-    const out = await renderPhoto(d);
-    setFailed(!out);
-    setBusy(false);
-    bump((n) => n + 1);
+/**
+ * The AI photo of the design. It updates by itself a moment after the last change, so
+ * quick taps through the options make one photo, not one each. Looks already seen are
+ * cached, so going back to one is instant.
+ */
+function useSuitPhoto(d: SuitDesign) {
+  const key = renderKey(d);
+  const [shown, setShown] = useState<Shown | null>(() => {
+    const saved = photoSource(d.photo);
+    if (saved && d.photoKey) {
+      seedPhoto(d.photoKey, saved);
+      return { key: d.photoKey, uri: saved };
+    }
+    return null;
+  });
+  const [failedKey, setFailedKey] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const fresh = shown?.key === key;
+
+  useEffect(() => {
+    if (fresh || !config.apiUrl) return;
+    let live = true;
+    const hit = cachedPhoto(d);
+    const t = setTimeout(async () => {
+      const uri = hit ?? (await renderPhoto(d));
+      if (!live) return;
+      if (uri) {
+        setShown({ key, uri });
+        setFailedKey(null);
+      } else setFailedKey(key);
+    }, hit ? 0 : 1600);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+    // The key captures every option that changes how the suit looks.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, fresh, attempt]);
+
+  return {
+    shown,
+    fresh,
+    failed: failedKey === key,
+    retry: () => {
+      setFailedKey(null);
+      setAttempt((n) => n + 1);
+    },
   };
-  if (uri) {
+}
+
+function SuitPhoto({ photo, height }: { photo: ReturnType<typeof useSuitPhoto>; height: number }) {
+  const { shown, fresh, failed, retry } = photo;
+  const width = Math.round(height * 0.75);
+  if (!config.apiUrl) {
     return (
-      <View style={{ alignItems: 'center' }}>
-        <Image source={{ uri }} accessibilityLabel="AI-generated photo of your suit" style={{ height, width: height * 0.75, borderRadius: 8 }} />
+      <View style={[s.photoBox, { height, width: width + 60 }]}>
+        <Small style={{ textAlign: 'center' }}>Suit photos need the {config.appName} service, which is not set up in this build.</Small>
       </View>
     );
   }
   return (
-    <View style={{ height, alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: space.lg }}>
-      {busy ? (
-        <>
-          <ActivityIndicator color={c.ink} />
-          <Small>Making your photo. About 15 seconds.</Small>
-        </>
+    <View style={{ height, width, alignItems: 'center', justifyContent: 'center' }}>
+      {shown ? (
+        <Image
+          source={{ uri: shown.uri }}
+          accessibilityLabel="AI-generated photo of your suit"
+          style={{ height, width, borderRadius: 8, opacity: fresh ? 1 : 0.45 }}
+        />
       ) : (
-        <>
-          <Small style={{ textAlign: 'center' }}>
-            {failed
-              ? 'The photo could not be made. Check your connection and try again.'
-              : 'See this design as a photo. It is AI-generated, so small details can differ from your choices.'}
-          </Small>
-          <Button kind="secondary" label={failed ? 'Try again' : 'Make photo'} onPress={make} style={{ minHeight: 44 }} />
-        </>
+        <View style={[s.photoBox, { height, width }]} />
+      )}
+      {!fresh && (
+        <View style={s.photoStatus} pointerEvents={failed ? 'auto' : 'none'}>
+          {failed ? (
+            <Pressable accessibilityRole="button" onPress={retry} style={s.photoChip}>
+              <Text style={s.photoChipText}>Photo didn&apos;t update. Tap to retry</Text>
+            </Pressable>
+          ) : (
+            <View style={s.photoChip}>
+              <ActivityIndicator size="small" color={c.paper} />
+              <Text style={s.photoChipText}>{shown ? 'Updating photo…' : 'Making your suit photo…'}</Text>
+            </View>
+          )}
+        </View>
       )}
     </View>
   );
@@ -83,15 +130,28 @@ export default function Builder() {
   const existing = useMemo(() => designs.find((x) => x.id === id), [designs, id]);
   const [d, setD] = useState<SuitDesign>(() => existing ?? newDesign());
   const [step, setStep] = useState(existing ? STEPS.length - 1 : 0);
-  const [view, setView] = useState<Preview>('drawing');
   const set = <K extends keyof SuitDesign>(k: K, v: SuitDesign[K]) => setD((x) => ({ ...x, [k]: v }));
+  const photo = useSuitPhoto(d);
+  const [saving, setSaving] = useState(false);
 
   const size = profile.measurements ? suitSize(profile.measurements, profile.heightCm, profile.fit) : null;
   const last = step === STEPS.length - 1;
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/build'));
-  const save = () => {
-    saveDesign({ ...d, updatedAt: Date.now() });
+  const save = async () => {
+    setSaving(true);
+    let { photo: ref, photoKey } = d;
+    // Keep the newest photo with the design, replacing the old file if the look changed.
+    if (photo.shown && photo.shown.key !== d.photoKey) {
+      const kept = await keepPhoto(d.id, photo.shown.uri);
+      if (kept) {
+        dropPhoto(d.photo);
+        ref = kept;
+        photoKey = photo.shown.key;
+      }
+    }
+    saveDesign({ ...d, photo: ref, photoKey, updatedAt: Date.now() });
+    setSaving(false);
     close();
   };
   const remove = () => {
@@ -135,18 +195,8 @@ export default function Builder() {
       </View>
 
       <View style={s.preview}>
-        {view === 'drawing' && <SuitPreview d={d} height={last ? 200 : 250} />}
-        {view === 'photo' && <PhotoPreview d={d} height={last ? 200 : 250} />}
-        <View style={s.viewSwitch}>
-          <Segmented
-            value={view}
-            onChange={setView}
-            options={[
-              { value: 'drawing', label: 'Drawing' },
-              { value: 'photo', label: 'AI photo' },
-            ]}
-          />
-        </View>
+        <SuitPhoto photo={photo} height={last ? 210 : 270} />
+        <Small style={s.photoNote}>AI photo. Small details can differ from your choices; the spec sheet is what gets made.</Small>
       </View>
 
       <View style={s.steps} accessibilityRole="tablist">
@@ -279,7 +329,7 @@ export default function Builder() {
         {last ? (
           <>
             <Button kind="secondary" label="Share" onPress={share} style={{ flex: 1 }} />
-            <Button label="Save design" onPress={save} style={{ flex: 1.4 }} />
+            <Button label={saving ? 'Saving…' : 'Save design'} onPress={save} disabled={saving} style={{ flex: 1.4 }} />
           </>
         ) : (
           <>
@@ -296,8 +346,20 @@ const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: c.paper },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.md, height: 44 },
   close: { minWidth: 60, minHeight: 44, justifyContent: 'center' },
-  preview: { alignItems: 'center', paddingTop: space.sm, backgroundColor: c.stage },
-  viewSwitch: { width: 220, marginVertical: space.sm },
+  preview: { alignItems: 'center', paddingTop: space.sm, paddingBottom: 6, backgroundColor: c.stage },
+  photoNote: { fontSize: 11, lineHeight: 15, marginTop: 6, paddingHorizontal: space.lg, textAlign: 'center' },
+  photoBox: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#E3DCCD', borderRadius: 8, padding: space.md },
+  photoStatus: { position: 'absolute', left: 0, right: 0, bottom: 12, alignItems: 'center' },
+  photoChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: 36,
+    paddingHorizontal: 14,
+    borderRadius: 18,
+    backgroundColor: 'rgba(11,11,12,0.78)',
+  },
+  photoChipText: { color: '#F4F0E8', fontSize: 13, fontWeight: '600' },
   steps: { flexDirection: 'row', paddingHorizontal: space.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line },
   step: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
   stepOn: { borderBottomColor: c.ink },

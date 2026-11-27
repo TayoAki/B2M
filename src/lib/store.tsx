@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { dropPhoto } from './photos';
 import type { Fit, Measurements, Profile, Source, SuitDesign, Units } from './types';
 
 const KEY = 'nyoni/v1';
@@ -79,13 +80,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [],
   );
   const deleteDesign = useCallback(
-    (id: string) => setState((s) => ({ ...s, designs: s.designs.filter((x) => x.id !== id) })),
+    (id: string) =>
+      setState((s) => {
+        dropPhoto(s.designs.find((x) => x.id === id)?.photo);
+        return { ...s, designs: s.designs.filter((x) => x.id !== id) };
+      }),
     [],
   );
   const eraseEverything = useCallback(async () => {
+    state.designs.forEach((d) => dropPhoto(d.photo));
     await AsyncStorage.removeItem(KEY).catch(() => {});
     setState(initial);
-  }, []);
+  }, [state.designs]);
 
   const value = useMemo(
     () => ({ ...state, ready, setUnits, setBasics, setMeasurements, saveDesign, deleteDesign, eraseEverything }),
