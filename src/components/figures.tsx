@@ -43,7 +43,7 @@ export function BodyFigure({ height = 260, highlight }: { height?: number; highl
       {tape('chest', 'M65 112q35 9 70 0')}
       {tape('waist', 'M69 160q31 7 62 0')}
       {tape('hips', 'M65 202q35 8 70 0')}
-      {tape('sleeve', 'M55 80l-12 124')}
+      {tape('sleeve', 'M56 82L24 204')}
       {tape('inseam', 'M96 232l-10 144')}
     </Svg>
   );

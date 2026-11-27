@@ -1,6 +1,6 @@
 // Nyoni Couture measurement and suit-photo API. No dependencies: `node server/index.mjs`.
 import http from 'node:http';
-import { scan } from './scan.mjs';
+import { scan, scanConfigured } from './scan.mjs';
 import { geometryCheck } from './geometry.mjs';
 import { cleanRecord, exportTokenOk, readRecords, saveRecord, tailorCodeOk } from './calibration.mjs';
 import { render } from './render.mjs';
@@ -18,11 +18,11 @@ const LIMITS = {
 };
 
 const hits = new Map();
-function allowed(ip, route) {
+function allowed(ip, route, boost = 1) {
   const key = `${route} ${ip}`;
   const now = Date.now();
   const recent = (hits.get(key) || []).filter((t) => now - t < 3_600_000);
-  if (recent.length >= LIMITS[route]) return false;
+  if (recent.length >= LIMITS[route] * boost) return false;
   recent.push(now);
   hits.set(key, recent);
   return true;
@@ -65,7 +65,8 @@ const isB64Jpeg = (s) => typeof s === 'string' && s.length > 1000 && s.startsWit
 
 export const server = http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return send(res, 204, {});
-  if (req.method === 'GET' && req.url === '/health') return send(res, 200, { ok: true });
+  // `scan` tells the app up front whether a photo scan can work, before anyone poses.
+  if (req.method === 'GET' && req.url === '/health') return send(res, 200, { ok: true, scan: scanConfigured() });
   if (req.method === 'GET' && req.url === '/v1/calibration/export') {
     if (!exportTokenOk(req.headers.authorization || '')) return send(res, 401, { ok: false, reason: 'unauthorized' });
     res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' });
@@ -76,7 +77,10 @@ export const server = http.createServer(async (req, res) => {
   }
 
   const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').toString().split(',')[0].trim();
-  if (!allowed(ip, req.url)) return send(res, 429, { ok: false, reason: 'rate_limited' });
+  // Everyone on a shop's Wi-Fi shares one address, so a phone with the tailor code gets 10x
+  // the limit; a fitting day of 20 scans would otherwise be blocked after 12.
+  const boost = tailorCodeOk(req.headers['x-tailor-code'] || '') ? 10 : 1;
+  if (!allowed(ip, req.url, boost)) return send(res, 429, { ok: false, reason: 'rate_limited' });
 
   let input;
   try {

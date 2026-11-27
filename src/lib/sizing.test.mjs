@@ -44,3 +44,9 @@ test('estimate is plausible and blend stays near it', () => {
   const b = blendScan(wild, 178, 78);
   assert.ok(b.chest < e.chest * 1.12 && b.waist > e.waist * 0.88);
 });
+
+test('a whole-inch chest is not tipped down by floating point', () => {
+  const s = suitSize({ ...m(40, 34), chest: inToCm(41) }, 178, 'regular');
+  assert.equal(s.jacketChest, 42);
+  assert.equal(suitSize({ ...m(40, 34), chest: inToCm(39) }, 178, 'regular').jacketChest, 40);
+});

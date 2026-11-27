@@ -1,6 +1,8 @@
 import type { Fit, Measurements } from './types';
 
-export const cmToIn = (cm: number) => cm / 2.54;
+// Inch values that should be whole (41" stored as 104.14 cm) come back as 40.99999...;
+// the nudge stops that tipping a size down.
+export const cmToIn = (cm: number) => cm / 2.54 + 1e-9;
 export const inToCm = (inch: number) => inch * 2.54;
 export const kgToLb = (kg: number) => kg * 2.20462;
 export const lbToKg = (lb: number) => lb / 2.20462;

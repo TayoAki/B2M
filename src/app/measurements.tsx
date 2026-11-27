@@ -27,6 +27,9 @@ export default function EditMeasurements() {
   const [vals, setVals] = useState<Record<string, string>>(
     Object.fromEntries(MEASUREMENT_KEYS.map((k) => [k, show(start[k])])),
   );
+  // Only fields the person changed are saved from the text box. The others keep their exact
+  // stored value: the boxes show rounded numbers, and saving those back would shift sizes.
+  const [touched, setTouched] = useState<Partial<Record<keyof Measurements, true>>>({});
 
   const toCm = (k: keyof Measurements) => {
     const n = Number(vals[k]);
@@ -38,7 +41,9 @@ export default function EditMeasurements() {
   });
 
   const save = () => {
-    const m = Object.fromEntries(MEASUREMENT_KEYS.map((k) => [k, Math.round(toCm(k) * 10) / 10])) as Measurements;
+    const m = Object.fromEntries(
+      MEASUREMENT_KEYS.map((k) => [k, touched[k] ? Math.round(toCm(k) * 10) / 10 : start[k]]),
+    ) as Measurements;
     const wasOnboarded = onboarded;
     setMeasurements(m, 'manual', []);
     if (wasOnboarded && router.canGoBack()) router.back();
@@ -70,8 +75,10 @@ export default function EditMeasurements() {
                   <TextInput
                     accessibilityLabel={`${MEASUREMENT_LABELS[k]} in ${unit}`}
                     value={vals[k]}
-                    onChangeText={(t) =>
-                      setVals((v) => ({ ...v, [k]: t.replace(/[^0-9.]/g, '').slice(0, 5) }))
+                    onChangeText={(t) => {
+                        setTouched((x) => ({ ...x, [k]: true }));
+                        setVals((v) => ({ ...v, [k]: t.replace(/[^0-9.]/g, '').slice(0, 5) }));
+                      }
                     }
                     keyboardType="decimal-pad"
                     inputMode="decimal"

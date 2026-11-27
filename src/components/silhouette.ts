@@ -13,10 +13,11 @@ function smooth(points: P[]) {
   return d + 'Z';
 }
 
-// Left half of the front view, neck to crotch. The right half is its mirror.
+// Left half of the front view, neck to crotch, arms held out in an A as the scan asks.
+// The right half is its mirror.
 const HALF: P[] = [
-  [93, 56], [84, 66], [60, 74], [50, 104], [45, 158], [38, 204], [38, 226], [49, 224],
-  [52, 204], [58, 160], [65, 116], [69, 160], [64, 202], [65, 252], [71, 302], [73, 342],
+  [93, 56], [84, 66], [60, 74], [48, 102], [34, 150], [22, 196], [16, 214], [26, 222],
+  [34, 206], [46, 166], [60, 126], [66, 118], [69, 160], [64, 202], [65, 252], [71, 302], [73, 342],
   [77, 378], [70, 391], [95, 391], [91, 374], [93, 300], [100, 228],
 ];
 

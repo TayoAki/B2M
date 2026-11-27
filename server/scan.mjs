@@ -4,6 +4,9 @@ import fs from 'node:fs';
 import { geometryMeasure } from './geometry.mjs';
 import { KEYS, measure as measureAi } from './measure.mjs';
 
+/** True when an AI key is set; without one every scan fails, so the app should not offer it. */
+export const scanConfigured = () => !!(process.env.LLM_API_KEY || process.env.OPENROUTER_API_KEY);
+
 const CONFIG = JSON.parse(fs.readFileSync(new URL('./scan-config.json', import.meta.url), 'utf8'));
 
 export const GEOMETRY_ISSUES = {

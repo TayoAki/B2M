@@ -2,10 +2,30 @@ import { config } from './config';
 import { fabricName } from './designs';
 import type { Measurements, ScanMethod, ScanRecord, SuitDesign } from './types';
 
+/** Set from the store: phones used by Nyoni tailors send their code for a higher hourly limit. */
+let tailorHeader: Record<string, string> = {};
+export function setRequestTailorCode(code: string) {
+  tailorHeader = code ? { 'x-tailor-code': code } : {};
+}
+const jsonHeaders = () => ({ 'content-type': 'application/json', ...tailorHeader });
+
+/** Whether photo scans can work right now. null when the service cannot be reached. */
+export async function scanAvailable(): Promise<boolean | null> {
+  if (!config.apiUrl) return false;
+  try {
+    const res = await fetch(`${config.apiUrl}/health`);
+    const data = await res.json();
+    return data.ok === true && data.scan !== false;
+  } catch {
+    return null;
+  }
+}
+
 export type ScanResult =
   | { ok: true; measurements: Measurements; method: ScanMethod; raw: ScanRecord['raw']; observations: string[]; confidence: 'low' | 'medium' | 'high' }
   | { ok: false; reason: 'unusable_photos'; message: string }
-  | { ok: false; reason: 'unavailable' };
+  | { ok: false; reason: 'unavailable' }
+  | { ok: false; reason: 'busy' };
 
 /** Two photos held in memory between the camera and the analysis screen. Never written to disk. */
 export const scanSession: { front: string | null; side: string | null } = { front: null, side: null };
@@ -21,7 +41,7 @@ export async function analyzeScan(heightCm: number, weightKg: number): Promise<S
   try {
     const res = await fetch(`${config.apiUrl}/v1/measure`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: jsonHeaders(),
       body: JSON.stringify({ front, side, heightCm, weightKg }),
     });
     const data = await res.json();
@@ -29,6 +49,7 @@ export async function analyzeScan(heightCm: number, weightKg: number): Promise<S
     if (data.reason === 'unusable_photos') {
       return { ok: false, reason: 'unusable_photos', message: data.message };
     }
+    if (res.status === 429) return { ok: false, reason: 'busy' };
     return { ok: false, reason: 'unavailable' };
   } catch {
     return { ok: false, reason: 'unavailable' };
@@ -59,7 +80,7 @@ export async function renderPhoto(d: SuitDesign): Promise<string | null> {
   try {
     const res = await fetch(`${config.apiUrl}/v1/render`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: jsonHeaders(),
       body: JSON.stringify({ design: JSON.parse(key) }),
     });
     const data = await res.json();
@@ -84,7 +105,7 @@ export async function checkFrame(image: string, pose: 'front' | 'side'): Promise
   try {
     const res = await fetch(`${config.apiUrl}/v1/check`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: jsonHeaders(),
       body: JSON.stringify({ image, pose }),
     });
     const data = await res.json();

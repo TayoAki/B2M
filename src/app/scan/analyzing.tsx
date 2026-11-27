@@ -62,6 +62,7 @@ export default function Analyzing() {
 
   if (failed) {
     const photos = failed.reason === 'unusable_photos';
+    const busy = failed.reason === 'busy';
     return (
       <Screen
         footer={
@@ -78,12 +79,14 @@ export default function Analyzing() {
           </>
         }>
         <Display style={{ marginTop: space.xl }}>
-          {photos ? 'Those photos need a retake' : 'We could not read your photos'}
+          {photos ? 'Those photos need a retake' : busy ? 'Too many scans for now' : 'The scan isn’t working right now'}
         </Display>
         <Body style={{ marginTop: space.sm }}>
           {photos
             ? failed.message
-            : 'The measuring service did not respond. Check your connection and try again. Your photos are still on this phone only.'}
+            : busy
+              ? 'There have been a lot of scans from this network in the last hour. Try again later, or use an estimate for now.'
+              : 'Our measuring service had a problem, not your photos. Try again in a few minutes, or use an estimate for now. Your photos were not kept.'}
         </Body>
       </Screen>
     );

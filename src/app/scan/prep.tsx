@@ -1,9 +1,10 @@
 import { useCameraPermissions } from 'expo-camera';
 import { router } from 'expo-router';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { Body, Button, Card, Display, H2, Screen, Small } from '../../components/ui';
 import { estimateFromBasics } from '../../lib/estimate';
+import { scanAvailable } from '../../lib/api';
 import { config } from '../../lib/config';
 import { requestLevelPermission } from '../../lib/level';
 import { goHome } from '../../lib/nav';
@@ -20,6 +21,16 @@ export default function Prep() {
   const { profile, onboarded, setMeasurements } = useStore();
   const [permission, requestPermission] = useCameraPermissions();
   const blocked = permission && !permission.granted && !permission.canAskAgain;
+  // Ask the service up front, so nobody props a phone and poses for a scan that cannot work.
+  const [available, setAvailable] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    scanAvailable().then((ok) => live && setAvailable(ok));
+    return () => {
+      live = false;
+    };
+  }, []);
+  const down = available === false;
 
   const openCamera = async () => {
     // Ask for motion access on this tap too: mobile browsers only allow it from a tap.
@@ -39,17 +50,35 @@ export default function Prep() {
       step={onboarded ? undefined : 'Step 2 of 3'}
       footer={
         <>
-          {blocked ? (
-            <Button
-              label="Open Settings to allow the camera"
-              onPress={() => (Platform.OS === 'web' ? undefined : Linking.openSettings())}
-            />
+          {down ? (
+            <>
+              <Button label="Use an estimate for now" onPress={useEstimate} />
+              <Button kind="ghost" label="Enter my measurements" onPress={() => router.push('/measurements')} />
+            </>
           ) : (
-            <Button label="Agree and open camera" onPress={openCamera} />
+            <>
+              {blocked ? (
+                <Button
+                  label="Open Settings to allow the camera"
+                  onPress={() => (Platform.OS === 'web' ? undefined : Linking.openSettings())}
+                />
+              ) : (
+                <Button label="Agree and open camera" onPress={openCamera} />
+              )}
+              <Button kind="ghost" label="Skip photos, estimate from height and weight" onPress={useEstimate} />
+            </>
           )}
-          <Button kind="ghost" label="Skip photos, estimate from height and weight" onPress={useEstimate} />
         </>
       }>
+      {down && (
+        <View style={s.down}>
+          <H2 style={{ color: c.warn }}>Photo scans are paused right now</H2>
+          <Small style={{ fontSize: 14, lineHeight: 20, marginTop: 4, color: c.body }}>
+            Our measuring service is not available. You can get a size from your height and weight
+            now and scan later.
+          </Small>
+        </View>
+      )}
       <Display>Prop it up. The camera does the rest.</Display>
       <Body style={{ marginTop: space.sm }}>
         Two hands-free photos: one facing the camera, one side-on. Turn your volume up to hear
@@ -96,6 +125,7 @@ export default function Prep() {
 }
 
 const s = StyleSheet.create({
+  down: { backgroundColor: c.warnBg, borderRadius: 16, padding: space.md, marginBottom: space.md },
   tip: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
   num: {
     width: 28,

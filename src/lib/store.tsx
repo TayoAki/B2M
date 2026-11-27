@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { setRequestTailorCode } from './api';
 import { dropPhoto } from './photos';
 import type { Fit, Measurements, Profile, ScanRecord, Source, SuitDesign, Units } from './types';
 
@@ -62,6 +63,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (ready) AsyncStorage.setItem(KEY, JSON.stringify(state)).catch(() => {});
   }, [state, ready]);
+
+  useEffect(() => {
+    setRequestTailorCode(state.tailorCode);
+  }, [state.tailorCode]);
 
   const setUnits = useCallback((units: Units) => setState((s) => ({ ...s, units })), []);
   const setBasics = useCallback(

@@ -69,3 +69,15 @@ test('tailor code and export token are checked', () => {
   assert.equal(cal.exportTokenOk('Bearer secret-token'), true);
   assert.equal(cal.exportTokenOk('secret-token'), false);
 });
+
+test('health says whether scans can work', async () => {
+  const { scanConfigured } = await import('./scan.mjs');
+  const before = process.env.LLM_API_KEY;
+  delete process.env.LLM_API_KEY;
+  delete process.env.OPENROUTER_API_KEY;
+  assert.equal(scanConfigured(), false);
+  process.env.OPENROUTER_API_KEY = 'k';
+  assert.equal(scanConfigured(), true);
+  delete process.env.OPENROUTER_API_KEY;
+  if (before) process.env.LLM_API_KEY = before;
+});
