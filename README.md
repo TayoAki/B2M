@@ -1,0 +1,75 @@
+# Leftover
+
+A budgeting app that does one thing: it tells you what you can spend **today** and still make it to payday.
+Logging a purchase is plus button, amount, done.
+
+- No bank login, no account, no paywall, no ads, no analytics
+- All data is stored on the device (AsyncStorage)
+- Built with Expo (SDK 58) and React Native, TypeScript
+
+## How the number works
+
+```
+free this cycle = monthly income - monthly bills - savings
+today's number  = (free this cycle - spent before today) / days until payday
+left today      = today's number - spent today
+```
+
+Underspending rolls forward across the remaining days. Overspending is absorbed the same way.
+The logic lives in `src/lib/budget.ts`.
+
+## Run it
+
+```bash
+npm install
+```
+
+```bash
+npx expo start
+```
+
+Scan the QR code with Expo Go, or press `w` for the web preview.
+
+```bash
+npm run typecheck
+```
+
+## Flows
+
+| Flow | Where |
+| --- | --- |
+| Onboarding: welcome, income + currency + payday, bills, savings, reveal | `src/screens/Onboarding.tsx` |
+| Today: left-today ring, cycle stats, today's spending, upcoming bills | `src/screens/Today.tsx` |
+| Add / edit / delete expense: keypad sheet with category chips | `src/components/AddExpenseSheet.tsx` |
+| History grouped by day | `src/screens/History.tsx` |
+| Insights: category ring, day-by-day bars, category list | `src/screens/Insights.tsx` |
+| Settings: plan, bills, how it works, CSV export, privacy, support, delete all data | `src/screens/Settings.tsx` |
+
+## Before you submit to the App Store
+
+Things only you can do:
+
+1. In `app.json`, replace `com.example.leftover` (iOS `bundleIdentifier` and Android `package`) with your own identifier.
+2. In `src/config.ts`, set `SUPPORT_EMAIL` and `PRIVACY_URL` to real values. Reviewers reject placeholder contact details.
+3. Host `docs/privacy.html` somewhere public (GitHub Pages works) and update the email inside it. Use that URL as `PRIVACY_URL` and as the Privacy Policy URL in App Store Connect.
+4. Check that the name "Leftover" is free on the App Store, or rename it in `app.json` and `src/config.ts`.
+5. Build and submit:
+
+```bash
+npx eas-cli@latest build --platform ios --profile production
+```
+
+```bash
+npx eas-cli@latest submit --platform ios
+```
+
+App Store Connect answers that match this build:
+
+- **App Privacy:** "Data Not Collected"
+- **Sign-in required:** No, so no demo account is needed
+- **Encryption:** no non-exempt encryption (already declared in `app.json`)
+- **Age rating:** 4+
+- **Category:** Finance
+- **Price:** Free, no in-app purchases
+- **Screenshots:** 6.9" iPhone set is required. iPad is not, because `supportsTablet` is `false`
+- **Support URL:** required. A page with your support email is enough

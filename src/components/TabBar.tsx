@@ -1,0 +1,83 @@
+import { Ionicons } from '@expo/vector-icons';
+import React from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { IconName } from '../lib/categories';
+import { colors } from '../theme';
+import { tap } from './ui';
+
+export type Tab = 'today' | 'history' | 'insights' | 'settings';
+
+const TABS: { id: Tab; label: string; icon: IconName; iconOn: IconName }[] = [
+  { id: 'today', label: 'Today', icon: 'sunny-outline', iconOn: 'sunny' },
+  { id: 'history', label: 'History', icon: 'time-outline', iconOn: 'time' },
+  { id: 'insights', label: 'Insights', icon: 'pie-chart-outline', iconOn: 'pie-chart' },
+  { id: 'settings', label: 'Settings', icon: 'settings-outline', iconOn: 'settings' },
+];
+
+export function TabBar({ tab, onTab, onAdd }: { tab: Tab; onTab: (t: Tab) => void; onAdd: () => void }) {
+  const insets = useSafeAreaInsets();
+  const item = (t: (typeof TABS)[number]) => {
+    const on = tab === t.id;
+    return (
+      <Pressable
+        key={t.id}
+        testID={`tab-${t.id}`}
+        accessibilityRole="tab"
+        accessibilityLabel={t.label}
+        accessibilityState={{ selected: on }}
+        onPress={() => {
+          tap();
+          onTab(t.id);
+        }}
+        style={styles.item}
+      >
+        <Ionicons name={on ? t.iconOn : t.icon} size={23} color={on ? colors.ink : colors.faint} />
+        <Text style={[styles.label, { color: on ? colors.ink : colors.faint }]}>{t.label}</Text>
+      </Pressable>
+    );
+  };
+  return (
+    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+      {TABS.slice(0, 2).map(item)}
+      <View style={styles.item}>
+        <Pressable
+          testID="add"
+          accessibilityRole="button"
+          accessibilityLabel="Add expense"
+          onPress={() => {
+            tap();
+            onAdd();
+          }}
+          style={({ pressed }) => [styles.add, pressed && { transform: [{ scale: 0.94 }] }]}
+        >
+          <Ionicons name="add" size={34} color={colors.ink} />
+        </Pressable>
+      </View>
+      {TABS.slice(2).map(item)}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  bar: {
+    flexDirection: 'row',
+    backgroundColor: colors.card,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.line,
+    paddingTop: 8,
+  },
+  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  label: { fontSize: 11, fontWeight: '600' },
+  add: {
+    width: 62,
+    height: 62,
+    borderRadius: 31,
+    backgroundColor: colors.lime,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: -30,
+    borderWidth: 5,
+    borderColor: colors.card,
+  },
+});
