@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const FILE = () => process.env.STATE_FILE || '/data/app-state.json';
-const EMPTY = () => ({ devices: {}, orders: {}, seenEvents: [], accounts: {}, identities: {}, sessions: {} });
+const EMPTY = () => ({ devices: {}, orders: {}, seenEvents: [], accounts: {}, identities: {}, sessions: {}, segments: {}, campaigns: {}, watches: {}, wooOrders: {} });
 let state = load();
 let timer = null;
 
@@ -54,6 +54,8 @@ export function upsertDevice(id, fields) {
 export function removeDevice(id) {
   delete state.devices[id];
   for (const [oid, o] of Object.entries(state.orders)) if (o.installId === id) delete state.orders[oid];
+  for (const [k, w] of Object.entries(state.watches)) if (w.installId === id) delete state.watches[k];
+  for (const c of Object.values(state.campaigns)) c.opened = c.opened.filter((x) => x !== id);
   persist();
 }
 
@@ -111,6 +113,7 @@ export function firstTime(eventId) {
 // customers with the same email. Identities are the ways they can sign in (email code, Apple).
 
 export const getAccount = (id) => (id && state.accounts[id]) || null;
+export const accountByEmail = (email) => Object.values(state.accounts).find((a) => a.email === String(email || '').toLowerCase()) || null;
 export const accountByWpCustomer = (wpCustomerId) => Object.values(state.accounts).find((a) => a.wpCustomerId === wpCustomerId) || null;
 export const accountByIdentity = (identity) => getAccount(state.identities[identity]);
 
@@ -154,4 +157,61 @@ export function removeAccount(accountId) {
   for (const d of Object.values(state.devices)) if (d.accountId === accountId) delete d.accountId;
   for (const o of Object.values(state.orders)) if (o.accountId === accountId) delete o.accountId;
   persist();
+}
+
+// --- Segments, campaigns and stock alerts ---------------------------------------------------
+
+export const allOrders = () => Object.entries(state.orders).map(([id, o]) => ({ id, ...o }));
+
+export const listSegments = () => Object.values(state.segments).sort((a, b) => (a.name < b.name ? -1 : 1));
+export function saveSegment(seg) {
+  state.segments[seg.id] = seg;
+  persist();
+  return seg;
+}
+export function removeSegment(id) {
+  delete state.segments[id];
+  persist();
+}
+
+export function saveCampaign(c) {
+  state.campaigns[c.id] = { opened: [], ...state.campaigns[c.id], ...c };
+  persist();
+  return state.campaigns[c.id];
+}
+export const getCampaign = (id) => state.campaigns[id] ?? null;
+export const listCampaigns = () =>
+  Object.values(state.campaigns)
+    .map(({ opened, ...c }) => ({ ...c, opens: opened.length }))
+    .sort((a, b) => (a.sentAt < b.sentAt ? 1 : -1));
+/** Counts each phone's first tap on a campaign. */
+export function markOpened(campaignId, installId) {
+  const c = state.campaigns[campaignId];
+  if (!c || c.opened.includes(installId)) return false;
+  c.opened.push(installId);
+  persist();
+  return true;
+}
+
+/** "Tell me when it's back": one entry per phone per variation. */
+export function addWatch(installId, variationId, info) {
+  state.watches[`${installId}|${variationId}`] = { installId, variationId, ...info, createdAt: new Date().toISOString() };
+  persist();
+}
+export function removeWatch(installId, variationId) {
+  delete state.watches[`${installId}|${variationId}`];
+  persist();
+}
+export const allWatches = () => Object.values(state.watches);
+export const watchesFor = (installId) => Object.values(state.watches).filter((w) => w.installId === installId);
+export const watchersOf = (variationId) => Object.values(state.watches).filter((w) => w.variationId === variationId);
+
+/** Website (WooCommerce) orders already told about, per status, so repeats are not sent. */
+export function wooFirstTime(orderId, status) {
+  const k = String(orderId);
+  const seen = (state.wooOrders[k] ??= []);
+  if (seen.includes(status)) return false;
+  seen.push(status);
+  persist();
+  return true;
 }

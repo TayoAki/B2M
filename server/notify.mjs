@@ -150,3 +150,50 @@ export async function ordersForInstall(installId, accountId = null) {
     })
     .filter(Boolean);
 }
+
+// --- Website (WooCommerce) orders --------------------------------------------------------
+
+const WOO_MESSAGES = {
+  processing: (n) => ({ title: 'Order confirmed', body: `Thank you. Order #${n} is confirmed and we're preparing it.` }),
+  completed: (n) => ({ title: 'Order complete', body: `Order #${n} is complete. Thank you for shopping with Nyoni Couture.` }),
+  'on-hold': (n) => ({ title: 'Order on hold', body: `Order #${n} is on hold. We'll be in touch shortly.` }),
+  cancelled: (n) => ({ title: 'Order cancelled', body: `Order #${n} was cancelled. Contact us if you have questions.` }),
+  refunded: (n) => ({ title: 'Refund issued', body: `Order #${n} has been refunded.` }),
+};
+
+/** A website order changed status (forwarded by the WordPress plugin). */
+export async function handleWooEvent(e) {
+  if (!e || e.type !== 'woo.order' || !e.order_id || typeof e.status !== 'string') return 'ignored';
+  const make = WOO_MESSAGES[e.status] || ((n) => ({ title: 'Order update', body: `Order #${n} is now ${e.status.replace(/-/g, ' ')}.` }));
+  const account = (e.customer_id && db.accountByWpCustomer(Number(e.customer_id))) || (e.email && db.accountByEmail(e.email));
+  if (!account) return 'not_ours';
+  if (!db.wooFirstTime(e.order_id, e.status)) return 'already';
+  const devices = db.allDevices().filter((d) => d.accountId === account.id);
+  if (!devices.length) return 'no_phone';
+  await notify(devices, 'orders', { ...make(e.number || e.order_id), data: e.url ? { link: e.url } : {} });
+  return `woo:${e.status}`;
+}
+
+// --- Back in stock -------------------------------------------------------------------------
+
+/** Tells people who asked when a size they wanted is in stock again. Run after each stock refresh. */
+export async function checkBackInStock(shop) {
+  const told = [];
+  const byVariation = new Map();
+  for (const i of shop.items) for (const v of i.variations) byVariation.set(v.id, { item: i, v });
+  for (const w of Object.values(db.allWatches())) {
+    const hit = byVariation.get(w.variationId);
+    if (!hit || !hit.v.available) continue;
+    const device = db.getDevice(w.installId);
+    db.removeWatch(w.installId, w.variationId);
+    if (!device) continue;
+    const where = Object.keys(hit.v.stock).map((id) => shop.locations.find((l) => l.id === id)?.name).filter(Boolean);
+    await notify([{ id: w.installId, ...device }], 'orders', {
+      title: 'Back in stock',
+      body: `${hit.item.name} in ${hit.v.name} is back${where.length ? ` at ${where.join(', ')}` : ''}.`,
+      data: { url: `/product/${hit.item.id}` },
+    });
+    told.push(w.variationId);
+  }
+  return told;
+}

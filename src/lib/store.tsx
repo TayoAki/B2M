@@ -23,6 +23,8 @@ type State = {
   notifyAsked: boolean;
   /** The signed-in Nyoni Couture account, if any. The session token itself is in secure storage. */
   account: Account | null;
+  /** The customer's usual Nyoni Couture store (Square location id), for pickup and local news. */
+  preferredStore: string | null;
 };
 
 const initial: State = {
@@ -43,6 +45,7 @@ const initial: State = {
   notify: { reminders: false, orders: false, offers: false },
   notifyAsked: false,
   account: null,
+  preferredStore: null,
 };
 
 type Store = State & {
@@ -53,6 +56,7 @@ type Store = State & {
   setTailorCode: (code: string) => void;
   setNotify: (prefs: NotifyPrefs, asked?: boolean) => void;
   setAccount: (account: Account | null) => void;
+  setPreferredStore: (id: string | null) => void;
   /** Replaces sizes, units and designs with a merged set from the account backup. */
   applySynced: (synced: { units: Units; profile: Profile; designs: SuitDesign[] }) => void;
   saveDesign: (d: SuitDesign) => void;
@@ -110,6 +114,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [],
   );
   const setAccount = useCallback((account: Account | null) => setState((s) => ({ ...s, account })), []);
+  const setPreferredStore = useCallback((preferredStore: string | null) => setState((s) => ({ ...s, preferredStore })), []);
   const applySynced = useCallback(
     (synced: { units: Units; profile: Profile; designs: SuitDesign[] }) =>
       setState((s) => ({ ...s, ...synced, onboarded: s.onboarded || !!synced.profile.measurements })),
@@ -136,8 +141,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [state.designs]);
 
   const value = useMemo(
-    () => ({ ...state, ready, setUnits, setBasics, setMeasurements, setTailorCode, setNotify, setAccount, applySynced, saveDesign, deleteDesign, eraseEverything }),
-    [state, ready, setUnits, setBasics, setMeasurements, setTailorCode, setNotify, setAccount, applySynced, saveDesign, deleteDesign, eraseEverything],
+    () => ({ ...state, ready, setUnits, setBasics, setMeasurements, setTailorCode, setNotify, setAccount, setPreferredStore, applySynced, saveDesign, deleteDesign, eraseEverything }),
+    [state, ready, setUnits, setBasics, setMeasurements, setTailorCode, setNotify, setAccount, setPreferredStore, applySynced, saveDesign, deleteDesign, eraseEverything],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

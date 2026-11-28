@@ -4,7 +4,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton, Body, Button, Display, H2, Segmented, Small } from '../../components/ui';
-import { cachedItem, formatPrice, loadCatalog, startCheckout, type Catalog, type Item } from '../../lib/shop';
+import { askPermission, notificationsSupported, permission } from '../../lib/notifications';
+import { cachedItem, formatPrice, loadCatalog, loadWatches, setWatch, startCheckout, type Catalog, type Item } from '../../lib/shop';
 import { suitSize } from '../../lib/sizing';
 import { useStore } from '../../lib/store';
 import { c, radius, space } from '../../theme';
@@ -13,7 +14,15 @@ export default function Product() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { profile, installId } = useStore();
+  const { profile, installId, preferredStore, notify, setNotify } = useStore();
+  const [watching, setWatching] = useState<string[]>([]);
+  useEffect(() => {
+    let live = true;
+    loadWatches(installId).then((w) => live && setWatching(w));
+    return () => {
+      live = false;
+    };
+  }, [installId]);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [item, setItem] = useState<Item | null>(() => cachedItem(id));
   const size = profile.measurements ? suitSize(profile.measurements, profile.heightCm, profile.fit) : null;
@@ -45,7 +54,7 @@ export default function Product() {
     return catalog.locations.filter((l) => item.soldAt.includes(l.id) && (!variation.tracked || (variation.stock[l.id] ?? 0) > 0));
   }, [item, variation, catalog]);
   const [store, setStore] = useState<string | null>(null);
-  const storeId = stores.find((l) => l.id === store)?.id ?? stores[0]?.id ?? null;
+  const storeId = stores.find((l) => l.id === store)?.id ?? stores.find((l) => l.id === preferredStore)?.id ?? stores[0]?.id ?? null;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -58,6 +67,20 @@ export default function Product() {
   }
 
   const canBuy = !!variation?.available && (how === 'delivery' || !!storeId);
+  const isWatching = !!variation && watching.includes(variation.id);
+  const toggleWatch = async () => {
+    if (!variation) return;
+    setError(null);
+    if (!isWatching) {
+      // The alert comes as a notification, so make sure they are allowed.
+      if (!notificationsSupported) return setError('Stock alerts arrive as notifications in the iPhone and Android app.');
+      if ((await permission()) !== 'granted' && !(await askPermission())) return setError('Turn on notifications for this app to get stock alerts.');
+      if (!notify.orders) setNotify({ ...notify, orders: true });
+    }
+    if (await setWatch(installId, variation.id, !isWatching)) {
+      setWatching((w) => (isWatching ? w.filter((x) => x !== variation.id) : [...w, variation.id]));
+    } else setError('That did not save. Check your connection and try again.');
+  };
   const buy = async () => {
     if (!variation) return;
     setBusy(true);
@@ -168,12 +191,17 @@ export default function Product() {
       </ScrollView>
       <View style={[s.footer, { paddingBottom: Math.max(insets.bottom, space.md) }]}>
         {error ? <Small style={{ color: c.warn, textAlign: 'center' }}>{error}</Small> : null}
-        <Button
-          label={busy ? 'Opening checkout…' : variation?.available ? `Buy · ${formatPrice(variation.price)}` : 'Sold out'}
-          onPress={buy}
-          disabled={!canBuy || busy}
-        />
-        <Small style={{ textAlign: 'center' }}>You pay securely on Square&apos;s checkout page.</Small>
+        {variation && !variation.available ? (
+          <>
+            <Button kind={isWatching ? 'secondary' : 'primary'} label={isWatching ? `We'll tell you when ${variation.name} is back ✓` : `Tell me when ${variation.name} is back`} onPress={toggleWatch} />
+            <Small style={{ textAlign: 'center' }}>{isWatching ? 'Tap again to stop the alert.' : 'Sold out in this size. We send one notification when it returns.'}</Small>
+          </>
+        ) : (
+          <>
+            <Button label={busy ? 'Opening checkout…' : variation ? `Buy · ${formatPrice(variation.price)}` : 'Buy'} onPress={buy} disabled={!canBuy || busy} />
+            <Small style={{ textAlign: 'center' }}>You pay securely on Square&apos;s checkout page.</Small>
+          </>
+        )}
       </View>
     </View>
   );

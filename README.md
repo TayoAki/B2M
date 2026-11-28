@@ -53,7 +53,7 @@ Signing in is optional. An app account is the customer's WooCommerce account on 
 - Measurements, sizes and design choices are backed up to the customer's WordPress account (`nyoni_app_profile` meta) and merged on sign-in (newer sizes win; designs from both phones are kept).
 - Settings → Delete account deletes the WordPress customer (never a staff account) and the server's records.
 
-To turn accounts on: in WooCommerce → Settings → Advanced → REST API, add a key with **Read/Write** access, put the key and secret in Railway as `WOO_KEY` and `WOO_SECRET`, and install plugin version 1.1 (`wordpress/`).
+To turn accounts on: in WooCommerce → Settings → Advanced → REST API, add a key with **Read/Write** access, put the key and secret in Railway as `WOO_KEY` and `WOO_SECRET`, and install plugin version 1.2 (`wordpress/`).
 
 ## Shop, orders and notifications
 
@@ -63,8 +63,19 @@ To turn accounts on: in WooCommerce → Settings → Advanced → REST API, add 
 - **Notifications**: offered once after the first sizes, with offers as a separate unticked choice (App Store guideline 4.5.4). Settings has a switch for each kind:
   - *Order updates*: confirmed, ready for pickup, shipped, cancelled, new invoice, invoice paid. Square sends events to the WordPress plugin in `wordpress/`, which forwards them signed to `POST /v1/square/events`.
   - *Reminders*: re-measure after six months, finish an unsaved design. Scheduled on the phone.
-  - *New arrivals and offers*: sent by staff with `npm run announce` (see `scripts/announce.mjs`), only to phones that opted in.
+  - *New arrivals and offers*: sent by staff from the **staff page** (below), only to phones that opted in.
+  - *Back in stock*: on a sold-out size, "Tell me when it's back" saves an alert. The server checks stock every 90 seconds and sends one notification when the size returns at any store.
+  - *Website orders*: plugin 1.2 forwards WooCommerce order status changes (processing, completed, on hold, cancelled, refunded) to `POST /v1/woo/events`; the signed-in customer's phones are told once per status.
 - The server keeps devices and order links in `/data/app-state.json` on the Railway volume. "Delete all my data" removes them.
+
+### Staff page: segmented announcements
+
+Open `https://api-production-72191730.up.railway.app/admin` and enter `PUSH_ADMIN_TOKEN` (Railway, api service, Variables). Pick who gets it by any mix of:
+- jacket size from their scan, store (chosen in Settings → My store, or where they bought), iPhone or Android;
+- scanned or not, signed in or not, bought anything, bought or never bought a category;
+- active in the last N days, inactive for N days, no purchase for N days.
+
+The reach count updates as you choose. Save a filter as a named segment to reuse it. Each message has a title, text and the screen it opens (shop, a category, My orders). The **Sent** table shows each campaign's reach, opens and open rate (an open is counted once per phone when someone taps the notification). `npm run announce` still works from a terminal.
 
 **To make pushes work** (needs your Expo and Apple/Google accounts):
 1. `npx eas-cli@latest init` to create the EAS project; it writes `extra.eas.projectId` into `app.json`. Commit that.

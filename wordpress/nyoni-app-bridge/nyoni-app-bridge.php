@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Nyoni Couture App Bridge
- * Description: Connects the Nyoni Couture app. Receives Square webhooks at /wp-json/nyoni/v1/square-webhook and forwards them to the app so customers get order updates, and emails app sign-in codes through this site's mail set-up (/wp-json/nyoni/v1/app-mail).
- * Version: 1.1.0
+ * Description: Connects the Nyoni Couture app. Receives Square webhooks at /wp-json/nyoni/v1/square-webhook and forwards them to the app so customers get order updates,, emails app sign-in codes through this site's mail set-up (/wp-json/nyoni/v1/app-mail), and tells the app when a website order changes status.
+ * Version: 1.2.0
  * Requires PHP: 7.4
  *
  * Settings go in wp-config.php (never in the database or this file):
@@ -143,6 +143,48 @@ function nyoni_app_bridge_mail(WP_REST_Request $request) {
     $sent = wp_mail($to, $subject, $body, array('Content-Type: text/plain; charset=UTF-8'));
     return new WP_REST_Response(array('ok' => (bool) $sent), $sent ? 200 : 502);
 }
+
+/** What the app needs to know about a website order: no addresses, items or payment details. */
+function nyoni_app_bridge_woo_payload($order_id, $old_status, $new_status, $order) {
+    return array(
+        'type' => 'woo.order',
+        'order_id' => (int) $order_id,
+        'number' => (string) $order->get_order_number(),
+        'status' => (string) $new_status,
+        'old_status' => (string) $old_status,
+        'customer_id' => (int) $order->get_customer_id(),
+        'email' => strtolower((string) $order->get_billing_email()),
+        'url' => (string) $order->get_view_order_url(),
+        'at' => time() * 1000,
+    );
+}
+
+/** Website order status changes go to the app, so the customer gets a notification. */
+function nyoni_app_bridge_woo_status($order_id, $old_status, $new_status, $order = null) {
+    $api = defined('NYONI_APP_API_URL') ? rtrim(NYONI_APP_API_URL, '/') : '';
+    $secret = defined('NYONI_APP_BRIDGE_SECRET') ? NYONI_APP_BRIDGE_SECRET : '';
+    if (!$api || !$secret) {
+        return;
+    }
+    if (!$order) {
+        $order = wc_get_order($order_id);
+    }
+    if (!$order) {
+        return;
+    }
+    $raw = wp_json_encode(nyoni_app_bridge_woo_payload($order_id, $old_status, $new_status, $order));
+    // Fire and forget: never slow down checkout or the admin screen.
+    wp_remote_post($api . '/v1/woo/events', array(
+        'blocking' => false,
+        'timeout' => 3,
+        'headers' => array(
+            'content-type' => 'application/json',
+            'x-nyoni-signature' => nyoni_app_bridge_sign($raw, $secret),
+        ),
+        'body' => $raw,
+    ));
+}
+add_action('woocommerce_order_status_changed', 'nyoni_app_bridge_woo_status', 10, 4);
 
 add_action('rest_api_init', function () {
     register_rest_route('nyoni/v1', '/app-mail', array(

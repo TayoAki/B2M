@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Nyoni Couture · Announcements</title>
+<style>
+  :root { --paper:#F4F0E8; --card:#fff; --ink:#0B0B0C; --body:#2B2E3A; --muted:#62605C; --line:#E7E1D6; --gold:#C4A46A; --chalk:#806431; --good:#2F6B4F; --warn:#7A4A12; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--paper); color:var(--body); font:15px/1.5 -apple-system, system-ui, "Segoe UI", sans-serif; }
+  header { background:var(--ink); color:var(--paper); padding:20px 24px; }
+  header h1 { font:400 28px/1.1 Georgia, serif; margin:0; }
+  header p { margin:4px 0 0; opacity:.7; font-size:14px; }
+  main { max-width:1100px; margin:0 auto; padding:24px; display:grid; gap:20px; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px; }
+  .wide { grid-column: 1 / -1; }
+  h2 { font-size:17px; color:var(--ink); margin:0 0 12px; }
+  label { display:block; font-weight:600; color:var(--ink); font-size:14px; margin:14px 0 6px; }
+  .hint { color:var(--muted); font-size:13px; margin-top:4px; }
+  input[type=text], input[type=number], input[type=password], textarea, select { width:100%; font:inherit; color:var(--ink); background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  textarea { resize:vertical; min-height:70px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { border:1px solid var(--line); background:#fff; border-radius:999px; padding:7px 12px; font:600 13px/1 inherit; cursor:pointer; color:var(--ink); }
+  .chip[aria-pressed=true] { background:var(--ink); color:var(--paper); border-color:var(--ink); }
+  .row { display:grid; grid-template-columns: 1fr 1fr 1fr; gap:10px; }
+  button.primary { background:var(--gold); color:var(--ink); border:0; border-radius:999px; font:600 15px inherit; padding:14px 22px; cursor:pointer; }
+  button.secondary { background:transparent; border:1.5px solid var(--ink); color:var(--ink); border-radius:999px; font:600 14px inherit; padding:10px 16px; cursor:pointer; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .stats { display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; }
+  @media (max-width: 600px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+  .stat b { display:block; font:400 30px/1.1 Georgia, serif; color:var(--ink); }
+  .stat span { color:var(--muted); font-size:13px; }
+  .reach { font:400 40px/1 Georgia, serif; color:var(--ink); }
+  .preview { background:#1c1c1e; color:#fff; border-radius:16px; padding:12px 14px; display:flex; gap:10px; align-items:flex-start; }
+  .preview .icon { width:34px; height:34px; border-radius:8px; background:var(--ink); border:1px solid #444; flex:none; display:grid; place-items:center; color:var(--gold); font:600 12px Georgia, serif; }
+  .preview b { display:block; font-size:14px; }
+  .preview p { margin:2px 0 0; font-size:14px; opacity:.9; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:12px; }
+  td.num { text-align:right; font-variant-numeric: tabular-nums; }
+  .msg { margin-top:10px; font-size:14px; }
+  .ok { color:var(--good); } .err { color:var(--warn); }
+  .seg-bar { display:flex; gap:8px; align-items:center; }
+  .seg-bar select { flex:1; }
+  #login { max-width:420px; margin:60px auto; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Nyoni Couture announcements</h1>
+  <p>Send app notifications to customers who opted in to new arrivals and offers.</p>
+</header>
+
+<section id="login" class="card" hidden>
+  <h2>Sign in</h2>
+  <label for="token">Admin token</label>
+  <input id="token" type="password" autocomplete="off" placeholder="PUSH_ADMIN_TOKEN from Railway">
+  <div class="hint">Kept only in this browser tab.</div>
+  <p><button class="primary" id="go">Open</button></p>
+  <div class="msg err" id="loginMsg"></div>
+</section>
+
+<main id="app" hidden>
+  <section class="card wide">
+    <div class="stats" id="stats"></div>
+  </section>
+
+  <section class="card">
+    <h2>Who it goes to</h2>
+    <div class="seg-bar">
+      <select id="savedSegments" aria-label="Saved segments"><option value="">Everyone who opted in</option></select>
+      <button class="secondary" id="saveSeg">Save segment</button>
+      <button class="secondary" id="delSeg" hidden>Delete</button>
+    </div>
+
+    <label>Jacket size (from their scan)</label>
+    <div class="chips" id="f-sizes"></div>
+    <label>Store (chosen in the app, or where they bought)</label>
+    <div class="chips" id="f-stores"></div>
+    <label>Bought in the app</label>
+    <div class="chips" id="f-bought"></div>
+    <label>Has not bought</label>
+    <div class="chips" id="f-notBought"></div>
+    <div class="row">
+      <div><label for="f-scanned">Scanned</label><select id="f-scanned"><option value="">Any</option><option value="yes">Yes</option><option value="no">No</option></select></div>
+      <div><label for="f-signedIn">Signed in</label><select id="f-signedIn"><option value="">Any</option><option value="yes">Yes</option><option value="no">No</option></select></div>
+      <div><label for="f-purchased">Bought anything</label><select id="f-purchased"><option value="">Any</option><option value="yes">Yes</option><option value="no">No</option></select></div>
+    </div>
+    <div class="row">
+      <div><label for="f-active">Used the app in the last … days</label><input id="f-active" type="number" min="1" placeholder="any"></div>
+      <div><label for="f-inactive">Not used it for … days</label><input id="f-inactive" type="number" min="1" placeholder="any"></div>
+      <div><label for="f-noPurchase">No purchase for … days</label><input id="f-noPurchase" type="number" min="1" placeholder="any"></div>
+    </div>
+    <label>Phone</label>
+    <div class="chips" id="f-platforms"></div>
+  </section>
+
+  <section class="card">
+    <h2>Message</h2>
+    <div><span class="reach" id="reach">–</span> <span id="reachText">people will get this</span></div>
+    <div class="hint" id="reachDetail"></div>
+    <label for="title">Title</label>
+    <input id="title" type="text" maxlength="60" placeholder="New in: linen suits">
+    <div class="hint"><span id="titleCount">0</span>/60</div>
+    <label for="body">Message</label>
+    <textarea id="body" maxlength="180" placeholder="Light, breathable and in store now in 38 to 48."></textarea>
+    <div class="hint"><span id="bodyCount">0</span>/180</div>
+    <label for="url">Opens</label>
+    <select id="url">
+      <option value="/(tabs)/shop">The shop</option>
+      <option value="/orders">My orders</option>
+      <option value="/scan/prep">A new scan</option>
+      <option value="/builder">Build a suit</option>
+      <option value="">The app's home screen</option>
+    </select>
+    <label>Preview</label>
+    <div class="preview"><div class="icon">NC</div><div><b id="pTitle">Title</b><p id="pBody">Message</p></div></div>
+    <p><button class="primary" id="send" disabled>Send</button></p>
+    <div class="msg" id="sendMsg"></div>
+    <div class="hint">Keep announcements occasional. Each one only reaches people who opted in, and they can switch offers off at any time.</div>
+  </section>
+
+  <section class="card wide">
+    <h2>Sent</h2>
+    <table>
+      <thead><tr><th>When</th><th>Message</th><th>Segment</th><th class="num">Reached</th><th class="num">Opened</th><th class="num">Open rate</th></tr></thead>
+      <tbody id="history"><tr><td colspan="6" class="hint">Nothing sent yet.</td></tr></tbody>
+    </table>
+  </section>
+</main>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  let token = sessionStorage.getItem('nyoni-admin') || '';
+  let data = null;
+  const state = { jacketSizes: [], stores: [], bought: [], notBought: [], platforms: [] };
+
+  async function api(method, path, body) {
+    const res = await fetch(path, { method, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: body ? JSON.stringify(body) : undefined });
+    if (res.status === 401) throw new Error('unauthorized');
+    return res.json();
+  }
+
+  function el(tag, props = {}, text) {
+    const e = document.createElement(tag);
+    Object.assign(e, props);
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  function chips(id, options, key) {
+    const box = $(id);
+    box.replaceChildren();
+    if (!options.length) box.append(el('span', { className: 'hint' }, 'None yet'));
+    for (const o of options) {
+      const value = typeof o === 'object' ? o.id : o;
+      const label = typeof o === 'object' ? o.name : String(o) + (key === 'jacketSizes' ? '' : '');
+      const b = el('button', { className: 'chip', type: 'button' }, key === 'jacketSizes' ? label + ' jacket' : label);
+      b.setAttribute('aria-pressed', String(state[key].includes(value)));
+      b.onclick = () => {
+        const i = state[key].indexOf(value);
+        if (i >= 0) state[key].splice(i, 1); else state[key].push(value);
+        b.setAttribute('aria-pressed', String(state[key].includes(value)));
+        refreshReach();
+      };
+      box.append(b);
+    }
+  }
+
+  function filter() {
+    const n = (id) => ($(id).value ? Number($(id).value) : null);
+    return {
+      ...state,
+      scanned: $('f-scanned').value || null,
+      signedIn: $('f-signedIn').value || null,
+      purchased: $('f-purchased').value || null,
+      activeWithinDays: n('f-active'),
+      inactiveForDays: n('f-inactive'),
+      noPurchaseForDays: n('f-noPurchase'),
+    };
+  }
+
+  function setFilter(f = {}) {
+    for (const k of Object.keys(state)) state[k] = [...(f[k] || [])];
+    $('f-scanned').value = f.scanned || '';
+    $('f-signedIn').value = f.signedIn || '';
+    $('f-purchased').value = f.purchased || '';
+    $('f-active').value = f.activeWithinDays || '';
+    $('f-inactive').value = f.inactiveForDays || '';
+    $('f-noPurchase').value = f.noPurchaseForDays || '';
+    drawChips();
+    refreshReach();
+  }
+
+  function drawChips() {
+    const o = data.options;
+    chips('f-sizes', o.jacketSizes, 'jacketSizes');
+    chips('f-stores', o.stores, 'stores');
+    chips('f-bought', o.categories, 'bought');
+    chips('f-notBought', o.categories, 'notBought');
+    chips('f-platforms', [{ id: 'ios', name: 'iPhone' }, { id: 'android', name: 'Android' }], 'platforms');
+  }
+
+  let reach = 0, timer;
+  function refreshReach() {
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      const r = await api('POST', '/v1/admin/audience', { filter: filter() });
+      reach = r.total;
+      $('reach').textContent = r.total;
+      $('reachText').textContent = r.total === 1 ? 'person will get this' : 'people will get this';
+      const plat = Object.entries(r.platform).map(([k, v]) => `${v} ${k === 'ios' ? 'iPhone' : k}`).join(', ');
+      $('reachDetail').textContent = r.total ? plat : 'Nobody matches. Loosen the filter, or wait for more people to opt in.';
+      updateSend();
+    }, 250);
+  }
+
+  function updateSend() {
+    const t = $('title').value.trim(), b = $('body').value.trim();
+    $('titleCount').textContent = $('title').value.length;
+    $('bodyCount').textContent = $('body').value.length;
+    $('pTitle').textContent = t || 'Title';
+    $('pBody').textContent = b || 'Message';
+    $('send').disabled = !t || !b || !reach;
+    $('send').textContent = reach ? `Send to ${reach} ${reach === 1 ? 'person' : 'people'}` : 'Send';
+  }
+
+  function drawStats() {
+    const o = data.overview;
+    $('stats').replaceChildren(...[
+      [o.phones, 'phones with the app'],
+      [o.withNotifications, 'with notifications on'],
+      [o.optedInToOffers, 'opted in to offers'],
+      [o.signedIn, 'signed in'],
+    ].map(([n, label]) => { const d = el('div', { className: 'stat' }); d.append(el('b', {}, String(n)), el('span', {}, label)); return d; }));
+  }
+
+  function drawSegments() {
+    const sel = $('savedSegments');
+    const current = sel.value;
+    sel.replaceChildren(el('option', { value: '' }, 'Everyone who opted in'), ...data.segments.map((s) => el('option', { value: s.id }, s.name)));
+    sel.value = data.segments.some((s) => s.id === current) ? current : '';
+    $('delSeg').hidden = !sel.value;
+  }
+
+  function drawHistory() {
+    const rows = data.campaigns.map((c) => {
+      const tr = el('tr');
+      const rate = c.sent ? Math.round((100 * c.opens) / c.sent) + '%' : '–';
+      const msg = el('td'); msg.append(el('b', {}, c.title), el('br'), el('span', { className: 'hint' }, c.body));
+      tr.append(el('td', {}, new Date(c.sentAt).toLocaleString()), msg, el('td', {}, c.segmentName || 'Everyone opted in'), el('td', { className: 'num' }, String(c.sent ?? 0)), el('td', { className: 'num' }, String(c.opens)), el('td', { className: 'num' }, rate));
+      return tr;
+    });
+    if (rows.length) $('history').replaceChildren(...rows);
+  }
+
+  async function load() {
+    data = await api('GET', '/v1/admin/overview');
+    $('login').hidden = true;
+    $('app').hidden = false;
+    drawStats(); drawChips(); drawSegments(); drawHistory(); refreshReach(); updateSend();
+  }
+
+  $('go').onclick = async () => {
+    token = $('token').value.trim();
+    try { await load(); sessionStorage.setItem('nyoni-admin', token); }
+    catch { $('loginMsg').textContent = 'That token is not right.'; }
+  };
+  $('token').onkeydown = (e) => e.key === 'Enter' && $('go').click();
+
+  for (const id of ['f-scanned', 'f-signedIn', 'f-purchased', 'f-active', 'f-inactive', 'f-noPurchase']) $(id).oninput = refreshReach;
+  for (const id of ['title', 'body']) $(id).oninput = updateSend;
+
+  $('savedSegments').onchange = () => {
+    const seg = data.segments.find((s) => s.id === $('savedSegments').value);
+    $('delSeg').hidden = !seg;
+    setFilter(seg ? seg.filter : {});
+  };
+  $('saveSeg').onclick = async () => {
+    const existing = data.segments.find((s) => s.id === $('savedSegments').value);
+    const name = prompt('Name this segment', existing ? existing.name : '');
+    if (!name) return;
+    const r = await api('POST', '/v1/admin/segments', { id: existing?.id, name, filter: filter() });
+    data.segments = [...data.segments.filter((s) => s.id !== r.segment.id), r.segment].sort((a, b) => a.name.localeCompare(b.name));
+    drawSegments();
+    $('savedSegments').value = r.segment.id;
+    $('delSeg').hidden = false;
+  };
+  $('delSeg').onclick = async () => {
+    const id = $('savedSegments').value;
+    if (!id || !confirm('Delete this saved segment?')) return;
+    await api('POST', '/v1/admin/segments', { id, delete: true });
+    data.segments = data.segments.filter((s) => s.id !== id);
+    drawSegments();
+    setFilter({});
+  };
+
+  $('send').onclick = async () => {
+    const seg = data.segments.find((s) => s.id === $('savedSegments').value);
+    if (!confirm(`Send "${$('title').value.trim()}" to ${reach} ${reach === 1 ? 'person' : 'people'}? This cannot be undone.`)) return;
+    $('send').disabled = true;
+    $('sendMsg').className = 'msg';
+    $('sendMsg').textContent = 'Sending…';
+    try {
+      const r = await api('POST', '/v1/admin/send', { title: $('title').value, body: $('body').value, url: $('url').value || undefined, filter: filter(), segmentName: seg?.name });
+      $('sendMsg').className = r.sent ? 'msg ok' : 'msg err';
+      $('sendMsg').textContent = `Sent to ${r.sent}${r.failed ? `, ${r.failed} could not be delivered (the phone may have uninstalled the app or turned notifications off)` : ''}.`;
+      $('title').value = ''; $('body').value = '';
+      data = await api('GET', '/v1/admin/overview');
+      drawStats(); drawHistory(); updateSend();
+    } catch {
+      $('sendMsg').className = 'msg err';
+      $('sendMsg').textContent = 'Not sent. Check the connection and try again.';
+      updateSend();
+    }
+  };
+
+  if (token) load().catch(() => { sessionStorage.removeItem('nyoni-admin'); $('login').hidden = false; });
+  else $('login').hidden = false;
+})();
+</script>
+</body>
+</html>

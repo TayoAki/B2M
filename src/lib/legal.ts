@@ -43,6 +43,8 @@ export const privacy: Section[] = [
     title: 'Notifications',
     body: [
       'If you turn notifications on, your phone gives us a push token (an address for sending notifications, not your phone number). Our server keeps it with a random ID for this install of the app and the kinds of message you chose: order updates, reminders, and new arrivals and offers. Offers are only sent if you switch them on, and you can switch any of them off in Settings at any time.',
+      'If you opt in to new arrivals and offers, we choose which ones to send you using your jacket size from the app, the store you picked, whether you have scanned, how recently you used the app, and what you have bought in the app or on our website. We count when an offer is opened, so we can send fewer that nobody wants.',
+      'If you ask to be told when a size is back in stock, we keep that request until it is back, then send one notification and delete it.',
       'Reminders, such as re-measuring every six months, are scheduled on your phone and do not use our server.',
       'Notifications are delivered through Expo and Apple or Google, who see only the message being sent.',
     ],

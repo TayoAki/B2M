@@ -24,7 +24,9 @@ import { render } from './render.mjs';
 import { checkPhoto } from './check.mjs';
 import * as square from './square.mjs';
 import * as db from './state.mjs';
-import { handleSquareEvent, notify, ordersForInstall } from './notify.mjs';
+import fs from 'node:fs';
+import { checkBackInStock, handleSquareEvent, handleWooEvent, notify, ordersForInstall } from './notify.mjs';
+import * as segments from './segments.mjs';
 import { isExpoToken } from './push.mjs';
 import * as auth from './auth.mjs';
 
@@ -50,6 +52,9 @@ const LIMITS = {
   'POST /v1/auth/apple': 40,
   'POST /v1/account/profile': 240,
   'DELETE /v1/account': 20,
+  'POST /v1/push/opened': 240,
+  'POST /v1/shop/watch': 120,
+  'GET /v1/shop/watches': 240,
 };
 
 const hits = new Map();
@@ -105,6 +110,45 @@ function equalSecret(a, b) {
   const x = Buffer.from(String(a));
   const y = Buffer.from(String(b));
   return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+
+const adminOk = (req) => {
+  const admin = process.env.PUSH_ADMIN_TOKEN;
+  return !!admin && equalSecret(req.headers.authorization || '', `Bearer ${admin}`);
+};
+const ADMIN_HTML = (() => {
+  try {
+    return fs.readFileSync(new URL('./admin.html', import.meta.url), 'utf8');
+  } catch {
+    return '<p>Staff page missing.</p>';
+  }
+})();
+
+/** Sends a staff announcement to a segment and records it as a campaign. */
+async function sendCampaign({ title, body, url, filter, segmentName }) {
+  const audience = segments.audience(filter);
+  const campaign = db.saveCampaign({
+    id: crypto.randomUUID(),
+    title,
+    body,
+    url: url || null,
+    filter: segments.cleanFilter(filter),
+    segmentName: segmentName || null,
+    sentAt: new Date().toISOString(),
+    audience: audience.length,
+  });
+  const data = { campaignId: campaign.id, ...(url ? { url } : {}) };
+  const result = await notify(audience, 'offers', { title, body, data });
+  db.saveCampaign({ id: campaign.id, sent: result.sent, failed: result.failed });
+  log('campaign', `sent=${result.sent} failed=${result.failed}`);
+  return { campaignId: campaign.id, sent: result.sent, failed: result.failed };
+}
+
+function cleanMessage(input) {
+  const title = String(input.title || '').trim().slice(0, 60);
+  const body = String(input.body || '').trim().slice(0, 180);
+  const url = typeof input.url === 'string' && /^\/[A-Za-z0-9/_\-[\]()]*$/.test(input.url) ? input.url : null;
+  return title && body ? { title, body, url } : null;
 }
 
 /** The WordPress plugin signs what it forwards: base64(HMAC-SHA256(BRIDGE_SECRET, body)). */
@@ -230,6 +274,7 @@ const routes = {
       delivery,
       checkoutUrl: link.url,
       accountId: account?.id ?? null,
+      category: item.category,
     });
     log('checkout', delivery ? 'delivery' : 'pickup');
     return [200, { ok: true, url: link.url, orderId: link.orderId }];
@@ -258,11 +303,20 @@ const routes = {
     if (token != null && !isExpoToken(token)) return [400, { ok: false, reason: 'bad_token' }];
     if (!['ios', 'android', 'web'].includes(platform)) return [400, { ok: false, reason: 'bad_request' }];
     const clean = Object.fromEntries(['reminders', 'orders', 'offers'].map((k) => [k, prefs?.[k] === true]));
+    const t = input.traits || {};
+    const jacket = Number(t.jacketSize);
     db.upsertDevice(installId, {
       token: token ?? null,
       platform,
       prefs: clean,
       timezone: typeof timezone === 'string' ? timezone.slice(0, 64) : null,
+      // What segments can use: the scanned jacket size, preferred store, whether they scanned.
+      traits: {
+        jacketSize: Number.isInteger(jacket) && jacket >= 30 && jacket <= 64 ? jacket : null,
+        store: typeof t.store === 'string' && t.store.length <= 40 ? t.store : null,
+        scanned: t.scanned === true,
+      },
+      lastSeenAt: new Date().toISOString(),
     });
     return [200, { ok: true }];
   },
@@ -330,18 +384,97 @@ const routes = {
     return [r.ok ? 200 : 403, r];
   },
 
+  // Kept for scripts/announce.mjs: everyone who opted in to offers, optionally filtered.
   'POST /v1/push/broadcast': async (req, input) => {
-    const admin = process.env.PUSH_ADMIN_TOKEN;
-    if (!admin || !equalSecret(req.headers.authorization || '', `Bearer ${admin}`)) return [401, { ok: false, reason: 'unauthorized' }];
-    const title = String(input.title || '').trim().slice(0, 60);
-    const body = String(input.body || '').trim().slice(0, 180);
-    if (!title || !body) return [400, { ok: false, reason: 'bad_request' }];
-    const audience = db.allDevices().filter((d) => d.token && d.prefs?.offers);
-    if (input.dryRun) return [200, { ok: true, wouldSend: audience.length }];
-    const data = typeof input.url === 'string' && input.url.startsWith('/') ? { url: input.url } : {};
-    const result = await notify(audience, 'offers', { title, body, data });
-    log('broadcast', `sent=${result.sent} failed=${result.failed}`);
-    return [200, { ok: true, sent: result.sent, failed: result.failed }];
+    if (!adminOk(req)) return [401, { ok: false, reason: 'unauthorized' }];
+    const msg = cleanMessage(input);
+    if (!msg) return [400, { ok: false, reason: 'bad_request' }];
+    if (input.dryRun) return [200, { ok: true, wouldSend: segments.audience(input.filter).length }];
+    return [200, { ok: true, ...(await sendCampaign({ ...msg, filter: input.filter })) }];
+  },
+
+  'GET /admin': async (req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' });
+    res.end(ADMIN_HTML);
+    return null;
+  },
+
+  'GET /v1/admin/overview': async (req) => {
+    if (!adminOk(req)) return [401, { ok: false, reason: 'unauthorized' }];
+    let shop = null;
+    try {
+      shop = square.squareConfigured() ? await square.shop() : null;
+    } catch {}
+    const sizes = [...new Set(db.allDevices().map((d) => d.traits?.jacketSize).filter(Boolean))].sort((a, b) => a - b);
+    return [200, {
+      ok: true,
+      overview: segments.overview(),
+      options: {
+        stores: shop?.locations.map((l) => ({ id: l.id, name: l.name })) ?? [],
+        categories: shop?.categories.map((c) => c.name) ?? [],
+        jacketSizes: sizes,
+      },
+      segments: db.listSegments(),
+      campaigns: db.listCampaigns().slice(0, 50),
+    }];
+  },
+
+  'POST /v1/admin/audience': async (req, input) => {
+    if (!adminOk(req)) return [401, { ok: false, reason: 'unauthorized' }];
+    return [200, { ok: true, ...segments.breakdown(segments.audience(input.filter)) }];
+  },
+
+  'POST /v1/admin/send': async (req, input) => {
+    if (!adminOk(req)) return [401, { ok: false, reason: 'unauthorized' }];
+    const msg = cleanMessage(input);
+    if (!msg) return [400, { ok: false, reason: 'bad_request' }];
+    return [200, { ok: true, ...(await sendCampaign({ ...msg, filter: input.filter, segmentName: input.segmentName })) }];
+  },
+
+  'POST /v1/admin/segments': async (req, input) => {
+    if (!adminOk(req)) return [401, { ok: false, reason: 'unauthorized' }];
+    if (input.delete && typeof input.id === 'string') {
+      db.removeSegment(input.id);
+      return [200, { ok: true }];
+    }
+    const name = String(input.name || '').trim().slice(0, 60);
+    if (!name) return [400, { ok: false, reason: 'bad_request' }];
+    const seg = db.saveSegment({ id: typeof input.id === 'string' ? input.id : crypto.randomUUID(), name, filter: segments.cleanFilter(input.filter), updatedAt: new Date().toISOString() });
+    return [200, { ok: true, segment: seg }];
+  },
+
+  'POST /v1/push/opened': async (req, input) => {
+    if (!isInstallId(input.installId) || typeof input.campaignId !== 'string') return [400, { ok: false, reason: 'bad_request' }];
+    db.markOpened(input.campaignId, input.installId);
+    return [200, { ok: true }];
+  },
+
+  'POST /v1/woo/events': async (req, input, raw) => {
+    if (!bridgeSignatureOk(raw, req.headers['x-nyoni-signature'])) return [401, { ok: false, reason: 'bad_signature' }];
+    const did = await handleWooEvent(input);
+    log('woo event', input?.status, did);
+    return [200, { ok: true, result: did }];
+  },
+
+  'POST /v1/shop/watch': async (req, input) => {
+    const { installId, variationId } = input;
+    if (!isInstallId(installId) || typeof variationId !== 'string') return [400, { ok: false, reason: 'bad_request' }];
+    if (input.on === false) {
+      db.removeWatch(installId, variationId);
+      return [200, { ok: true }];
+    }
+    const shop = await square.shop();
+    const item = shop.items.find((i) => i.variations.some((v) => v.id === variationId));
+    if (!item) return [404, { ok: false, reason: 'not_found' }];
+    if (!db.getDevice(installId)) db.upsertDevice(installId, { token: null, prefs: { reminders: false, orders: false, offers: false } });
+    db.addWatch(installId, variationId, { itemId: item.id });
+    return [200, { ok: true }];
+  },
+
+  'GET /v1/shop/watches': async (req) => {
+    const installId = req.headers['x-install-id'];
+    if (!isInstallId(installId)) return [400, { ok: false, reason: 'bad_request' }];
+    return [200, { ok: true, variationIds: db.watchesFor(installId).map((w) => w.variationId) }];
   },
 };
 
@@ -383,7 +516,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   // The full Square catalog takes ~10 s to page through, so load it at startup and keep it
   // fresh in the background; customers then always get the shop from memory.
   if (square.squareConfigured()) {
-    const warm = () => square.shop().catch((e) => console.error('shop warm-up failed', e?.message));
+    // Each refresh also tells anyone waiting for a size that has come back into stock.
+    const warm = () =>
+      square
+        .shop()
+        .then((shop) => checkBackInStock(shop))
+        .then((told) => told.length && log('back in stock', `told=${told.length}`))
+        .catch((e) => console.error('shop warm-up failed', e?.message));
     warm();
     setInterval(warm, 90_000).unref();
   }

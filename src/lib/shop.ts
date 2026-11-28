@@ -99,7 +99,9 @@ export async function loadOrders(installId: string): Promise<Order[] | null> {
 export type NotifyPrefs = { reminders: boolean; orders: boolean; offers: boolean };
 
 /** Tells the server which notifications this phone wants, and where to send them. */
-export async function registerDevice(installId: string, token: string | null, prefs: NotifyPrefs) {
+export type Traits = { jacketSize: number | null; store: string | null; scanned: boolean };
+
+export async function registerDevice(installId: string, token: string | null, prefs: NotifyPrefs, traits?: Traits) {
   if (!config.apiUrl) return false;
   try {
     const res = await fetch(`${config.apiUrl}/v1/devices`, {
@@ -110,6 +112,7 @@ export async function registerDevice(installId: string, token: string | null, pr
         token,
         platform: Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web',
         prefs,
+        traits,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       }),
     });
@@ -123,4 +126,40 @@ export async function registerDevice(installId: string, token: string | null, pr
 export async function forgetDevice(installId: string) {
   if (!config.apiUrl) return;
   await fetch(`${config.apiUrl}/v1/devices`, { method: 'DELETE', headers: { 'x-install-id': installId } }).catch(() => {});
+}
+
+/** "Tell me when it's back" for a sold-out size. */
+export async function setWatch(installId: string, variationId: string, on: boolean) {
+  if (!config.apiUrl) return false;
+  try {
+    const res = await fetch(`${config.apiUrl}/v1/shop/watch`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ installId, variationId, on }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function loadWatches(installId: string): Promise<string[]> {
+  if (!config.apiUrl) return [];
+  try {
+    const res = await fetch(`${config.apiUrl}/v1/shop/watches`, { headers: { 'x-install-id': installId } });
+    const data = await res.json();
+    return data.ok ? data.variationIds : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Counts a tap on a staff announcement, so staff can see what worked. */
+export function reportOpened(installId: string, campaignId: string) {
+  if (!config.apiUrl) return;
+  fetch(`${config.apiUrl}/v1/push/opened`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ installId, campaignId }),
+  }).catch(() => {});
 }

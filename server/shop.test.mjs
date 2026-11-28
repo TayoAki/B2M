@@ -186,7 +186,8 @@ test('announcements go only to phones that opted in to offers, with the admin to
   const sent = await call('POST', '/v1/push/broadcast', { title: 'New in', body: 'Linen suits are here', url: '/shop' }, { authorization: 'Bearer admin-secret' });
   assert.equal(sent.body.sent, 1);
   assert.equal(pushed[0].to, 'ExponentPushToken[zzzzzzzzzzzzzzzz]');
-  assert.deepEqual(pushed[0].data, { url: '/shop' });
+  assert.equal(pushed[0].data.url, '/shop');
+  assert.match(pushed[0].data.campaignId, /^[0-9a-f-]{36}$/, 'each announcement is a campaign, so opens can be counted');
 });
 
 test('My orders shows live status and hides abandoned checkouts', async () => {

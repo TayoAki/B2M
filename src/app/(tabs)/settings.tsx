@@ -1,12 +1,12 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Alert, Linking, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { Button, Card, Display, Eyebrow, H2, Screen, Segmented, Small } from '../../components/ui';
 import { config } from '../../lib/config';
 import { askPermission, cancel, cancelAll, notificationsSupported, permission, remindRemeasure } from '../../lib/notifications';
 import { deleteAccount, signOut } from '../../lib/account';
-import { forgetDevice, type NotifyPrefs } from '../../lib/shop';
+import { forgetDevice, loadCatalog, type Location, type NotifyPrefs } from '../../lib/shop';
 import { fmtHeight, fmtWeight } from '../../lib/sizing';
 import { useStore } from '../../lib/store';
 import { c, space } from '../../theme';
@@ -36,7 +36,15 @@ function Toggle({ label, help, value, onChange, first }: { label: string; help: 
 }
 
 export default function Settings() {
-  const { units, setUnits, profile, eraseEverything, notify, setNotify, installId, account, setAccount } = useStore();
+  const { units, setUnits, profile, eraseEverything, notify, setNotify, installId, account, setAccount, preferredStore, setPreferredStore } = useStore();
+  const [stores, setStores] = useState<Location[]>([]);
+  useEffect(() => {
+    let live = true;
+    loadCatalog().then((d) => live && d && setStores(d.locations));
+    return () => {
+      live = false;
+    };
+  }, []);
   const [accountBusy, setAccountBusy] = useState(false);
   const [accountError, setAccountError] = useState<string | null>(null);
   const [confirmingAccount, setConfirmingAccount] = useState(false);
@@ -158,6 +166,31 @@ export default function Settings() {
       <Card style={s.card}>
         <Row first label="My orders" onPress={() => router.push('/orders')} />
       </Card>
+      {stores.length > 0 && (
+        <>
+          <Small style={{ marginTop: space.md, marginBottom: 6, fontWeight: '600', color: c.body }}>My store</Small>
+          <Card style={s.card}>
+            {stores.map((l, i) => {
+              const on = l.id === preferredStore;
+              return (
+                <Pressable
+                  key={l.id}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: on }}
+                  onPress={() => setPreferredStore(on ? null : l.id)}
+                  style={[s.row, i > 0 && s.line]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.rowLabel}>{l.name}</Text>
+                    {l.address ? <Small>{l.address}</Small> : null}
+                  </View>
+                  <Text style={[s.rowValue, on && { color: c.chalk, fontWeight: '700' }]}>{on ? '✓' : ''}</Text>
+                </Pressable>
+              );
+            })}
+          </Card>
+          <Small style={{ marginTop: 6 }}>Used for pickup, and for news from that store if you opt in to offers.</Small>
+        </>
+      )}
 
       <H2 style={s.head}>Notifications</H2>
       {notificationsSupported ? (

@@ -5,6 +5,7 @@ import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
+import { reportOpened } from './shop';
 
 /** Notifications need the phone app; the web test build cannot receive them. */
 export const notificationsSupported = Platform.OS !== 'web';
@@ -88,20 +89,21 @@ export const remindFinishDesign = () =>
   schedule('finish-design', Date.now() + DAY, 'Your suit design is waiting', 'Pick up where you left off and save it to share with your tailor.', '/(tabs)/build');
 
 /** Opens the right screen when someone taps a notification. */
-export function openFromNotification(data: Record<string, unknown> | undefined) {
+export function openFromNotification(data: Record<string, unknown> | undefined, installId?: string) {
   if (!data) return;
+  if (installId && typeof data.campaignId === 'string') reportOpened(installId, data.campaignId);
   if (typeof data.url === 'string' && data.url.startsWith('/')) router.push(data.url as never);
   else if (typeof data.link === 'string' && data.link.startsWith('https://')) WebBrowser.openBrowserAsync(data.link).catch(() => {});
 }
 
-export function listenForTaps(): () => void {
+export function listenForTaps(installId: string): () => void {
   if (!notificationsSupported) return () => {};
   // A tap that launched the app from closed.
   Notifications.getLastNotificationResponseAsync()
-    .then((r) => r && openFromNotification(r.notification.request.content.data as Record<string, unknown>))
+    .then((r) => r && openFromNotification(r.notification.request.content.data as Record<string, unknown>, installId))
     .catch(() => {});
   const sub = Notifications.addNotificationResponseReceivedListener((r) =>
-    openFromNotification(r.notification.request.content.data as Record<string, unknown>),
+    openFromNotification(r.notification.request.content.data as Record<string, unknown>, installId),
   );
   return () => sub.remove();
 }
