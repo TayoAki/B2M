@@ -10,7 +10,6 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.ugcmediakits.leftover",
-      "buildNumber": "1",
       "config": {
         "usesNonExemptEncryption": false
       }
