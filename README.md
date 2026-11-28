@@ -215,13 +215,16 @@ This runs `server.js`, which serves the site and the crypto price endpoints on `
 
 ## Before you submit to the App Store
 
-Things only you can do:
+Already set:
 
-1. In `app.json`, replace `com.example.leftover` (iOS `bundleIdentifier` and Android `package`) with your own identifier.
-2. In `src/config.ts`, set `SUPPORT_EMAIL` and `PRIVACY_URL` to real values. Reviewers reject placeholder contact details.
-3. Host `docs/privacy.html` somewhere public (GitHub Pages works) and update the email inside it. Use that URL as `PRIVACY_URL` and as the Privacy Policy URL in App Store Connect.
-4. Check that the name "Leftover" is free on the App Store, or rename it in `app.json` and `src/config.ts`.
-5. Build and submit:
+- **Bundle ID / package:** `com.ugcmediakits.leftover` (iOS and Android). It becomes permanent once the app is on a store; change it in `app.json` before the first build if you want another.
+- **Support email:** tayo@ugcmediakits.com (`src/config.ts`, the privacy policy and the support page).
+- **Privacy Policy URL:** https://web-production-20224370.up.railway.app/privacy (served by `server.js` from `docs/privacy.html`).
+- **Support URL:** https://web-production-20224370.up.railway.app/support (`docs/support.html`).
+
+Things only you can do: check that the name "Leftover" is free on the App Store (or rename it in `app.json` and `src/config.ts`), and have an Apple Developer account (and a Google Play developer account for Android).
+
+Build and submit with EAS:
 
 ```bash
 npx eas-cli@latest build --platform ios --profile production
@@ -231,13 +234,12 @@ npx eas-cli@latest build --platform ios --profile production
 npx eas-cli@latest submit --platform ios
 ```
 
-App Store Connect answers that match this build:
+App Store Connect answers that match this build (confirm each against Apple's current definitions):
 
-- **App Privacy:** "Data Not Collected"
+- **App Privacy:** nothing is collected for tracking or tied to anyone. Amounts never leave the phone; crypto price lookups send only coin names and are not stored; shared budgets are end-to-end encrypted so we cannot read them.
 - **Sign-in required:** No, so no demo account is needed
-- **Encryption:** no non-exempt encryption (already declared in `app.json`)
+- **Encryption:** the app uses standard encryption (HTTPS, and AES-256-GCM from the operating system for shared budgets). `usesNonExemptEncryption` is `false` on the basis that this is standard, mass-market encryption; confirm when App Store Connect asks.
 - **Age rating:** 4+
 - **Category:** Finance
 - **Price:** Free, no in-app purchases
 - **Screenshots:** 6.9" iPhone set is required. iPad is not, because `supportsTablet` is `false`
-- **Support URL:** required. A page with your support email is enough

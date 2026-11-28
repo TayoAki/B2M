@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { Linking, Modal, Platform, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Card, Confirm, Label, Row, SheetHeader } from '../components/ui';
-import { APP_NAME, APP_VERSION, PRIVACY_URL, SUPPORT_EMAIL } from '../config';
+import { APP_NAME, APP_VERSION, PRIVACY_URL, SUPPORT_EMAIL, SUPPORT_URL } from '../config';
 import { computeBudget, describePay, FEATURE_LIST, featuresOf, fmt, monthlyCost, shortDate, toCsv } from '../lib/budget';
 import { parseBackup, pickBackup, shareBackup } from '../lib/backup';
 import { useStore } from '../store';
@@ -150,6 +150,7 @@ export function Settings() {
               }}
             />
             <Row icon="download-outline" title="Export expenses as CSV" onPress={exportCsv} />
+            <Row testID="row-help" icon="help-buoy-outline" title="Help and common questions" onPress={() => open(SUPPORT_URL)} />
             <Row icon="lock-closed-outline" title="Privacy policy" onPress={() => setSheet('privacy')} last />
           </Card>
           <Text style={[type.sub, { fontSize: 13 }]}>
@@ -229,8 +230,20 @@ export function Settings() {
           <ScrollView contentContainerStyle={styles.sheetBody}>
             <Text style={type.h2}>We do not collect your data.</Text>
             <Text style={styles.para}>
-              {APP_NAME} stores your income, bills and expenses on your device only. There is no account, no bank
-              connection, no advertising and no analytics or tracking. Nothing you enter is sent to us or to anyone else.
+              {APP_NAME} stores your income, bills, expenses and investments on your device only. There is no account, no
+              bank connection, no advertising and no analytics or tracking. The amounts you enter are never sent to us or
+              to anyone else. Ask Nia understands what you type on your phone; it is not sent anywhere.
+            </Text>
+            <Text style={type.h2}>Live crypto prices</Text>
+            <Text style={styles.para}>
+              If you add crypto, the app asks our price server for the current price of those coins. It sends only the coin
+              names and your currency, never how much you hold. Stock prices and account values are the ones you type.
+            </Text>
+            <Text style={type.h2}>Budgeting together</Text>
+            <Text style={styles.para}>
+              If you share a budget, shared spending, notes and settle-ups go through our server, end-to-end encrypted with
+              a key that only exists in your invite code. We cannot read them. You can delete them for both of you at any
+              time.
             </Text>
             <Text style={type.h2}>Reminders</Text>
             <Text style={styles.para}>

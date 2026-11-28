@@ -229,6 +229,12 @@ const server = http.createServer((req, res) => {
   if (url.pathname === '/api/crypto/prices') return void prices(url, res);
   if (url.pathname === '/api/crypto/search') return void search(url, res);
   if (url.pathname.startsWith('/api/')) return send(res, 404, { error: 'not found' });
+  // The privacy policy and support pages, for the App Store listing and the app's Settings.
+  const page = { '/privacy': 'privacy.html', '/privacy.html': 'privacy.html', '/support': 'support.html', '/support.html': 'support.html' }[url.pathname.replace(/\/$/, '')];
+  if (page) {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' });
+    return void fs.createReadStream(path.join(__dirname, 'docs', page)).pipe(res);
+  }
   serveFile(url, res);
 });
 

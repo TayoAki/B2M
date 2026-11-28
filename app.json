@@ -9,14 +9,14 @@
     "backgroundColor": "#F5F3EE",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.example.leftover",
+      "bundleIdentifier": "com.ugcmediakits.leftover",
       "buildNumber": "1",
       "config": {
         "usesNonExemptEncryption": false
       }
     },
     "android": {
-      "package": "com.example.leftover",
+      "package": "com.ugcmediakits.leftover",
       "adaptiveIcon": {
         "backgroundColor": "#15150F",
         "foregroundImage": "./assets/android-icon-foreground.png",
