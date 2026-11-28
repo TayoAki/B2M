@@ -1,0 +1,576 @@
+{
+ "about": "Buttons, linings and buttonhole thread from the factory catalog, picked for the app. factory ids are what the order sends.",
+ "buttons": [
+  {
+   "id": "2720",
+   "name": "Black horn",
+   "kind": "horn",
+   "words": "dark horn",
+   "code": "BU20109(32L)",
+   "stock": 100,
+   "image": "trims/buttons/2720.jpg",
+   "factory": {
+    "typeValue": 3,
+    "materialValue": 2720
+   }
+  },
+  {
+   "id": "2368",
+   "name": "Navy horn",
+   "kind": "horn",
+   "words": "dark navy horn",
+   "code": "BH20194(32L)",
+   "stock": 5445,
+   "image": "trims/buttons/2368.jpg",
+   "factory": {
+    "typeValue": 3,
+    "materialValue": 2368
+   }
+  },
+  {
+   "id": "2710",
+   "name": "Smoky brown horn",
+   "kind": "horn",
+   "words": "smoky brown horn",
+   "code": "BU20104(32L)",
+   "stock": 900,
+   "image": "trims/buttons/2710.jpg",
+   "factory": {
+    "typeValue": 3,
+    "materialValue": 2710
+   }
+  },
+  {
+   "id": "2402",
+   "name": "Dark tortoiseshell",
+   "kind": "horn",
+   "words": "dark tortoiseshell horn",
+   "code": "BH25003(32L)",
+   "stock": 1892,
+   "image": "trims/buttons/2402.jpg",
+   "factory": {
+    "typeValue": 3,
+    "materialValue": 2402
+   }
+  },
+  {
+   "id": "2372",
+   "name": "Amber tortoiseshell",
+   "kind": "horn",
+   "words": "amber tortoiseshell horn",
+   "code": "BH20196(32L)",
+   "stock": 100,
+   "image": "trims/buttons/2372.jpg",
+   "factory": {
+    "typeValue": 3,
+    "materialValue": 2372
+   }
+  },
+  {
+   "id": "2712",
+   "name": "Grey horn",
+   "kind": "horn",
+   "words": "grey horn",
+   "code": "BU20105(32L)",
+   "stock": 1050,
+   "image": "trims/buttons/2712.jpg",
+   "factory": {
+    "typeValue": 3,
+    "materialValue": 2712
+   }
+  },
+  {
+   "id": "2706",
+   "name": "Light horn",
+   "kind": "horn",
+   "words": "light honey horn",
+   "code": "BU20102(32L)",
+   "stock": 97376.9,
+   "image": "trims/buttons/2706.jpg",
+   "factory": {
+    "typeValue": 3,
+    "materialValue": 2706
+   }
+  },
+  {
+   "id": "2704",
+   "name": "Ivory",
+   "kind": "horn",
+   "words": "ivory",
+   "code": "BU20101(32L)",
+   "stock": 1200,
+   "image": "trims/buttons/2704.jpg",
+   "factory": {
+    "typeValue": 3,
+    "materialValue": 2704
+   }
+  },
+  {
+   "id": "2324",
+   "name": "Bottle green",
+   "kind": "horn",
+   "words": "bottle green",
+   "code": "BC20155(32L)",
+   "stock": 100,
+   "image": "trims/buttons/2324.jpg",
+   "factory": {
+    "typeValue": 3,
+    "materialValue": 2324
+   }
+  },
+  {
+   "id": "2616",
+   "name": "White mother-of-pearl",
+   "kind": "pearl",
+   "words": "white mother-of-pearl",
+   "code": "BS25102(32L)",
+   "stock": 1096,
+   "image": "trims/buttons/2616.jpg",
+   "factory": {
+    "typeValue": 3,
+    "materialValue": 2616
+   }
+  },
+  {
+   "id": "2626",
+   "name": "Smoked mother-of-pearl",
+   "kind": "pearl",
+   "words": "smoked grey mother-of-pearl",
+   "code": "BS25107(32L)",
+   "stock": 1200,
+   "image": "trims/buttons/2626.jpg",
+   "factory": {
+    "typeValue": 3,
+    "materialValue": 2626
+   }
+  },
+  {
+   "id": "2284",
+   "name": "Silver",
+   "kind": "metal",
+   "words": "polished silver metal",
+   "code": "BA25405(32L)",
+   "stock": 99848,
+   "image": "trims/buttons/2284.jpg",
+   "factory": {
+    "typeValue": 3,
+    "materialValue": 2284
+   }
+  },
+  {
+   "id": "2287",
+   "name": "Rose gold",
+   "kind": "metal",
+   "words": "rose gold metal",
+   "code": "BA25406(32L)",
+   "stock": 700,
+   "image": "trims/buttons/2287.jpg",
+   "factory": {
+    "typeValue": 3,
+    "materialValue": 2287
+   }
+  },
+  {
+   "id": "2236",
+   "name": "Gold crest",
+   "kind": "metal",
+   "words": "gold crested metal",
+   "code": "BA20215(32L)",
+   "stock": 1392,
+   "image": "trims/buttons/2236.jpg",
+   "factory": {
+    "typeValue": 3,
+    "materialValue": 2236
+   }
+  },
+  {
+   "id": "14146",
+   "name": "Black satin",
+   "kind": "covered",
+   "words": "black satin-covered",
+   "code": "Black satin covered button big",
+   "stock": 7392,
+   "image": "trims/buttons/14146.jpg",
+   "factory": {
+    "typeValue": 3,
+    "materialValue": 14146
+   }
+  }
+ ],
+ "linings": [
+  {
+   "id": "4369",
+   "name": "Navy",
+   "kind": "solid",
+   "code": "LBV25606",
+   "stock": 93.86,
+   "image": "trims/linings/4369.jpg",
+   "factory": {
+    "typeValue": 2,
+    "materialValue": 4369
+   }
+  },
+  {
+   "id": "4370",
+   "name": "Black",
+   "kind": "solid",
+   "code": "LBV25607",
+   "stock": 39.36,
+   "image": "trims/linings/4370.jpg",
+   "factory": {
+    "typeValue": 2,
+    "materialValue": 4370
+   }
+  },
+  {
+   "id": "4373",
+   "name": "Grey",
+   "kind": "solid",
+   "code": "LBV25610",
+   "stock": 187.09,
+   "image": "trims/linings/4373.jpg",
+   "factory": {
+    "typeValue": 2,
+    "materialValue": 4373
+   }
+  },
+  {
+   "id": "4364",
+   "name": "Ivory",
+   "kind": "solid",
+   "code": "LBV25601",
+   "stock": 207.59,
+   "image": "trims/linings/4364.jpg",
+   "factory": {
+    "typeValue": 2,
+    "materialValue": 4364
+   }
+  },
+  {
+   "id": "4366",
+   "name": "Burgundy",
+   "kind": "solid",
+   "code": "LBV25603",
+   "stock": 163.28,
+   "image": "trims/linings/4366.jpg",
+   "factory": {
+    "typeValue": 2,
+    "materialValue": 4366
+   }
+  },
+  {
+   "id": "4367",
+   "name": "Royal blue",
+   "kind": "solid",
+   "code": "LBV25604",
+   "stock": 358.36,
+   "image": "trims/linings/4367.jpg",
+   "factory": {
+    "typeValue": 2,
+    "materialValue": 4367
+   }
+  },
+  {
+   "id": "4377",
+   "name": "Brown",
+   "kind": "solid",
+   "code": "LBV25614",
+   "stock": 119.65,
+   "image": "trims/linings/4377.jpg",
+   "factory": {
+    "typeValue": 2,
+    "materialValue": 4377
+   }
+  },
+  {
+   "id": "4380",
+   "name": "Bottle green",
+   "kind": "solid",
+   "code": "LBV25617",
+   "stock": 41.03,
+   "image": "trims/linings/4380.jpg",
+   "factory": {
+    "typeValue": 2,
+    "materialValue": 4380
+   }
+  },
+  {
+   "id": "4382",
+   "name": "Lilac",
+   "kind": "solid",
+   "code": "LBV25619",
+   "stock": 62.99,
+   "image": "trims/linings/4382.jpg",
+   "factory": {
+    "typeValue": 2,
+    "materialValue": 4382
+   }
+  },
+  {
+   "id": "4376",
+   "name": "Sky blue",
+   "kind": "solid",
+   "code": "LBV25613",
+   "stock": 298.63,
+   "image": "trims/linings/4376.jpg",
+   "factory": {
+    "typeValue": 2,
+    "materialValue": 4376
+   }
+  },
+  {
+   "id": "4383",
+   "name": "Blush",
+   "kind": "solid",
+   "code": "LBV25620",
+   "stock": 100.94,
+   "image": "trims/linings/4383.jpg",
+   "factory": {
+    "typeValue": 2,
+    "materialValue": 4383
+   }
+  },
+  {
+   "id": "4381",
+   "name": "Deep red",
+   "kind": "solid",
+   "code": "LBV25618",
+   "stock": 143.71,
+   "image": "trims/linings/4381.jpg",
+   "factory": {
+    "typeValue": 2,
+    "materialValue": 4381
+   }
+  },
+  {
+   "id": "4541",
+   "name": "Red paisley",
+   "kind": "pattern",
+   "code": "LPV25207",
+   "stock": 159.32,
+   "image": "trims/linings/4541.jpg",
+   "factory": {
+    "typeValue": 2,
+    "materialValue": 4541
+   }
+  },
+  {
+   "id": "4543",
+   "name": "Blue paisley",
+   "kind": "pattern",
+   "code": "LPV25209",
+   "stock": 50.77,
+   "image": "trims/linings/4543.jpg",
+   "factory": {
+    "typeValue": 2,
+    "materialValue": 4543
+   }
+  },
+  {
+   "id": "4553",
+   "name": "Gold paisley",
+   "kind": "pattern",
+   "code": "LPV25219",
+   "stock": 116.71,
+   "image": "trims/linings/4553.jpg",
+   "factory": {
+    "typeValue": 2,
+    "materialValue": 4553
+   }
+  },
+  {
+   "id": "4545",
+   "name": "Purple paisley",
+   "kind": "pattern",
+   "code": "LPV25211",
+   "stock": 140.7,
+   "image": "trims/linings/4545.jpg",
+   "factory": {
+    "typeValue": 2,
+    "materialValue": 4545
+   }
+  },
+  {
+   "id": "4356",
+   "name": "Navy paisley print",
+   "kind": "pattern",
+   "code": "LBP25706",
+   "stock": 52.07,
+   "image": "trims/linings/4356.jpg",
+   "factory": {
+    "typeValue": 2,
+    "materialValue": 4356
+   }
+  },
+  {
+   "id": "4357",
+   "name": "Rose print",
+   "kind": "pattern",
+   "code": "LBP25707",
+   "stock": 85.95,
+   "image": "trims/linings/4357.jpg",
+   "factory": {
+    "typeValue": 2,
+    "materialValue": 4357
+   }
+  },
+  {
+   "id": "4354",
+   "name": "Navy fleur-de-lis",
+   "kind": "pattern",
+   "code": "LBP25704",
+   "stock": 24.94,
+   "image": "trims/linings/4354.jpg",
+   "factory": {
+    "typeValue": 2,
+    "materialValue": 4354
+   }
+  },
+  {
+   "id": "4562",
+   "name": "Navy polka dot",
+   "kind": "pattern",
+   "code": "LPV25308",
+   "stock": 154.61,
+   "image": "trims/linings/4562.jpg",
+   "factory": {
+    "typeValue": 2,
+    "materialValue": 4562
+   }
+  }
+ ],
+ "threads": [
+  {
+   "id": "1455",
+   "name": "Match the cloth",
+   "code": null,
+   "image": "trims/threads/1455.jpg",
+   "factory": {
+    "sDesignID": 1100,
+    "optionID": 1455,
+    "name": "Match"
+   }
+  },
+  {
+   "id": "9592",
+   "name": "Black",
+   "code": "MX010",
+   "image": "trims/threads/9592.jpg",
+   "factory": {
+    "sDesignID": 1100,
+    "optionID": 9592,
+    "name": "MX010"
+   }
+  },
+  {
+   "id": "9594",
+   "name": "Navy",
+   "code": "MX012",
+   "image": "trims/threads/9594.jpg",
+   "factory": {
+    "sDesignID": 1100,
+    "optionID": 9594,
+    "name": "MX012"
+   }
+  },
+  {
+   "id": "9596",
+   "name": "White",
+   "code": "MX014",
+   "image": "trims/threads/9596.jpg",
+   "factory": {
+    "sDesignID": 1100,
+    "optionID": 9596,
+    "name": "MX014"
+   }
+  },
+  {
+   "id": "9598",
+   "name": "Silver",
+   "code": "MX016",
+   "image": "trims/threads/9598.jpg",
+   "factory": {
+    "sDesignID": 1100,
+    "optionID": 9598,
+    "name": "MX016"
+   }
+  },
+  {
+   "id": "9583",
+   "name": "Gold",
+   "code": "MX001",
+   "image": "trims/threads/9583.jpg",
+   "factory": {
+    "sDesignID": 1100,
+    "optionID": 9583,
+    "name": "MX001"
+   }
+  },
+  {
+   "id": "9612",
+   "name": "Burgundy",
+   "code": "MX030",
+   "image": "trims/threads/9612.jpg",
+   "factory": {
+    "sDesignID": 1100,
+    "optionID": 9612,
+    "name": "MX030"
+   }
+  },
+  {
+   "id": "9608",
+   "name": "Red",
+   "code": "MX026",
+   "image": "trims/threads/9608.jpg",
+   "factory": {
+    "sDesignID": 1100,
+    "optionID": 9608,
+    "name": "MX026"
+   }
+  },
+  {
+   "id": "9618",
+   "name": "Royal blue",
+   "code": "MX036",
+   "image": "trims/threads/9618.jpg",
+   "factory": {
+    "sDesignID": 1100,
+    "optionID": 9618,
+    "name": "MX036"
+   }
+  },
+  {
+   "id": "9623",
+   "name": "Green",
+   "code": "MX041",
+   "image": "trims/threads/9623.jpg",
+   "factory": {
+    "sDesignID": 1100,
+    "optionID": 9623,
+    "name": "MX041"
+   }
+  },
+  {
+   "id": "9599",
+   "name": "Brown",
+   "code": "MX017",
+   "image": "trims/threads/9599.jpg",
+   "factory": {
+    "sDesignID": 1100,
+    "optionID": 9599,
+    "name": "MX017"
+   }
+  },
+  {
+   "id": "9601",
+   "name": "Lilac",
+   "code": "MX019",
+   "image": "trims/threads/9601.jpg",
+   "factory": {
+    "sDesignID": 1100,
+    "optionID": 9601,
+    "name": "MX019"
+   }
+  }
+ ]
+}

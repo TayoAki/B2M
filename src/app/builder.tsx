@@ -4,7 +4,8 @@ import { ActivityIndicator, Alert, Image, Platform, Pressable, ScrollView, Share
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cachedPhoto, renderKey, renderPhoto, seedPhoto } from '../lib/api';
 import { config } from '../lib/config';
-import { FitChip, FitSheet, MadeForYouSheet, OptionTiles, PriceSummary, ReviewSection } from '../components/builder-parts';
+import { FitChip, FitSheet, MadeForYouSheet, OptionTiles, PriceSummary, ReviewSection, TrimGrid } from '../components/builder-parts';
+import { BUTTON_KINDS, BUTTONS, details, LININGS, THREADS, trimImage } from '../lib/trims';
 import { Button, H2, Segmented, Small } from '../components/ui';
 import { designSpec, designTitle, FABRICS, newDesign } from '../lib/designs';
 import { KIND_LABEL, KINDS, loadFabrics, withFabric, type Fabric } from '../lib/fabrics';
@@ -207,6 +208,8 @@ export default function Builder() {
   const aiPhotoState = useSuitPhoto(d);
   const photo = d.fabric ? lookPhotoState : aiPhotoState;
   const allowed = choices(d);
+  const x = details(d);
+  const [buttonKind, setButtonKind] = useState<string>(() => BUTTONS.find((b) => b.id === details(d).buttonId)?.kind ?? 'horn');
   const [saving, setSaving] = useState(false);
   const [fabrics, setFabrics] = useState<Fabric[] | null>(null);
   const [kind, setKind] = useState<string>(d.fabric?.kind ?? 'Solid');
@@ -413,8 +416,12 @@ export default function Builder() {
               options={([['two', '2 button'], ['one', '1 button'], ['three', '3 button'], ['double', 'Double-breasted']] as [SuitDesign['closure'], string][]).filter(([v]) => !d.fabric || allowed.closure.includes(v))} />
             <OptionTiles label="Lapel" group="lapel" value={d.lapel} onChange={(v) => set('lapel', v)}
               options={([['notch', 'Notch'], ['peak', 'Peak'], ['shawl', 'Shawl']] as [SuitDesign['lapel'], string][]).filter(([v]) => !d.fabric || allowed.lapel.includes(v))} />
+            <OptionTiles label="Lapel width" group="lapelwidth" value={x.lapelWidth} onChange={(v) => set('lapelWidth', v)}
+              options={[['slim', 'Slim 6.5 cm'], ['classic', 'Classic 8 cm'], ['wide', 'Wide 9.5 cm']]} />
             <OptionTiles label="Hip pockets" group="pockets" value={d.pockets} onChange={(v) => set('pockets', v)}
               options={([['flap', 'Flap'], ['jetted', 'Jetted'], ['patch', 'Patch']] as [SuitDesign['pockets'], string][]).filter(([v]) => !d.fabric || allowed.pockets.includes(v))} />
+            <OptionTiles label="Ticket pocket" group="ticket" value={x.ticket} onChange={(v) => set('ticket', v)}
+              options={[['none', 'None'], ['flap', 'With flap'], ['besom', 'Besom']]} />
             <OptionTiles label="Back vents" group="vents" value={d.vents} onChange={(v) => set('vents', v)}
               options={[['side', 'Side vents'], ['center', 'Centre vent'], ['none', 'No vent']]} />
           </>
@@ -435,10 +442,29 @@ export default function Builder() {
           <>
             {allowed.vest.length > 1 || !d.fabric ? <Option label="Waistcoat" value={d.vest ? 'yes' : 'no'} onChange={(v) => set('vest', v === 'yes')}
               options={[['no', 'Two-piece'], ['yes', `Three-piece ${plus(deltaFor({ ...d, vest: false }, { vest: true }))}`]]} /> : null}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: space.lg }} style={{ marginHorizontal: -space.lg, paddingLeft: space.lg, marginTop: space.md }}>
+              {BUTTON_KINDS.map(([k, name]) => (
+                <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: k === buttonKind }} onPress={() => setButtonKind(k)} style={[s.kind, k === buttonKind && s.kindOn]}>
+                  <Text style={[s.kindText, k === buttonKind && { color: c.paper }]}>{name}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+            <TrimGrid label="Buttons" items={BUTTONS.filter((b) => b.kind === buttonKind)} value={x.buttonId} onChange={(id) => set('buttonId', id)} imageOf={trimImage} />
+            <OptionTiles label="Sleeve buttons" group="sleeve" value={x.sleeveButtons} onChange={(v) => set('sleeveButtons', v)}
+              options={[['three', '3'], ['four', '4'], ['five', '5']]} />
+            <OptionTiles label="Cuffs" group="cuffs" value={x.cuffs} onChange={(v) => set('cuffs', v)}
+              options={[['working', 'Working buttonholes'], ['decorative', 'Decorative']]} />
+            <OptionTiles label="Sleeve buttons touching (kissing)" group="kissing" value={x.kissing ? 'yes' : 'no'} onChange={(v) => set('kissing', v === 'yes')}
+              options={[['yes', 'Kissing'], ['no', 'Spaced']]} />
+            <TrimGrid label="Buttonhole thread" items={THREADS} value={x.threadId} onChange={(id) => set('threadId', id)} shape="square" size={40} imageOf={trimImage} />
             <Option label="Lining" value={d.lining} onChange={(v) => set('lining', v)}
               options={[['full', 'Full'], ['half', 'Half'], ['unlined', 'Unlined']]} />
-            <Option label="Buttons" value={d.buttons} onChange={(v) => set('buttons', v)}
-              options={[['dark', 'Dark horn'], ['light', 'Light horn'], ['brass', 'Brass']]} />
+            {d.lining !== 'unlined' ? (
+              <>
+                <TrimGrid label="Lining colour" items={LININGS.filter((l) => l.kind === 'solid')} value={x.liningId} onChange={(id) => set('liningId', id)} shape="square" size={52} imageOf={trimImage} />
+                <TrimGrid label="Patterned lining" items={LININGS.filter((l) => l.kind === 'pattern')} value={x.liningId} onChange={(id) => set('liningId', id)} shape="square" size={52} imageOf={trimImage} />
+              </>
+            ) : null}
             <Small style={[s.optLabel, { marginTop: space.md }]}>Monogram inside the jacket (optional, {plus(deltaFor({ ...d, monogram: '' }, { monogram: 'A' }))})</Small>
             <TextInput
               accessibilityLabel="Monogram"
@@ -462,13 +488,13 @@ export default function Builder() {
               style={[s.text, { fontSize: 18, fontWeight: '600' }]}
             />
             <Small style={{ marginTop: space.sm }}>Check everything before you order. Tap Edit to change a part.</Small>
-            {designSpec(d).map((g, i) => (
+            {designSpec(d).map((g) => (
               <ReviewSection
                 key={g.group}
                 title={g.group}
                 lines={[g.lines.join(' · ')]}
                 extra={g.group === 'Cloth' && d.fabric ? clothExtra(d.fabric.kind) : g.group === 'Jacket' ? deltaFor({ ...d, closure: 'two' }, { closure: d.closure }) : 0}
-                onEdit={() => setStep(Math.min(i, 3))}
+                onEdit={() => setStep(({ Cloth: 0, Jacket: 1, Trousers: 2 } as Record<string, number>)[g.group] ?? 3)}
               />
             ))}
             <ReviewSection title="Cut to you" onEdit={() => setFitOpen(true)}>

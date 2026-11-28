@@ -1,5 +1,6 @@
 // The custom-suit fabrics: 33 factory fabrics, each with a ready-made photo of it as a suit.
 import { config } from './config';
+import { defaultButton } from './trims';
 import type { DesignFabric, SuitDesign } from './types';
 
 export type Fabric = DesignFabric & {
@@ -65,7 +66,8 @@ export function withFabric(d: SuitDesign, f: Fabric): SuitDesign {
   };
   const was = d.fabric?.look ?? 'suit';
   // Tuxedo and dinner trousers are worn without a belt.
-  return was === f.look ? next : { ...next, ...HOUSE_LOOK[f.look], waistband: f.look === 'suit' ? 'loops' : 'adjusters' };
+  if (was === f.look) return next;
+  return { ...next, ...HOUSE_LOOK[f.look], waistband: f.look === 'suit' ? 'loops' : 'adjusters', buttonId: defaultButton({ fabric }), liningId: f.look === 'suit' ? next.liningId : '4370' };
 }
 
 export const KINDS = ['Solid', 'Texture', 'Pinstripe / stripe', 'Check / plaid', 'Flannel', 'Stretch & washable', 'Ceremony / tuxedo', 'Velvet'];

@@ -95,6 +95,15 @@ export type SuitDesign = {
   vest: boolean;
   lining: 'full' | 'half' | 'unlined';
   buttons: 'dark' | 'light' | 'brass';
+  /** Factory button, lining and buttonhole thread (ids in server/catalog/trims.json). */
+  buttonId?: string;
+  liningId?: string;
+  threadId?: string;
+  lapelWidth?: 'slim' | 'classic' | 'wide';
+  ticket?: 'none' | 'flap' | 'besom';
+  sleeveButtons?: 'three' | 'four' | 'five';
+  cuffs?: 'working' | 'decorative';
+  kissing?: boolean;
   monogram: string;
   /** Saved AI photo (a file on the phone) and the look it was made for. */
   photo?: string;

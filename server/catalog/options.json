@@ -154,5 +154,119 @@
    },
    "image": "options/waistband-adjusters.jpg"
   }
+ },
+ "lapelwidth": {
+  "slim": {
+   "factory": {
+    "sDesignID": 1185,
+    "optionID": 2418,
+    "name": "6.5cm"
+   },
+   "image": "options/lapelwidth-slim.jpg"
+  },
+  "classic": {
+   "factory": {
+    "sDesignID": 1185,
+    "optionID": 2421,
+    "name": "8cm"
+   },
+   "image": "options/lapelwidth-classic.jpg"
+  },
+  "wide": {
+   "factory": {
+    "sDesignID": 1185,
+    "optionID": 2424,
+    "name": "9.5cm"
+   },
+   "image": "options/lapelwidth-wide.jpg"
+  }
+ },
+ "ticket": {
+  "none": {
+   "factory": {
+    "sDesignID": 1191,
+    "optionID": 2363,
+    "name": "No"
+   },
+   "image": "options/ticket-none.jpg"
+  },
+  "flap": {
+   "factory": {
+    "sDesignID": 1191,
+    "optionID": 2364,
+    "name": "Ticket pocket with flap"
+   },
+   "image": "options/ticket-flap.jpg"
+  },
+  "besom": {
+   "factory": {
+    "sDesignID": 1191,
+    "optionID": 2365,
+    "name": "Besom pocket"
+   },
+   "image": "options/ticket-besom.jpg"
+  }
+ },
+ "cuffs": {
+  "working": {
+   "factory": {
+    "sDesignID": 1192,
+    "optionID": 2356,
+    "name": "Real slit,real buttonholes"
+   },
+   "image": "options/cuffs-working.jpg"
+  },
+  "decorative": {
+   "factory": {
+    "sDesignID": 1192,
+    "optionID": 2357,
+    "name": "Imitation slit,imitation buttonholes"
+   },
+   "image": "options/cuffs-decorative.jpg"
+  }
+ },
+ "sleeve": {
+  "three": {
+   "factory": {
+    "sDesignID": 1193,
+    "optionID": 2351,
+    "name": "3 buttons"
+   },
+   "image": "options/sleeve-three.jpg"
+  },
+  "four": {
+   "factory": {
+    "sDesignID": 1193,
+    "optionID": 2352,
+    "name": "4 buttons"
+   },
+   "image": "options/sleeve-four.jpg"
+  },
+  "five": {
+   "factory": {
+    "sDesignID": 1193,
+    "optionID": 2353,
+    "name": "5 buttons"
+   },
+   "image": "options/sleeve-five.jpg"
+  }
+ },
+ "kissing": {
+  "no": {
+   "factory": {
+    "sDesignID": 1194,
+    "optionID": 2347,
+    "name": "No"
+   },
+   "image": "options/kissing-no.jpg"
+  },
+  "yes": {
+   "factory": {
+    "sDesignID": 1194,
+    "optionID": 2348,
+    "name": "Yes"
+   },
+   "image": "options/kissing-yes.jpg"
+  }
  }
 }

@@ -281,4 +281,53 @@ const s = StyleSheet.create({
   boxOn: { backgroundColor: c.ink },
   boxTick: { color: c.paper, fontWeight: '800' },
   agreeText: { flex: 1, fontSize: 15, fontWeight: '600', color: c.ink },
+  trimWrap: { alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'transparent' },
+  trimOn: { borderColor: c.ink },
 });
+
+/** Real buttons, linings or thread colours, as photos to pick from. */
+export function TrimGrid({
+  label,
+  items,
+  value,
+  onChange,
+  shape = 'round',
+  size = 64,
+  imageOf,
+}: {
+  label: string;
+  items: { id: string; name: string; image: string }[];
+  value: string;
+  onChange: (id: string) => void;
+  shape?: 'round' | 'square';
+  size?: number;
+  imageOf: (t: { id: string; name: string; image: string }) => string;
+}) {
+  const chosen = items.find((t) => t.id === value);
+  return (
+    <View style={{ marginTop: space.md }}>
+      <Small style={s.label}>
+        {label}
+        {chosen ? <Text style={{ fontWeight: '400' }}> · {chosen.name}</Text> : null}
+      </Small>
+      <View style={[s.tiles, { gap: 8 }]} accessibilityRole="radiogroup" accessibilityLabel={label}>
+        {items.map((t) => {
+          const on = t.id === value;
+          return (
+            <Pressable
+              key={t.id}
+              accessibilityRole="radio"
+              accessibilityLabel={t.name}
+              accessibilityState={{ selected: on }}
+              onPress={() => onChange(t.id)}
+              style={({ pressed }) => [{ width: size + 8, alignItems: 'center' }, pressed && { opacity: 0.8 }]}>
+              <View style={[s.trimWrap, { width: size + 6, height: size + 6, borderRadius: shape === 'round' ? (size + 6) / 2 : radius.sm }, on && s.trimOn]}>
+                <Image source={{ uri: imageOf(t) }} style={{ width: size, height: size, borderRadius: shape === 'round' ? size / 2 : radius.sm - 2, borderWidth: StyleSheet.hairlineWidth, borderColor: c.line }} />
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}

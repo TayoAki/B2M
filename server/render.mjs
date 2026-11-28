@@ -32,7 +32,7 @@ export function buildPrompt(d) {
   return [
     'Studio catalogue photograph of a tailored suit worn on a full-length headless mannequin with arms and legs, so the jacket and the trousers are both worn, not hung or folded. Full length from collar to shoes, straight-on front view, centred, standing.',
     `Cloth: ${d.colorName.toLowerCase()} ${pick('pattern')} ${pick('cloth')}.`,
-    `Jacket: ${pick('closure')}, ${pick('lapel')}, ${pick('pockets')}, ${pick('buttons')} buttons.`,
+    `Jacket: ${pick('closure')}, ${pick('lapel')}, ${pick('pockets')}, ${typeof d.buttonWords === 'string' && /^[a-z -]{3,40}$/.test(d.buttonWords) ? d.buttonWords : pick('buttons')} buttons.`,
     `Trousers: matching cloth, ${pick('front')}, ${pick('leg')} cut, ${pick('hem')}.`,
     d.vest ? 'A matching waistcoat is visible under the jacket.' : 'No waistcoat.',
     'Worn with a white shirt and a plain dark navy tie.',

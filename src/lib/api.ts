@@ -1,5 +1,6 @@
 import { config } from './config';
 import { fabricName } from './designs';
+import { buttonOf } from './trims';
 import type { Measurements, ScanMethod, ScanRecord, SuitDesign } from './types';
 
 /** Set from the store: phones used by Nyoni tailors send their code for a higher hourly limit. */
@@ -62,7 +63,8 @@ const photos = new Map<string, string>();
 export function renderKey(d: SuitDesign) {
   const { pattern, cloth, closure, lapel, pockets, front, leg, hem, buttons, vest } = d;
   const colorName = d.fabric ? `${d.fabric.color}, ${d.fabric.cloth}`.replace(/[^A-Za-z ,()/-]/g, ' ').slice(0, 80) : fabricName(d.color);
-  return JSON.stringify({ colorName, pattern, cloth, closure, lapel, pockets, front, leg, hem, buttons, vest });
+  const buttonWords = buttonOf(d).words;
+  return JSON.stringify({ colorName, pattern, cloth, closure, lapel, pockets, front, leg, hem, buttons, buttonWords, vest });
 }
 
 export const cachedPhoto = (d: SuitDesign) => photos.get(renderKey(d)) ?? null;

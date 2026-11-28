@@ -1,3 +1,4 @@
+import { detailLines } from './trims';
 import type { SuitDesign } from './types';
 
 export const FABRICS = [
@@ -69,7 +70,14 @@ export function designSpec(d: SuitDesign): { group: string; lines: string[] }[] 
     },
     {
       group: 'Jacket',
-      lines: [L.closure[d.closure], L.lapel[d.lapel], L.pockets[d.pockets], L.vents[d.vents], L.lining[d.lining], L.buttons[d.buttons]],
+      lines: (() => {
+        const x = detailLines(d);
+        return [L.closure[d.closure], L.lapel[d.lapel], x.lapelWidth, L.pockets[d.pockets], x.ticket, L.vents[d.vents], x.buttons, x.sleeve, x.thread].filter(Boolean);
+      })(),
+    },
+    {
+      group: 'Lining',
+      lines: d.lining === 'unlined' ? ['Unlined'] : [L.lining[d.lining], detailLines(d).lining],
     },
     { group: 'Trousers', lines: [L.front[d.front], L.leg[d.leg], L.hem[d.hem], L.waistband[d.waistband]] },
     {

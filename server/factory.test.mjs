@@ -95,6 +95,17 @@ test('option drawings are served, other paths are not', async () => {
   const catalog = await import('./catalog.mjs');
   assert.ok(catalog.image('options/lapel-peak.jpg').length > 1000);
   assert.ok(catalog.image('options/closure-double.jpg').length > 1000);
+  const options = JSON.parse(fs.readFileSync(new URL('./catalog/options.json', import.meta.url), 'utf8'));
+  for (const f of Object.values(options).flatMap((g) => Object.values(g).map((v) => v.image))) assert.ok(catalog.image(f)?.length > 500, f);
   assert.equal(catalog.image('options/../pricing.json'), null);
   assert.equal(catalog.image('options/LAPEL-peak.jpg'), null);
+});
+
+test('buttons, linings and thread colours are served from the trims catalog', async () => {
+  const catalog = await import('./catalog.mjs');
+  const trims = JSON.parse(fs.readFileSync(new URL('./catalog/trims.json', import.meta.url), 'utf8'));
+  assert.equal(trims.buttons.length, 15);
+  for (const t of [...trims.buttons, ...trims.linings, ...trims.threads]) assert.ok(catalog.image(t.image)?.length > 500, t.image);
+  assert.ok(trims.buttons.every((b) => b.factory.typeValue === 3) && trims.linings.every((l) => l.factory.typeValue === 2));
+  assert.equal(catalog.image('trims/buttons/../../fabrics.json'), null);
 });
