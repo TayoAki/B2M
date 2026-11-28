@@ -1,4 +1,4 @@
-import { allBills, type AppState, type Bill, type Expense, startOfDay } from './budget';
+import { allBills, type AppState, type Bill, cycleBounds, type Expense, startOfDay } from './budget';
 
 /**
  * Bank transactions from Plaid become suggestions, not spending: Leftover's number is built from
@@ -19,15 +19,27 @@ export type BankTxn = {
   currency: string | null;
 };
 
-export type BankKind = 'spend' | 'bill' | 'not-spending';
+/**
+ * spend: a purchase, added as spending. bill: rent, utilities, a loan or subscription, which the
+ * plan already pays from the paycheck, so it is matched to a bill (or offered as a new one), never
+ * added as spending. paycheck/income: money in. transfer: between your own accounts. card-payment:
+ * paying off a card, whose purchases are counted one by one.
+ */
+export type BankKind = 'spend' | 'bill' | 'paycheck' | 'income' | 'transfer' | 'card-payment' | 'refund';
 
-/** Money in, moving money between your own accounts, and loan payments are not spending. */
-const NOT_SPENDING = new Set(['INCOME', 'TRANSFER_IN', 'TRANSFER_OUT', 'LOAN_PAYMENTS', 'LOAN_DISBURSEMENTS']);
+const BILL_DETAILED = /LOAN_PAYMENTS_(MORTGAGE|CAR|STUDENT|PERSONAL|OTHER)|INSURANCE|TV_AND_MOVIES|MUSIC_AND_AUDIO|GYMS_AND_FITNESS|TELECOMMUNICATION|INTERNET|PHONE|SUBSCRIPTION/;
 
 export function kindOf(t: BankTxn): BankKind {
-  if (t.amountCents <= 0) return 'not-spending'; // refunds and deposits
-  if (t.primary && NOT_SPENDING.has(t.primary)) return 'not-spending';
-  if (t.primary === 'RENT_AND_UTILITIES') return 'bill';
+  const d = t.detailed ?? '';
+  if (t.amountCents < 0) {
+    if (t.primary === 'INCOME') return 'income';
+    if (t.primary === 'TRANSFER_IN') return 'transfer';
+    return 'refund';
+  }
+  if (t.primary === 'TRANSFER_OUT' || t.primary === 'TRANSFER_IN') return 'transfer';
+  if (d.includes('CREDIT_CARD_PAYMENT')) return 'card-payment';
+  if (t.primary === 'RENT_AND_UTILITIES' || t.primary === 'LOAN_PAYMENTS' || BILL_DETAILED.test(d)) return 'bill';
+  if (t.primary === 'INCOME') return 'income';
   return 'spend';
 }
 
@@ -113,32 +125,78 @@ export type Suggestion = {
   category: string;
   /** Already logged by hand: link them instead of adding. */
   logged: Expense | null;
-  /** Already in the plan as a bill. */
+  /** The bill in the plan it pays. */
   bill: Bill | null;
+  /** A paycheck: the start of the pay cycle it belongs to, and what the plan expected. */
+  cycle?: number;
+  planned?: number;
 };
 
+const DAY_MS = 864e5;
+/** The pay cycle a deposit belongs to: the one starting on the payday nearest to it (deposits can land a day or two early). */
+export function cycleFor(state: AppState, ts: number): number {
+  const pay = state.settings.pay;
+  const here = cycleBounds(new Date(ts), pay);
+  const toNext = here.end.getTime() - startOfDay(ts).getTime();
+  return (toNext <= 3 * DAY_MS ? here.end : here.start).getTime();
+}
+
 /**
- * Sort new bank transactions: already logged, a bill in the plan, not spending, or new spending
- * to add. Transactions already handled (added, linked or skipped) are not passed in.
+ * Sort new bank transactions against the plan. Spending already logged is linked; bills are
+ * matched to a bill (paid) or offered as new ones; paychecks are checked against the plan;
+ * transfers and card payments are shown but never counted.
  */
 export function suggest(state: AppState, txns: BankTxn[]): Suggestion[] {
   const taken = new Set<string>();
   const bills = allBills(state);
   return [...txns]
     .sort((a, z) => a.date.localeCompare(z.date))
-    .map((txn) => {
-      const kind = kindOf(txn);
-      const logged = kind === 'not-spending' ? null : findLogged(txn, state.expenses, taken);
-      if (logged) taken.add(logged.id);
-      const bill = !logged && kind !== 'not-spending' ? findBill(txn, bills) : null;
-      return { txn, kind: bill ? 'bill' : kind, category: categoryFor(txn), logged, bill };
+    .map((txn): Suggestion => {
+      let kind = kindOf(txn);
+      const category = categoryFor(txn);
+      if (kind === 'income' && Math.abs(txn.amountCents) >= state.settings.incomeCents * 0.5 && state.settings.incomeCents > 0) {
+        const cycle = cycleFor(state, txnTime(txn));
+        const planned = state.settings.paychecks?.[String(cycle)] ?? state.settings.incomeCents;
+        return { txn, kind: 'paycheck', category, logged: null, bill: null, cycle, planned };
+      }
+      if (kind === 'spend' || kind === 'bill') {
+        const logged = findLogged(txn, state.expenses, taken);
+        if (logged) {
+          taken.add(logged.id);
+          return { txn, kind: 'spend', category, logged, bill: null };
+        }
+        const bill = findBill(txn, bills);
+        if (bill) kind = 'bill';
+        return { txn, kind, category, logged: null, bill };
+      }
+      return { txn, kind, category, logged: null, bill: null };
     })
     .reverse();
 }
 
+/**
+ * Whether a person has to decide: new spending, a paycheck or bill that came in different from the
+ * plan, or a payment that looks like a bill not in the plan. Everything else is confirmed quietly.
+ */
+export function needsDecision(x: Suggestion) {
+  if (x.logged) return false;
+  const amount = Math.abs(x.txn.amountCents);
+  if (x.kind === 'spend') return true;
+  if (x.kind === 'paycheck') return Math.abs(amount - (x.planned ?? 0)) > Math.max(100, (x.planned ?? 0) * 0.01);
+  if (x.kind === 'bill') return !x.bill || Math.abs(x.bill.amountCents - amount) > 1;
+  return false;
+}
+
+/** A new bill from a bank payment: due on the same day each month. */
+export const billFrom = (s: Suggestion) => {
+  const [, , d] = s.txn.date.split('-').map(Number);
+  const subscription = /TV_AND_MOVIES|MUSIC_AND_AUDIO|GYMS_AND_FITNESS|SUBSCRIPTION/.test(s.txn.detailed ?? '');
+  return { name: s.txn.name.slice(0, 40), amountCents: s.txn.amountCents, day: d, kind: (subscription ? 'subscription' : 'bill') as Bill['kind'] };
+};
+
 /** What adding a bank transaction logs. */
 export const expenseFrom = (s: Suggestion, category = s.category): Omit<Expense, 'id'> => ({
-  amountCents: s.txn.amountCents,
+  amountCents: Math.abs(s.txn.amountCents),
   category,
   note: s.txn.name.slice(0, 40),
   ts: txnTime(s.txn),

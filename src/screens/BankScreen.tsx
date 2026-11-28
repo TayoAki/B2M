@@ -6,7 +6,7 @@ import { useAccount } from '../components/Account';
 import { MascotSays } from '../components/Mascot';
 import { RouteSheet } from '../components/RouteSheet';
 import { Button, Card, Confirm, Label } from '../components/ui';
-import { expenseFrom, suggest, type Suggestion } from '../lib/bank';
+import { billFrom, expenseFrom, needsDecision, suggest, txnTime, type Suggestion } from '../lib/bank';
 import * as Api from '../lib/bankApi';
 import { fmt, shortDate } from '../lib/budget';
 import { activeCategories, categoryById } from '../lib/categories';
@@ -74,38 +74,136 @@ function NewRow({ s, currency, onAdd, onSkip }: { s: Suggestion; currency: strin
   );
 }
 
+const money = (c: number, currency: string) => fmt(Math.abs(c), currency);
+
+type PlanAction = 'use-pay' | 'update-bill' | 'add-bill' | 'spend' | 'keep';
+
+/** A paycheck or bill that came in different from the plan, or a bill not in the plan yet. */
+function PlanRow({ s, currency, onAction }: { s: Suggestion; currency: string; onAction: (a: PlanAction) => void }) {
+  const amt = money(s.txn.amountCents, currency);
+  let title: string;
+  let body: string;
+  let actions: { label: string; a: PlanAction; primary?: boolean }[];
+  if (s.kind === 'paycheck') {
+    title = `Paycheck · ${amt}`;
+    body = `Came in ${day(s.txn.date)}. Your plan expects ${money(s.planned ?? 0, currency)} for this paycheck.`;
+    actions = [{ label: `Use ${amt}`, a: 'use-pay', primary: true }, { label: 'Keep plan', a: 'keep' }];
+  } else if (s.bill) {
+    title = `${s.bill.name} · ${amt}`;
+    body = `Paid ${day(s.txn.date)}. Your bill says ${money(s.bill.amountCents, currency)}.`;
+    actions = s.bill.debt ? [{ label: 'OK', a: 'keep', primary: true }] : [{ label: `Update to ${amt}`, a: 'update-bill', primary: true }, { label: 'Keep', a: 'keep' }];
+  } else {
+    title = `${s.txn.name} · ${amt}`;
+    body = `Paid ${day(s.txn.date)}. Looks like a bill that is not in your plan yet.`;
+    actions = [{ label: 'Add as a bill', a: 'add-bill', primary: true }, { label: 'It was spending', a: 'spend' }, { label: 'Skip', a: 'keep' }];
+  }
+  return (
+    <View style={styles.row} testID={`bank-plan-${s.txn.name}`}>
+      <Text style={[type.body, { fontWeight: '700' }]} numberOfLines={1}>
+        {title}
+      </Text>
+      <Text style={[type.sub, { fontSize: 13 }]}>{body}</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {actions.map((x) => (
+          <Pressable
+            key={x.label}
+            testID={`bank-${x.a}-${s.txn.name}`}
+            accessibilityRole="button"
+            onPress={() => onAction(x.a)}
+            style={[styles.smallBtn, x.primary ? styles.addBtn : { borderWidth: 1.5, borderColor: colors.line }]}
+          >
+            <Text style={{ color: x.primary ? colors.onStrong : colors.ink, fontWeight: '700' }}>{x.label}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const MATCHED: Record<string, { icon: React.ComponentProps<typeof Ionicons>['name']; say: (s: Suggestion) => string }> = {
+  logged: { icon: 'git-compare-outline', say: (s) => `Matched to "${s.logged?.note || categoryById(s.logged?.category ?? 'other').label}" you logged` },
+  paycheck: { icon: 'cash-outline', say: () => 'Paycheck, as planned' },
+  bill: { icon: 'receipt-outline', say: (s) => `${s.bill?.name ?? 'Bill'} paid` },
+  transfer: { icon: 'swap-horizontal-outline', say: () => 'Transfer between your accounts, not spending' },
+  'card-payment': { icon: 'card-outline', say: () => 'Card payment: its purchases are counted one by one' },
+  refund: { icon: 'arrow-undo-outline', say: () => 'Money back' },
+  income: { icon: 'arrow-down-circle-outline', say: () => 'Money in' },
+};
+
+/** Something the bank sent that already fits the plan. */
+function MatchedRow({ s, currency, onCount }: { s: Suggestion; currency: string; onCount: () => void }) {
+  const m = MATCHED[s.logged ? 'logged' : s.kind] ?? MATCHED.income;
+  const canCount = s.kind === 'transfer' || s.kind === 'card-payment';
+  return (
+    <View style={[styles.row, { flexDirection: 'row', alignItems: 'center', gap: space.sm }]} testID={`bank-matched-${s.txn.name}`}>
+      <Ionicons name={m.icon} size={20} color={colors.accent} />
+      <View style={{ flex: 1 }}>
+        <Text style={[type.body, { fontWeight: '700', fontSize: 15 }]} numberOfLines={1}>
+          {s.txn.name} · {money(s.txn.amountCents, currency)}
+        </Text>
+        <Text style={[type.sub, { fontSize: 13 }]}>
+          {day(s.txn.date)} · {m.say(s)}
+        </Text>
+      </View>
+      {canCount ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`Count ${s.txn.name} as spending`} onPress={onCount} style={styles.smallBtn} hitSlop={6}>
+          <Text style={{ color: colors.accent, fontWeight: '700', fontSize: 13 }}>Count it</Text>
+        </Pressable>
+      ) : (
+        <Ionicons name="checkmark-circle" size={20} color={colors.accent} />
+      )}
+    </View>
+  );
+}
+
 /** Connect a bank with Plaid, see balances, and turn bank transactions into spending without counting anything twice. */
 export function BankScreen() {
-  const { state, addExpense, updateExpense } = useStore();
+  const { state, addExpense, updateExpense, updateSettings, saveBill } = useStore();
   const { status } = useAccount();
   const currency = state.settings.currency;
   const [bank, setBank] = useState<Api.BankState | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
-  const [summary, setSummary] = useState({ linked: 0, left: [] as Suggestion[] });
+  const [matched, setMatched] = useState<Suggestion[]>([]);
   const [removing, setRemoving] = useState<Api.BankItem | null>(null);
   const latest = useRef(state);
   useEffect(() => {
     latest.current = state;
   }, [state]);
 
+  /** Remember a bill as paid, for the Bills screen. */
+  const paid = useCallback(
+    (list: Suggestion[]) => {
+      const withBill = list.filter((x) => x.bill);
+      if (!withBill.length) return;
+      const next = { ...(latest.current.settings.billsPaid ?? {}) };
+      for (const x of withBill) next[x.bill!.id] = { at: txnTime(x.txn), cents: Math.abs(x.txn.amountCents) };
+      updateSettings({ billsPaid: next });
+    },
+    [updateSettings],
+  );
+
   /**
-   * Sort what the bank sent: purchases already logged by hand are linked, and bills, transfers and
-   * deposits are left out, both quietly. Only new spending stays in the inbox for a decision.
+   * Sort what the bank sent against the plan. Confirmed quietly and listed under "Matched": spending
+   * already logged, bills paid at their amount, a paycheck as planned, transfers, card payments and
+   * other money in. What needs a decision stays: new spending, a paycheck or bill that came in
+   * different, and payments that look like a bill not in the plan yet.
    */
   const absorb = useCallback(
     (b: Api.BankState) => {
-      const all = suggest(latest.current, b.inbox);
-      const auto = all.filter((x) => x.logged || x.kind !== 'spend');
+      const cur = latest.current;
+      const all = suggest(cur, b.inbox);
+      const auto = all.filter((x) => !needsDecision(x));
       for (const x of auto) if (x.logged) updateExpense({ ...x.logged, bankId: x.txn.id });
+      paid(auto);
       if (auto.length) {
         Api.markHandled(auto.map((x) => x.txn.id)).catch(() => {});
-        setSummary((m) => ({ linked: m.linked + auto.filter((x) => x.logged).length, left: [...m.left, ...auto.filter((x) => !x.logged)] }));
+        setMatched((m) => [...auto, ...m.filter((y) => !auto.some((x) => x.txn.id === y.txn.id))]);
       }
       const done = new Set(auto.map((x) => x.txn.id));
       setBank({ ...b, inbox: b.inbox.filter((t) => !done.has(t.id)) });
     },
-    [updateExpense],
+    [updateExpense, paid],
   );
 
   const load = useCallback(
@@ -127,15 +225,38 @@ export function BankScreen() {
     return () => clearTimeout(t);
   }, [status, load]);
 
-  const fresh = useMemo(() => suggest(state, bank?.inbox ?? []).filter((x) => !x.logged && x.kind === 'spend'), [state, bank]);
+  const all = useMemo(() => suggest(state, bank?.inbox ?? []), [state, bank]);
+  const fresh = all.filter((x) => !x.logged && x.kind === 'spend');
+  const plan = all.filter((x) => needsDecision(x) && (x.kind === 'paycheck' || x.kind === 'bill'));
 
+  /** Done with these: drop them from the inbox here and on the server. */
+  const done = (list: Suggestion[]) => {
+    const ids = new Set(list.map((x) => x.txn.id));
+    Api.markHandled([...ids]).catch(() => {});
+    setBank((b) => (b ? { ...b, inbox: b.inbox.filter((t) => !ids.has(t.id)) } : b));
+  };
   const handle = (list: Suggestion[], add: boolean, cat?: string) => {
     for (const x of list) if (add) addExpense(expenseFrom(x, cat ?? x.category));
     if (add) haptic.success();
     else haptic.select();
-    const ids = new Set(list.map((x) => x.txn.id));
-    Api.markHandled([...ids]).catch(() => {});
-    setBank((b) => (b ? { ...b, inbox: b.inbox.filter((t) => !ids.has(t.id)) } : b));
+    done(list);
+  };
+  const countAsSpending = (x: Suggestion) => {
+    addExpense(expenseFrom(x));
+    haptic.success();
+    setMatched((m) => m.filter((y) => y.txn.id !== x.txn.id));
+  };
+  const planAction = (x: Suggestion, action: 'use-pay' | 'update-bill' | 'add-bill' | 'spend' | 'keep') => {
+    const amt = Math.abs(x.txn.amountCents);
+    if (action === 'use-pay' && x.cycle) updateSettings({ paychecks: { ...(state.settings.paychecks ?? {}), [String(x.cycle)]: amt } });
+    if (action === 'update-bill' && x.bill && !x.bill.debt) saveBill({ ...x.bill, amountCents: amt });
+    if (action === 'add-bill') saveBill(billFrom(x));
+    if (action === 'spend') addExpense(expenseFrom(x));
+    if (x.bill && (action === 'update-bill' || action === 'keep')) paid([x]);
+    if (action === 'keep') haptic.select();
+    else haptic.success();
+    if (action !== 'keep' && action !== 'spend') setMatched((m) => [x, ...m]);
+    done([x]);
   };
 
   const connect = async () => {
@@ -193,7 +314,7 @@ export function BankScreen() {
             {[
               ['eye-outline', 'Read only. Leftover can never move money.'],
               ['git-compare-outline', 'Purchases you already logged are matched, not added again.'],
-              ['home-outline', 'Rent, bills, transfers and paychecks are left out: they are already in your plan.'],
+              ['checkmark-done-outline', 'Paychecks and bills are matched to your plan, and new bills can be added in one tap.'],
               ['lock-closed-outline', 'Connected through Plaid. Your bank login is never shared with us.'],
             ].map(([icon, t]) => (
               <View key={t} style={{ flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' }}>
@@ -219,7 +340,7 @@ export function BankScreen() {
               {fresh.length > 1 ? <Button testID="bank-add-all" title={`Add all ${fresh.length}`} variant="ghost" onPress={() => handle(fresh, true)} /> : null}
             </View>
           ) : (
-            <Card style={{ flexDirection: 'row', gap: space.sm, alignItems: 'center' }}>
+            <Card style={{ flexDirection: 'row', gap: space.sm, alignItems: 'center', display: plan.length ? 'none' : 'flex' }}>
               <Ionicons name="checkmark-circle" size={22} color={colors.accent} />
               <Text testID="bank-all-done" style={[type.body, { flex: 1 }]}>
                 You are all caught up. New purchases show up here after your bank posts them.
@@ -227,10 +348,31 @@ export function BankScreen() {
             </Card>
           )}
 
-          {summary.linked || summary.left.length ? (
-            <Text style={[type.sub, { fontSize: 13 }]}>
-              {[summary.linked ? `Matched ${summary.linked} you already logged.` : '', summary.left.length ? `Left out ${summary.left.length} bills, transfers and deposits.` : ''].filter(Boolean).join(' ')}
-            </Text>
+          {plan.length ? (
+            <View style={{ gap: space.sm }}>
+              <Label>Check against your plan</Label>
+              <Card style={{ gap: 2, paddingVertical: 6 }}>
+                {plan.map((x, i) => (
+                  <View key={x.txn.id} style={i ? { borderTopWidth: 1, borderTopColor: colors.line } : null}>
+                    <PlanRow s={x} currency={currency} onAction={(a) => planAction(x, a)} />
+                  </View>
+                ))}
+              </Card>
+            </View>
+          ) : null}
+
+          {matched.length ? (
+            <View style={{ gap: space.sm }}>
+              <Label>Matched to your plan</Label>
+              <Card style={{ gap: 2, paddingVertical: 6 }}>
+                {matched.slice(0, 30).map((x, i) => (
+                  <View key={x.txn.id} style={i ? { borderTopWidth: 1, borderTopColor: colors.line } : null}>
+                    <MatchedRow s={x} currency={currency} onCount={() => countAsSpending(x)} />
+                  </View>
+                ))}
+              </Card>
+              <Text style={[type.sub, { fontSize: 13 }]}>Bills and paychecks are already in your plan, so they are matched, not added as spending. That way nothing counts twice.</Text>
+            </View>
           ) : null}
 
           <View style={{ gap: space.sm }}>

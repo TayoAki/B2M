@@ -49,6 +49,8 @@ export function BillsEditor() {
   const hasOther = state.bills.some((b) => everyOf(b) > 1);
   const unused = SUGGESTIONS.filter((s) => !state.bills.some((b) => b.name.toLowerCase() === s.name.toLowerCase()));
   const valid = name.trim().length > 0 && parseCents(amount) > 0 && !!due;
+  // Bank payments from about the last month and a half show as paid.
+  const paidSince = new Date().getTime() - 45 * 864e5;
   const sorted = [...state.bills].sort((a, z) => nextDue(a).getTime() - nextDue(z).getTime());
 
   const startNew = (preset?: { name: string; kind: BillKind; every?: BillEvery }) => {
@@ -114,6 +116,11 @@ export function BillsEditor() {
                     ? `Due the ${ordinal(b.day)}, next ${shortDate(nextDue(b))}`
                     : `${BILL_EVERY.find((x) => x.id === everyOf(b))!.label}, next ${shortDate(nextDue(b))} · saving ${fmt(thisCheck.get(b.id) ?? perCheck(b.amountCents, everyOf(b)), currency, { trim: true })} this paycheck`}
                 </Text>
+                {state.settings.billsPaid?.[b.id] && state.settings.billsPaid[b.id].at > paidSince ? (
+                  <Text testID={`bill-paid-${b.name}`} style={[type.sub, { color: colors.accent, fontWeight: '700', fontSize: 13 }]}>
+                    ✓ Paid {shortDate(new Date(state.settings.billsPaid[b.id].at))} · from your bank
+                  </Text>
+                ) : null}
               </View>
               <Text style={styles.billAmount}>{fmt(b.amountCents, currency, { trim: true })}</Text>
             </Pressable>

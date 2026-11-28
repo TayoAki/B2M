@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { suggest } from '../lib/bank';
+import { needsDecision, suggest } from '../lib/bank';
 import { getBank } from '../lib/bankApi';
 import type { BankTxn } from '../lib/bank';
 import { useStore } from '../store';
@@ -28,16 +28,16 @@ export function BankNudge() {
     }, [status, bank]),
   );
 
-  const count = inbox.length ? suggest(state, inbox).filter((s) => !s.logged && s.kind === 'spend').length : 0;
+  const count = inbox.length ? suggest(state, inbox).filter(needsDecision).length : 0;
   if (!count) return null;
   return (
     <Pressable testID="bank-nudge" accessibilityRole="button" onPress={() => router.push('/bank')} style={styles.card}>
       <Ionicons name="business-outline" size={20} color={colors.accent} />
       <View style={{ flex: 1 }}>
         <Text style={[type.body, { fontWeight: '700' }]}>
-          {count} {count === 1 ? 'purchase' : 'purchases'} from your bank
+          {count} from your bank to check
         </Text>
-        <Text style={[type.sub, { fontSize: 13 }]}>Not logged yet. Tap to add or skip.</Text>
+        <Text style={[type.sub, { fontSize: 13 }]}>New purchases or bills. Tap to review.</Text>
       </View>
       <Ionicons name="chevron-forward" size={18} color={colors.sub} />
     </Pressable>
