@@ -1,3 +1,4 @@
+import type { QuizAnswers } from './quiz';
 import type { Business } from './business';
 import type { Goal } from './goal';
 import { DEFAULT_TOOLS, type Tools } from './toolsData';
@@ -53,6 +54,8 @@ export type Settings = {
   setupDone?: string[];
   /** A bank was connected at least once. */
   bankConnected?: boolean;
+  /** Answers to the first-run questions, used to order suggestions. */
+  quiz?: QuizAnswers;
 };
 /** Money that comes in besides the main paycheck. */
 export type IncomeSource = { id: string; name: string; amountCents: number; pay: PaySchedule; business?: boolean };

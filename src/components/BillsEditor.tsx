@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Bill, BILL_EVERY, BillEvery, BillKind, centsToInput, computeBudget, dayIn, daysInMonth, everyOf, fmt, monthlyCost, nextDue, ordinal, parseCents, paychecksPerMonth, shortDate, startOfDay } from '../lib/budget';
 import { haptic } from '../lib/haptics';
+import { suggestedBills } from '../lib/quiz';
 import { useStore } from '../store';
 import { colors, radius, space, type } from '../theme';
 import { CalendarPicker } from './CalendarPicker';
@@ -10,11 +11,13 @@ import { Button, Card, Field, IconCircle, Label, tap } from './ui';
 
 const SUGGESTIONS: { name: string; kind: BillKind; every?: BillEvery }[] = [
   { name: 'Rent', kind: 'bill' },
+  { name: 'Mortgage', kind: 'bill' },
   { name: 'Phone', kind: 'bill' },
   { name: 'Internet', kind: 'bill' },
   { name: 'Electricity', kind: 'bill' },
   { name: 'Water', kind: 'bill' },
   { name: 'Car payment', kind: 'bill' },
+  { name: 'Transit pass', kind: 'bill' },
   { name: 'Student loan', kind: 'bill' },
   { name: 'Childcare', kind: 'bill' },
   { name: 'Streaming', kind: 'subscription' },
@@ -25,7 +28,11 @@ const SUGGESTIONS: { name: string; kind: BillKind; every?: BillEvery }[] = [
   { name: 'Car registration', kind: 'bill', every: 12 },
   { name: 'Renters insurance', kind: 'bill', every: 12 },
   { name: 'Amazon Prime', kind: 'subscription', every: 12 },
+  { name: 'Home insurance', kind: 'bill', every: 12 },
+  { name: 'Pet insurance', kind: 'bill' },
 ];
+
+const ONLY_IF_ASKED = new Set(['Mortgage', 'Transit pass', 'Pet insurance', 'Home insurance']);
 
 const EVERY_TEXT: Record<BillEvery, string> = { 1: 'every month', 3: 'every 3 months', 6: 'twice a year', 12: 'once a year' };
 
@@ -56,7 +63,12 @@ export function BillsEditor() {
   // What this paycheck really sets aside for each bill; more than usual if it is due soon after you started.
   const thisCheck = new Map(computeBudget(state).planned.map((p) => [p.id, p.amountCents]));
   const hasOther = state.bills.some((b) => everyOf(b) > 1);
-  const unused = SUGGESTIONS.filter((s) => !state.bills.some((b) => b.name.toLowerCase() === s.name.toLowerCase()));
+  // What the first-run answers point to goes first; Mortgage, Transit pass and Pet insurance only show when they apply.
+  const first = suggestedBills(state.settings.quiz);
+  const rank = (n: string) => (first.includes(n) ? first.indexOf(n) : first.length + SUGGESTIONS.findIndex((x) => x.name === n));
+  const unused = SUGGESTIONS.filter((s) => !state.bills.some((b) => b.name.toLowerCase() === s.name.toLowerCase()))
+    .filter((s) => !ONLY_IF_ASKED.has(s.name) || first.includes(s.name))
+    .sort((a, z) => rank(a.name) - rank(z.name));
   const valid = name.trim().length > 0 && parseCents(amount) > 0 && !!due;
   const monthlyQuick = !weeks && every === 1 && !pickDate;
   // Bank payments from about the last month and a half show as paid.
