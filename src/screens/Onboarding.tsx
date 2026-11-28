@@ -5,6 +5,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAccount } from '../components/Account';
 import { BillsEditor } from '../components/BillsEditor';
+import { CostCards } from '../components/CostCards';
 import { Mascot, MascotSays } from '../components/Mascot';
 import { ChooseBudget, SignInForm } from '../components/SignInForm';
 import { parseBackup, pickBackup } from '../lib/backup';
@@ -404,6 +405,7 @@ export function Onboarding() {
                   ) : null}
                 </Card>
               ) : null}
+              <CostCards plan />
               {setUpLines(settings.quiz).length || state.goal ? (
                 <Card testID="plan-setup" style={{ gap: 10 }}>
                   <Text style={type.h2}>What I set up for you</Text>

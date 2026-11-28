@@ -9,6 +9,7 @@ import { addDays, allSpending, featuresOf, computeBudget, countedCents, tripOver
 import { allCategories, categoryById } from '../lib/categories';
 import { netWorth } from '../lib/networth';
 import { portfolioSummary } from '../lib/portfolio';
+import { CostCards } from '../components/CostCards';
 import { NiaInsights } from '../components/NiaInsights';
 import { useStore } from '../store';
 import { colors, space, type } from '../theme';
@@ -71,6 +72,8 @@ export function Insights() {
       </View>
 
       <NiaInsights />
+
+      <CostCards />
 
       {b.spentCycle === 0 ? (
         <Card>
