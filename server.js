@@ -112,6 +112,10 @@ const MAX_ITEM = 4096; // bytes of base64 per event
 const MAX_EVENTS = 20000;
 const households = new Map(); // id -> { token, items: [{ seq, data, at }] }
 
+// A deleted household leaves a marker, so the other phone learns it is gone instead of starting over.
+const deletedFile = (id) => path.join(H_DIR, `${id}.deleted`);
+const isDeleted = (id) => fs.existsSync(deletedFile(id));
+
 function loadHousehold(id) {
   if (households.has(id)) return households.get(id);
   const file = path.join(H_DIR, `${id}.json`);
@@ -161,8 +165,18 @@ async function householdApi(req, res, url, id, rest) {
   const token = String(req.headers['x-token'] || '');
   if (!TOKEN.test(token)) return send(res, 401, { error: 'no token' });
   if (limited(req)) return send(res, 429, { error: 'slow down' });
+  if (isDeleted(id)) return send(res, 410, { error: 'deleted' });
   let h = loadHousehold(id);
   if (h && h.token !== token) return send(res, 403, { error: 'not allowed' });
+
+  // Delete it for both phones: the encrypted events go, a marker stays.
+  if (rest === '' && req.method === 'DELETE') {
+    const file = path.join(H_DIR, `${id}.json`);
+    if (fs.existsSync(file)) fs.unlinkSync(file);
+    households.delete(id);
+    fs.writeFileSync(deletedFile(id), JSON.stringify({ at: Date.now() }));
+    return send(res, 200, { deleted: true });
+  }
 
   if (rest === '/events' && req.method === 'POST') {
     let body;
@@ -207,9 +221,9 @@ function serveFile(url, res) {
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://local');
-  if (req.method === 'OPTIONS') return send(res, 204, {}, { 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': '*' });
-  const hm = url.pathname.match(/^\/api\/h\/([^/]+)(\/.*)$/);
-  if (hm) return void householdApi(req, res, url, hm[1], hm[2]).catch(() => send(res, 500, { error: 'server error' }));
+  if (req.method === 'OPTIONS') return send(res, 204, {}, { 'access-control-allow-methods': 'GET, POST, DELETE', 'access-control-allow-headers': '*' });
+  const hm = url.pathname.match(/^\/api\/h\/([^/]+)(\/.*)?$/);
+  if (hm) return void householdApi(req, res, url, hm[1], hm[2] ?? '').catch(() => send(res, 500, { error: 'server error' }));
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'method not allowed' });
   if (url.pathname === '/api/health') return send(res, 200, { ok: true });
   if (url.pathname === '/api/crypto/prices') return void prices(url, res);

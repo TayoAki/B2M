@@ -11,7 +11,7 @@ import { DEFAULT_PORTFOLIO, type Portfolio } from './lib/portfolioData';
 import { registerCategories } from './lib/categories';
 import type { Household } from './lib/householdData';
 
-type BillInput = Pick<Bill, 'name' | 'amountCents' | 'day' | 'kind' | 'every' | 'month'> & { id?: string };
+type BillInput = Pick<Bill, 'name' | 'amountCents' | 'day' | 'kind' | 'every' | 'month' | 'everyWeeks' | 'anchor'> & { id?: string };
 
 /** Brings data saved by older versions up to date. */
 export function migrate(saved: Partial<AppState> & { settings?: Partial<Settings> & { payday?: number } }): AppState {

@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Switch, Text, View } from 'react-native';
 import { OtherIncomeEditor } from '../components/OtherIncomeEditor';
@@ -44,7 +45,10 @@ export function PlanEditor() {
       title="Paycheck and payday"
       footer={<Button testID="save-plan" title="Save" onPress={save} disabled={parseCents(income) <= 0} />}
     >
-      <Field label="Take-home pay per paycheck" prefix={currency} value={income} onChangeText={setIncome} keyboardType="decimal-pad" placeholder="0" />
+      <Field label={settings.incomeKind === 'varies' ? 'Baseline: a paycheck you can count on' : 'Take-home pay per paycheck'} prefix={currency} value={income} onChangeText={setIncome} keyboardType="decimal-pad" placeholder="0" />
+      <Text testID="plan-paycheck" onPress={() => router.push('/paycheck')} style={[type.sub, { fontSize: 14, fontWeight: '700', color: colors.accent, marginTop: -space.sm }]}>
+        {settings.incomeKind === 'varies' ? 'Pay changes · log what came in and see your buffer' : 'Does your pay change from paycheck to paycheck?'}
+      </Text>
       <PaySchedulePicker value={pay} onChange={setPay} />
       <OtherIncomeEditor />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>

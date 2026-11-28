@@ -118,7 +118,7 @@ export function Onboarding() {
               <Text style={type.title}>What do you take home each paycheck?</Text>
               <Text style={styles.help}>After tax. Use a typical paycheck. You can change it any time.</Text>
               <Field
-                label="Take-home pay per paycheck"
+                label={settings.incomeKind === 'varies' ? 'A paycheck you can count on' : 'Take-home pay per paycheck'}
                 prefix={settings.currency}
                 value={income}
                 onChangeText={setIncome}
@@ -127,6 +127,23 @@ export function Onboarding() {
                 autoFocus
                 testID="income"
               />
+              <Pressable
+                testID="income-varies"
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: settings.incomeKind === 'varies' }}
+                onPress={() => updateSettings({ incomeKind: settings.incomeKind === 'varies' ? 'steady' : 'varies' })}
+                style={styles.varies}
+              >
+                <Ionicons name={settings.incomeKind === 'varies' ? 'checkbox' : 'square-outline'} size={22} color={settings.incomeKind === 'varies' ? colors.accent : colors.sub} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[type.body, { fontWeight: '700' }]}>My pay changes from paycheck to paycheck</Text>
+                  <Text style={[type.sub, { fontSize: 13 }]}>
+                    {settings.incomeKind === 'varies'
+                      ? 'Use a lean paycheck. Anything above it goes to a buffer that tops up the short ones.'
+                      : 'Gig work, tips, commission or your own business.'}
+                  </Text>
+                </View>
+              </Pressable>
               <PaySchedulePicker value={settings.pay} onChange={(pay) => updateSettings({ pay })} />
               <CurrencyPicker value={settings.currency} onChange={(c) => updateSettings({ currency: c })} />
             </>
@@ -308,6 +325,7 @@ function Line({ label, value, bold }: { label: string; value: string; bold?: boo
 }
 
 const styles = StyleSheet.create({
+  varies: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56 },
   wrap: { flex: 1, backgroundColor: colors.bg },
   welcome: { flex: 1, padding: space.lg, justifyContent: 'center' },
   badge: {

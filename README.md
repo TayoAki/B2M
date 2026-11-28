@@ -125,6 +125,16 @@ Money toolkit → Saving ahead. A fund is either "need it by a date" (a target s
 
 Math in `src/lib/budget.ts` (`fundShare`, `fundBalance`).
 
+## Pay that changes
+
+Today → "Paycheck different this time?" records what really came in for one paycheck (overtime, a bonus, a short one), and that paycheck budgets the real amount. Switch on "My pay changes from paycheck to paycheck" (onboarding, the plan, or that sheet) for gig work, tips, commission or self-employment: your usual amount becomes a baseline, anything above it goes to an income buffer, and a short paycheck is topped back up from the buffer as far as it can. Today asks on payday. `paycheckIn()` in `src/lib/budget.ts`.
+
+## Debts in the budget
+
+Give a debt its payment day and the payment comes out of the right paycheck, like a bill. An extra amount each month goes to the highest interest debt first, and the screen shows the debt-free date and the interest saved. Each payment date that passes lowers the estimated balance after a month of interest; update it from a statement any time. `src/lib/debts.ts`.
+
+Bills can also repeat every week or every 2 weeks, on the weekday you pick.
+
 ## Trips
 
 Money toolkit → Trips. A trip has dates and a budget, saved up the same way over the paychecks before it. While you are away, spending on those days goes to the trip by default and leaves the daily number alone; Today shows the trip's number for the day. Only spending past the trip budget counts against your paycheck.
@@ -132,6 +142,8 @@ Money toolkit → Trips. A trip has dates and a budget, saved up the same way ov
 ## Budget together
 
 Settings → Budget together. One person starts a shared budget and sends the invite code; the other joins with it. Shared spending, settle-ups and a shared monthly budget sync between the two phones. Your half of each shared expense counts against your own daily number, whoever paid, and the difference shows as who owes who.
+
+The invite is a tap-to-join link (`leftover://together?code=…`, with a web fallback); someone new keeps the code through onboarding and Today offers to join. Together also has a shared notes card: notes and a checklist either of you can tick off, with your partner's newest note on Today. "Delete it for both of us" removes the encrypted copy from the server and the other phone clears it on its next sync.
 
 Everything is end-to-end encrypted with AES-256-GCM (`expo-crypto`) using a key that exists only inside the invite code. The server (`/api/h/:id/events` in `server.js`) stores an ordered list of encrypted events on the Railway volume at `/data` and cannot read them. Writes need a token derived from the key. Code: `src/lib/household.ts` (crypto and sync), `src/lib/householdData.ts` (how events become balances).
 

@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Bar, Stat, Tip } from '../components/bits';
+import { Bar, Stat, Stepper, Tip } from '../components/bits';
 import { MascotSays } from '../components/Mascot';
 import { FadeInUp } from '../components/motion';
 import { RouteSheet } from '../components/RouteSheet';
 import { Button, Card, Field, Label } from '../components/ui';
-import { fmt, parseCents, uid } from '../lib/budget';
+import { fmt, ordinal, parseCents, uid } from '../lib/budget';
+import { debtFree, debtFreeDate, debtNow, extraTarget, monthsLabel, paymentFor } from '../lib/debts';
 import { haptic } from '../lib/haptics';
 import { Debt, HIGH_INTEREST, payoff, payoffOrder } from '../lib/tools';
 import { useStore } from '../store';
@@ -23,8 +24,16 @@ export function DebtsScreen() {
   const [apr, setApr] = useState('');
   const [min, setMin] = useState('');
   const [pay, setPay] = useState('');
+  const [day, setDay] = useState('');
+  const [newBal, setNewBal] = useState('');
+  const now = new Date();
+  const extra = state.tools.debtExtraCents ?? 0;
+  const plan = debtFree(debts.map((d) => ({ ...d, balanceCents: debtNow(state, d, now).balance })), extra);
+  const base = debtFree(debts.map((d) => ({ ...d, balanceCents: debtNow(state, d, now).balance })), 0);
+  const target = extraTarget(debts);
+  const doubled = debts.filter((d) => d.dueDay && state.bills.some((b) => b.name.toLowerCase().includes(d.name.toLowerCase())));
 
-  const total = debts.reduce((t, d) => t + d.balanceCents, 0);
+  const total = debts.reduce((t, d) => t + debtNow(state, d).balance, 0);
   const mins = debts.reduce((t, d) => t + d.minCents, 0);
   const interest = debts.reduce((t, d) => t + Math.round((d.balanceCents * d.apr) / 100 / 12), 0);
   const high = order.filter((d) => d.apr > HIGH_INTEREST);
@@ -32,7 +41,9 @@ export function DebtsScreen() {
 
   const add = () => {
     const b = parseCents(balance);
-    set((d) => [...d, { id: uid(), name: name.trim(), balanceCents: b, originalCents: b, apr: parseFloat(apr) || 0, minCents: parseCents(min) }]);
+    const dd = parseInt(day, 10);
+    set((d) => [...d, { id: uid(), name: name.trim(), balanceCents: b, originalCents: b, apr: parseFloat(apr) || 0, minCents: parseCents(min), ...(dd >= 1 && dd <= 31 ? { dueDay: dd, asOf: new Date().getTime() } : {}) }]);
+    setDay('');
     haptic.success();
     setName('');
     setBalance('');
@@ -65,6 +76,36 @@ export function DebtsScreen() {
         </Card>
       ) : null}
 
+      {order.length ? (
+        <Card style={{ gap: space.sm }}>
+          <Stepper
+            testID="debt-extra"
+            label="Extra each month toward debt"
+            value={money(extra)}
+            sub={extra && target ? `Goes to ${debts.find((d) => d.id === target)?.name}, the highest interest` : 'On top of the minimums'}
+            minusDisabled={extra <= 0}
+            onMinus={() => updateTools((t) => ({ ...t, debtExtraCents: Math.max(0, (t.debtExtraCents ?? 0) - 2500) }))}
+            onPlus={() => updateTools((t) => ({ ...t, debtExtraCents: (t.debtExtraCents ?? 0) + 2500 }))}
+          />
+          <Text testID="debt-free" style={[type.body, { fontWeight: '700', textAlign: 'center' }]}>
+            {plan.months === Infinity ? 'The minimums do not cover the interest yet' : `Debt-free in ${monthsLabel(plan.months)}, ${debtFreeDate(plan.months, now).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}`}
+          </Text>
+          {extra > 0 && base.months !== Infinity && plan.months < base.months ? (
+            <Text testID="debt-saves" style={[type.sub, { textAlign: 'center', color: colors.accent, fontWeight: '700' }]}>
+              {monthsLabel(base.months - plan.months)} sooner and {money(Math.round((base.interest - plan.interest) / 100) * 100)} less interest than the minimums alone
+            </Text>
+          ) : null}
+          {debts.some((d) => d.dueDay) ? (
+            <Text style={[type.sub, { fontSize: 13, textAlign: 'center' }]}>Payments with a payment day come out of your daily number on the right paycheck.</Text>
+          ) : null}
+        </Card>
+      ) : null}
+      {doubled.length ? (
+        <Text testID="debt-doubled" style={[type.sub, { color: colors.coral, fontSize: 13 }]}>
+          You also have a bill for {doubled.map((d) => d.name).join(', ')}. Remove that bill so the payment is not counted twice.
+        </Text>
+      ) : null}
+
       {order.length ? <Label>Pay off in this order</Label> : null}
       {order.map((d, i) => {
         const p = payoff(d.balanceCents, d.apr, d.minCents);
@@ -80,10 +121,10 @@ export function DebtsScreen() {
                   <View style={{ flex: 1 }}>
                     <Text style={[type.body, { fontWeight: '700' }]}>{d.name}</Text>
                     <Text style={type.sub}>
-                      {d.apr}% APR · {money(d.minCents)} a month
+                      {d.apr}% APR · {money(paymentFor(state, d))} a month{d.dueDay ? ` on the ${ordinal(d.dueDay)}` : ''}
                     </Text>
                   </View>
-                  <Text style={styles.amount}>{money(d.balanceCents)}</Text>
+                  <Text testID={`debt-balance-${d.name}`} style={styles.amount}>{money(debtNow(state, d, now).balance)}</Text>
                 </View>
                 {d.apr > HIGH_INTEREST ? (
                   <View style={styles.badge}>
@@ -97,9 +138,51 @@ export function DebtsScreen() {
                     ? 'the minimum does not cover the interest'
                     : `${p.months} months at the minimum, ${money(p.interest)} interest`}
                 </Text>
+                {!d.dueDay ? (
+                  <Text style={[type.sub, { fontSize: 13, color: colors.flame }]}>Not in your budget yet. Add the payment day so it comes out of the right paycheck.</Text>
+                ) : debtNow(state, d, now).payments > 0 ? (
+                  <Text style={[type.sub, { fontSize: 13 }]}>
+                    About {money(debtNow(state, d, now).balance)} now, after {debtNow(state, d, now).payments} {debtNow(state, d, now).payments === 1 ? 'payment' : 'payments'} since you last set it.
+                  </Text>
+                ) : null}
                 {isOpen ? (
                   <View style={{ gap: space.sm }}>
-                    <Field label="Record a payment" prefix={state.settings.currency} value={pay} onChangeText={setPay} keyboardType="decimal-pad" placeholder="0" testID="debt-pay" />
+                    <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'flex-end' }}>
+                      <View style={{ flex: 1 }}>
+                        <Field label="Payment day of the month" value={day} onChangeText={setDay} keyboardType="number-pad" placeholder={d.dueDay ? String(d.dueDay) : '15'} maxLength={2} testID="debt-day-edit" />
+                      </View>
+                      <Button
+                        testID="debt-day-save"
+                        title="Set"
+                        style={styles.small}
+                        disabled={!(parseInt(day, 10) >= 1 && parseInt(day, 10) <= 31)}
+                        onPress={() => {
+                          const dd = parseInt(day, 10);
+                          const nowBal = debtNow(state, d, new Date()).balance;
+                          set((all) => all.map((x) => (x.id === d.id ? { ...x, dueDay: dd, balanceCents: nowBal, asOf: new Date().getTime() } : x)));
+                          setDay('');
+                          haptic.success();
+                        }}
+                      />
+                    </View>
+                    <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'flex-end' }}>
+                      <View style={{ flex: 1 }}>
+                        <Field label="Balance on your statement" prefix={state.settings.currency} value={newBal} onChangeText={setNewBal} keyboardType="decimal-pad" placeholder="0" testID="debt-balance-edit" />
+                      </View>
+                      <Button
+                        testID="debt-balance-save"
+                        title="Update"
+                        style={styles.small}
+                        disabled={!newBal.trim()}
+                        onPress={() => {
+                          const b = parseCents(newBal);
+                          set((all) => all.map((x) => (x.id === d.id ? { ...x, balanceCents: b, asOf: new Date().getTime() } : x)));
+                          setNewBal('');
+                          haptic.success();
+                        }}
+                      />
+                    </View>
+                    <Field label="Record an extra payment" prefix={state.settings.currency} value={pay} onChangeText={setPay} keyboardType="decimal-pad" placeholder="0" testID="debt-pay" />
                     <View style={{ flexDirection: 'row', gap: space.sm }}>
                       <Button
                         title="Remove"
@@ -114,7 +197,9 @@ export function DebtsScreen() {
                         disabled={parseCents(pay) <= 0}
                         onPress={() => {
                           const amt = parseCents(pay);
-                          set((all) => all.map((x) => (x.id === d.id ? { ...x, balanceCents: Math.max(0, x.balanceCents - amt) } : x)));
+                          // An extra payment: start again from today's balance, less this payment.
+                          const nowBal = debtNow(state, d, new Date()).balance;
+                          set((all) => all.map((x) => (x.id === d.id ? { ...x, balanceCents: Math.max(0, nowBal - amt), asOf: x.dueDay ? new Date().getTime() : x.asOf } : x)));
                           setPay('');
                           haptic.success();
                         }}
@@ -145,20 +230,22 @@ export function DebtsScreen() {
               <Field label="Minimum a month" prefix={state.settings.currency} value={min} onChangeText={setMin} keyboardType="decimal-pad" placeholder="0" testID="debt-min" />
             </View>
           </View>
+          <Field label="Payment day of the month (optional)" value={day} onChangeText={setDay} keyboardType="number-pad" placeholder="15" maxLength={2} testID="debt-day" />
           <Button testID="debt-save" title="Add debt" disabled={!name.trim() || parseCents(balance) <= 0} onPress={add} />
         </Card>
       ) : (
         <Button testID="debt-add" title="Add a debt" variant="ghost" onPress={() => setAdding(true)} />
       )}
       <Tip>
-        Debt above 10% interest usually costs more than savings earn, so pay it down first. Add each minimum payment as a
-        bill too, so it comes out of the right paycheck.
+        Debt above 10% interest usually costs more than savings earn, so pay it down first. Give each debt its payment day and
+        Leftover takes the payment out of the right paycheck, then lowers the balance as each one goes through.
       </Tip>
     </RouteSheet>
   );
 }
 
 const styles = StyleSheet.create({
+  small: { height: 58, paddingHorizontal: space.lg },
   big: { fontSize: 36, fontWeight: '800', color: colors.ink, letterSpacing: -1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   rank: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.chip, alignItems: 'center', justifyContent: 'center' },

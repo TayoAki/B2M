@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState as RNAppState } from 'react-native';
-import { applySync, syncHousehold } from '../lib/household';
+import { applySync, HouseholdGone, syncHousehold } from '../lib/household';
 import { useStore } from '../store';
 
 const EVERY_MS = 20000;
 
 /** Syncs the shared budget: right after a change here, every 20 seconds while open, and on return. */
 export function useHouseholdSync() {
-  const { state, updateHousehold } = useStore();
+  const { state, updateHousehold, updateSettings } = useStore();
   const h = state.household;
   const busy = useRef(false);
   const latest = useRef(h);
@@ -25,13 +25,19 @@ export function useHouseholdSync() {
       const r = await syncHousehold(cur);
       updateHousehold((now) => (now && now.id === cur.id ? applySync(now, r) : now));
     } catch (e) {
+      if (e instanceof HouseholdGone) {
+        // The other phone deleted it: leave it here too, and say so once.
+        updateHousehold((now) => (now && now.id === cur.id ? null : now));
+        updateSettings({ householdEndedAt: new Date().getTime() });
+        return;
+      }
       const msg = e instanceof Error ? e.message : 'Could not sync right now.';
       updateHousehold((now) => (now && now.id === cur.id ? { ...now, error: msg } : now));
     } finally {
       busy.current = false;
       setSyncing(false);
     }
-  }, [updateHousehold]);
+  }, [updateHousehold, updateSettings]);
   return { sync, syncing };
 }
 

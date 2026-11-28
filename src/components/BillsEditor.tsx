@@ -38,6 +38,7 @@ export function BillsEditor() {
   const [due, setDue] = useState<Date | null>(null);
   const [kind, setKind] = useState<BillKind>('bill');
   const [every, setEvery] = useState<BillEvery>(1);
+  const [weeks, setWeeks] = useState<0 | 1 | 2>(0); // weekly bills: every 1 or 2 weeks
   const [open, setOpen] = useState(false);
   const ppm = paychecksPerMonth(state.settings.pay);
   const perCheck = (cents: number, e: BillEvery) => Math.ceil(cents / (e * ppm) / 100) * 100;
@@ -56,6 +57,7 @@ export function BillsEditor() {
     setName(preset?.name ?? '');
     setKind(preset?.kind ?? 'bill');
     setEvery(preset?.every ?? 1);
+    setWeeks(0);
     setAmount('');
     setDue(null);
     setOpen(true);
@@ -66,6 +68,7 @@ export function BillsEditor() {
     setName(b.name);
     setKind(b.kind);
     setEvery(everyOf(b));
+    setWeeks(b.everyWeeks ?? 0);
     setAmount(centsToInput(b.amountCents));
     setDue(nextDue(b));
     setOpen(true);
@@ -78,8 +81,10 @@ export function BillsEditor() {
       amountCents: parseCents(amount),
       day: due.getDate(),
       kind,
-      every,
-      month: every > 1 ? due.getMonth() : undefined,
+      every: weeks ? 1 : every,
+      month: !weeks && every > 1 ? due.getMonth() : undefined,
+      everyWeeks: weeks || undefined,
+      anchor: weeks ? startOfDay(due).getTime() : undefined,
     });
     haptic.success();
     if (another) startNew();
@@ -103,7 +108,9 @@ export function BillsEditor() {
                 <Text style={[type.body, { fontWeight: '600' }]}>{b.name}</Text>
                 <Text style={type.sub}>
                   {b.kind === 'subscription' ? 'Subscription · ' : ''}
-                  {everyOf(b) === 1
+                  {b.everyWeeks
+                    ? `Every ${b.everyWeeks === 1 ? 'week' : '2 weeks'}, next ${shortDate(nextDue(b))}`
+                    : everyOf(b) === 1
                     ? `Due the ${ordinal(b.day)}, next ${shortDate(nextDue(b))}`
                     : `${BILL_EVERY.find((x) => x.id === everyOf(b))!.label}, next ${shortDate(nextDue(b))} · saving ${fmt(thisCheck.get(b.id) ?? perCheck(b.amountCents, everyOf(b)), currency, { trim: true })} this paycheck`}
                 </Text>
@@ -125,25 +132,45 @@ export function BillsEditor() {
           <View style={{ gap: space.xs }}>
             <Label>How often</Label>
             <View style={styles.chips}>
-              {BILL_EVERY.map((o) => (
+              {([1, 2] as const).map((w) => (
                 <Pressable
-                  key={o.id}
-                  testID={`bill-every-${o.id}`}
+                  key={`w${w}`}
+                  testID={`bill-weeks-${w}`}
                   accessibilityRole="radio"
-                  accessibilityState={{ checked: every === o.id }}
+                  accessibilityState={{ checked: weeks === w }}
                   onPress={() => {
                     tap();
-                    setEvery(o.id);
+                    setWeeks(w);
+                    setEvery(1);
                   }}
-                  style={[styles.chip, every === o.id && styles.kindOn]}
+                  style={[styles.chip, weeks === w && styles.kindOn]}
                 >
-                  <Text style={[styles.chipText, every === o.id && { color: colors.onStrong }]}>{o.label}</Text>
+                  <Text style={[styles.chipText, weeks === w && { color: colors.onStrong }]}>{w === 1 ? 'Every week' : 'Every 2 weeks'}</Text>
                 </Pressable>
               ))}
+              {BILL_EVERY.map((o) => {
+                const on = !weeks && every === o.id;
+                return (
+                  <Pressable
+                    key={o.id}
+                    testID={`bill-every-${o.id}`}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: on }}
+                    onPress={() => {
+                      tap();
+                      setEvery(o.id);
+                      setWeeks(0);
+                    }}
+                    style={[styles.chip, on && styles.kindOn]}
+                  >
+                    <Text style={[styles.chipText, on && { color: colors.onStrong }]}>{o.label}</Text>
+                  </Pressable>
+                );
+              })}
             </View>
           </View>
           <Field
-            label={every === 1 ? 'Amount each month' : 'Amount each time'}
+            label={weeks ? 'Amount each time' : every === 1 ? 'Amount each month' : 'Amount each time'}
             prefix={currency}
             value={amount}
             onChangeText={setAmount}
@@ -176,12 +203,14 @@ export function BillsEditor() {
             </View>
             <Text style={[type.sub, { fontSize: 13 }]}>
               {due
-                ? every === 1
+                ? weeks
+                  ? `Repeats every ${weeks === 1 ? '' : '2 '}week${weeks === 1 ? '' : 's'} on ${due.toLocaleDateString(undefined, { weekday: 'long' })}s, about ${fmt(Math.round((parseCents(amount) * 52) / 12 / weeks), currency, { trim: true })} a month.`
+                  : every === 1
                   ? `Repeats every month on the ${ordinal(due.getDate())}.${due.getDate() > 28 ? ' In shorter months it is due on the last day.' : ''}`
                   : `Repeats ${EVERY_TEXT[every]} from ${shortDate(due)}.`
-                : `Tap the date it next comes out. It repeats ${EVERY_TEXT[every]} after that.`}
+                : `Tap the date it next comes out. It repeats ${weeks ? (weeks === 1 ? 'every week' : 'every 2 weeks') : EVERY_TEXT[every]} after that.`}
             </Text>
-            {every > 1 && parseCents(amount) > 0 ? (
+            {!weeks && every > 1 && parseCents(amount) > 0 ? (
               <Text testID="bill-saving" style={[type.sub, { fontSize: 13, color: colors.accent, fontWeight: '700' }]}>
                 Leftover sets aside about {fmt(perCheck(parseCents(amount), every), currency, { trim: true })} each paycheck, so it is ready when it is due.
               </Text>

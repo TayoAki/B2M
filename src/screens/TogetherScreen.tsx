@@ -3,13 +3,14 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { useHouseholdSync } from '../components/HouseholdBridge';
+import { SharedNotes } from '../components/SharedNotes';
 import { MascotSays } from '../components/Mascot';
 import { RouteSheet } from '../components/RouteSheet';
 import { Button, CategoryIcon, Card, Confirm, Field, Label, Money } from '../components/ui';
-import { centsToInput, cycleBounds, fmt, parseCents, shortDate } from '../lib/budget';
+import { centsToInput, cycleBounds, featuresOf, fmt, parseCents, shortDate } from '../lib/budget';
 import { categoryById } from '../lib/categories';
 import { haptic } from '../lib/haptics';
-import { addEvent, createHousehold, inviteCode, joinHousehold } from '../lib/household';
+import { addEvent, createHousehold, deleteHousehold, inviteCode, inviteLinks, joinHousehold } from '../lib/household';
 import { householdView, myShare } from '../lib/householdData';
 import { useStore } from '../store';
 import { colors, radius, space, type } from '../theme';
@@ -21,10 +22,11 @@ export function TogetherScreen() {
 
 function Start() {
   const { code: linkCode } = useLocalSearchParams<{ code?: string }>();
-  const { updateHousehold } = useStore();
-  const [mode, setMode] = useState<'start' | 'join' | null>(linkCode ? 'join' : null);
+  const { state, updateHousehold, updateSettings } = useStore();
+  const ended = state.settings.householdEndedAt;
+  const [mode, setMode] = useState<'start' | 'join' | null>(linkCode || state.settings.pendingInvite ? 'join' : null);
   const [name, setName] = useState('');
-  const [code, setCode] = useState(linkCode ?? '');
+  const [code, setCode] = useState(linkCode ?? state.settings.pendingInvite ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,6 +36,8 @@ function Start() {
     try {
       const h = mode === 'join' ? await joinHousehold(code, name) : await createHousehold(name);
       updateHousehold(() => h);
+      // Joining turns the feature on and uses up any invite that was waiting.
+      updateSettings({ householdEndedAt: undefined, pendingInvite: undefined, features: { ...featuresOf(state.settings), together: true } });
       haptic.success();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
@@ -56,6 +60,11 @@ function Start() {
         ) : undefined
       }
     >
+      {ended ? (
+        <Card testID="together-ended" style={{ backgroundColor: colors.coralSoft }}>
+          <Text style={type.body}>Your shared budget was deleted, so it is no longer on this phone. Your own budget is untouched.</Text>
+        </Card>
+      ) : null}
       <MascotSays
         compact
         mood="wave"
@@ -104,6 +113,8 @@ function Shared() {
   const money = (c: number) => fmt(c, currency, { trim: true });
   const partner = v.partnerName ?? 'your partner';
   const [leaving, setLeaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [settling, setSettling] = useState(false);
   const [budget, setBudget] = useState(v.budgetCents ? centsToInput(v.budgetCents) : '');
   const [editingBudget, setEditingBudget] = useState(false);
@@ -119,7 +130,8 @@ function Shared() {
   const mineThisPaycheck = v.expenses.filter((x) => x.ts >= myCycle.start.getTime() && x.ts < myCycle.end.getTime()).reduce((t, x) => t + myShare(x, h.me), 0);
 
   const share = async () => {
-    const message = `Join our shared budget in Leftover. Open Leftover, go to Together, tap "I have an invite code" and paste this:\n\n${code}`;
+    const links = inviteLinks(h);
+    const message = `Join our shared budget in Leftover. Tap to join:\n${links.app}\n\nNo app yet? Open ${links.web}\n\nOr in Leftover, go to Budget together, tap "I have an invite code" and paste:\n${code}`;
     try {
       if (Platform.OS === 'web') {
         const nav = globalThis.navigator as Navigator | undefined;
@@ -160,6 +172,8 @@ function Shared() {
           </Pressable>
         ) : null}
       </View>
+
+      <SharedNotes />
 
       <View style={{ gap: space.sm }}>
         <Label>Shared budget this month</Label>
@@ -239,6 +253,7 @@ function Shared() {
         <Text testID="together-show-code" onPress={share} style={styles.link}>Send the invite code again</Text>
       ) : null}
       <Text testID="together-leave" onPress={() => setLeaving(true)} style={[styles.link, { color: colors.coral }]}>Leave the shared budget</Text>
+      <Text testID="together-delete" onPress={() => setDeleting(true)} style={[styles.link, { color: colors.coral, paddingTop: 0 }]}>Delete it for both of us</Text>
 
       <Confirm
         visible={settling}
@@ -265,6 +280,23 @@ function Shared() {
           const id = removing!;
           setRemoving(null);
           updateHousehold((x) => (x ? addEvent(x, { k: 'delete', id } as never) : x));
+        }}
+      />
+      {deleteError ? <Text style={[type.sub, { color: colors.coral, textAlign: 'center' }]}>{deleteError}</Text> : null}
+      <Confirm
+        visible={deleting}
+        title="Delete it for both of you?"
+        message={`The shared spending, notes and settle-ups are deleted from our server and from ${partner === 'your partner' ? 'both phones' : `your phone and ${partner}'s`} the next time it syncs. This cannot be undone.`}
+        confirmLabel="Delete for both"
+        onCancel={() => setDeleting(false)}
+        onConfirm={async () => {
+          setDeleting(false);
+          try {
+            await deleteHousehold(h);
+            updateHousehold(() => null);
+          } catch (e) {
+            setDeleteError(e instanceof Error ? `${e.message} Nothing was deleted.` : 'Could not delete right now. Nothing was deleted.');
+          }
         }}
       />
       <Confirm

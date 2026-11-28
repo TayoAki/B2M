@@ -1,5 +1,6 @@
 /** Types and defaults for the money tools. No imports, so any module can load it first. */
-export type Debt = { id: string; name: string; balanceCents: number; originalCents: number; apr: number; minCents: number };
+/** `dueDay` puts the payment in the budget; the balance then moves from `asOf` with each payment and month of interest. */
+export type Debt = { id: string; name: string; balanceCents: number; originalCents: number; apr: number; minCents: number; dueDay?: number; asOf?: number };
 export type GiveRequest = {
   id: string;
   person: string;
@@ -39,6 +40,8 @@ export type Tools = {
   taxRate: number;
   includeDebtMins: boolean;
   fire: FirePlan | null;
+  /** Extra each month toward debt, on top of the minimums; goes to the highest interest first. */
+  debtExtraCents: number;
   assets: Asset[];
   netWorthHistory: { month: string; cents: number }[]; // YYYY-MM, latest value that month
   protection: Record<string, number>; // checklist item id -> when it was done
@@ -53,6 +56,7 @@ export const DEFAULT_TOOLS: Tools = {
   taxRate: 22,
   includeDebtMins: true,
   fire: null,
+  debtExtraCents: 0,
   assets: [],
   netWorthHistory: [],
   protection: {},

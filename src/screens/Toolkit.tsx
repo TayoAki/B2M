@@ -9,6 +9,7 @@ import { householdView } from '../lib/householdData';
 import { IconName } from '../lib/categories';
 import { fireSummary } from '../lib/fire';
 import { netWorth } from '../lib/networth';
+import { debtNow } from '../lib/debts';
 import { protectionStatus } from '../lib/protection';
 import { portfolioSummary } from '../lib/portfolio';
 import { baseline, emergency, givingYear, utilization, yearProgress } from '../lib/tools';
@@ -21,7 +22,7 @@ export function Toolkit() {
   const s = state.settings;
   const y = yearProgress(state);
   const e = emergency(state);
-  const debt = state.tools.debts.reduce((t, d) => t + d.balanceCents, 0);
+  const debt = state.tools.debts.reduce((t, d) => t + debtNow(state, d).balance, 0);
   const give = givingYear(state);
   const base = baseline(state);
   const credit = state.tools.credit;

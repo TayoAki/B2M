@@ -71,6 +71,29 @@ function fromUtf8(b: Uint8Array) {
 
 export const newId = () => toHex(getRandomBytes(16));
 
+/** The shared budget was deleted, from this phone or the other one. */
+export class HouseholdGone extends Error {
+  constructor() {
+    super('This shared budget was deleted.');
+    this.name = 'HouseholdGone';
+  }
+}
+
+/** Delete the shared budget from the server for both phones. */
+export async function deleteHousehold(h: Household) {
+  try {
+    await call<{ deleted: boolean }>('', h, { method: 'DELETE' });
+  } catch (e) {
+    if (!(e instanceof HouseholdGone)) throw e;
+  }
+}
+
+/** A link that opens Together with the code filled in: the app if it is installed, the web app otherwise. */
+export const inviteLinks = (h: Household) => ({
+  app: `leftover://together?code=${inviteCode(h)}`,
+  web: `${API_BASE}/together?code=${inviteCode(h)}`,
+});
+
 const keys = new Map<string, Promise<AESEncryptionKey>>();
 const keyFor = (hex: string) => {
   if (!keys.has(hex)) keys.set(hex, AESEncryptionKey.import(hex, 'hex') as Promise<AESEncryptionKey>);
@@ -138,6 +161,7 @@ async function call<T>(path: string, h: Household, init?: RequestInit): Promise<
       headers: { 'content-type': 'application/json', 'x-token': h.token, ...(init?.headers ?? {}) },
     });
     if (res.status === 403) throw new Error('This phone is no longer allowed to sync. Join again with the invite code.');
+    if (res.status === 410) throw new HouseholdGone();
     if (!res.ok) throw new Error('Could not sync right now.');
     return (await res.json()) as T;
   } catch (e) {

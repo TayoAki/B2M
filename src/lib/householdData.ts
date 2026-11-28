@@ -9,6 +9,7 @@ export type HouseholdEvent = { eid: string; at: number; by: string } & (
   | { k: 'delete'; id: string }
   | { k: 'settle'; amountCents: number; from: string; to: string }
   | { k: 'budget'; cents: number }
+  | { k: 'note'; id: string; text: string; list: boolean; done: boolean } // a note, or a checklist item; later ones with the same id replace it
 );
 
 export type Household = {
@@ -25,6 +26,7 @@ export type Household = {
 };
 
 export type SharedExpense = Extract<HouseholdEvent, { k: 'expense' }>;
+export type SharedNote = Extract<HouseholdEvent, { k: 'note' }> & { createdBy: string; createdAt: number };
 
 /** Everything both phones agree on, built from the events. */
 export function householdView(h: Household) {
@@ -32,11 +34,19 @@ export function householdView(h: Household) {
   const members = new Map<string, string>();
   const expenses = new Map<string, SharedExpense>();
   const settles: Extract<HouseholdEvent, { k: 'settle' }>[] = [];
+  const notes = new Map<string, SharedNote>();
   let budgetCents = 0;
   for (const e of all) {
     if (e.k === 'member') members.set(e.by, e.name);
     else if (e.k === 'expense') expenses.set(e.id, e);
-    else if (e.k === 'delete') expenses.delete(e.id);
+    else if (e.k === 'delete') {
+      expenses.delete(e.id);
+      notes.delete(e.id);
+    } else if (e.k === 'note') {
+      // Keep who wrote it first and when, even after it is ticked off or edited.
+      const first = notes.get(e.id);
+      notes.set(e.id, { ...e, createdBy: first?.createdBy ?? e.by, createdAt: first?.createdAt ?? e.at });
+    }
     else if (e.k === 'settle') settles.push(e);
     else if (e.k === 'budget') budgetCents = e.cents;
   }
@@ -63,6 +73,8 @@ export function householdView(h: Household) {
     settles,
     budgetCents,
     balance,
+    // Open list items first, then notes and done items, newest first in each group.
+    notes: [...notes.values()].sort((a, z) => Number(a.list && a.done) - Number(z.list && z.done) || z.createdAt - a.createdAt),
     pendingCount: h.pending.length,
   };
 }

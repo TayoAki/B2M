@@ -5,6 +5,7 @@ import { DEFAULT_STREAK, type StreakState } from './streakData';
 import { DEFAULT_NOTIFY, type NotifyPrefs } from './notifyData';
 import { DEFAULT_PORTFOLIO, type Portfolio } from './portfolioData';
 import type { Category } from './categories';
+import { debtBills } from './debts';
 import { householdView, myShare, type Household } from './householdData';
 
 /** How often money comes in. Income and savings are amounts per paycheck. */
@@ -28,6 +29,16 @@ export type Settings = {
   otherIncome: IncomeSource[]; // side jobs, owner's pay, benefits: each lands on its own paydays
   smoothBills: boolean; // a lighter paycheck holds money back for a paycheck its bills would sink
   snoozed?: Record<string, number>; // suggestion key -> hidden until this time
+  /** "varies": incomeCents is a baseline to budget on; extra goes to a buffer that tops up short paychecks. */
+  incomeKind?: 'steady' | 'varies';
+  /** When a shared budget was deleted by the other phone, to say so once. */
+  householdEndedAt?: number;
+  /** An invite code from a link, kept until you join or dismiss it. */
+  pendingInvite?: string;
+  /** The newest partner note you have seen on Today. */
+  notesSeenAt?: number;
+  /** What actually came in, for paychecks that were different, keyed by the start of the pay cycle. */
+  paychecks?: Record<string, number>;
   /** What you want help with. Missing means everything, for people who set up before this existed. */
   features?: Features;
   customCategories?: Category[];
@@ -45,11 +56,16 @@ export type Bill = {
   day: number; // day of the month it is due (29-31 fall back to the last day)
   /** Months between due dates: 1 monthly (the default), 3 quarterly, 6 twice a year, 12 yearly. */
   every?: BillEvery;
+  /** Weekly bills: due every 1 or 2 weeks from `anchor`, one of its due dates. */
+  everyWeeks?: 1 | 2;
+  anchor?: number;
   /** For bills not due every month: a month (0-11) it is due in. */
   month?: number;
   kind: BillKind;
   updatedAt: number; // last time the amount changed
   reviewedAt?: number; // last subscription check
+  /** Made from a debt with a payment day; edited on the Debts screen, not as a bill. */
+  debt?: boolean;
 };
 export type Features = { business: boolean; investing: boolean; travel: boolean; together: boolean };
 export const ALL_FEATURES: Features = { business: true, investing: true, travel: true, together: true };
@@ -70,7 +86,7 @@ export const BILL_EVERY: { id: BillEvery; label: string; short: string }[] = [
 ];
 export const everyOf = (b: Bill): BillEvery => (b.every && b.every > 1 ? b.every : 1);
 /** What a bill costs a month on average: a $1,200 yearly bill is $100 a month. */
-export const monthlyCost = (b: Bill) => Math.round(b.amountCents / everyOf(b));
+export const monthlyCost = (b: Bill) => (b.everyWeeks ? Math.round((b.amountCents * 52) / 12 / b.everyWeeks) : Math.round(b.amountCents / everyOf(b)));
 const dueMonth = (b: Bill, y: number, m: number) => {
   const every = everyOf(b);
   return every === 1 || (((y * 12 + m - (b.month ?? 0)) % every) + every) % every === 0;
@@ -233,7 +249,19 @@ export function describePay(pay: PaySchedule) {
 }
 
 /** Dates a bill falls due inside [start, end). */
+/** Due dates of a weekly bill in [start, end). */
+function weeklyDates(bill: Bill, start: Date, end: Date) {
+  const step = 7 * (bill.everyWeeks ?? 1);
+  const anchor = startOfDay(bill.anchor ?? start.getTime());
+  const out: Date[] = [];
+  // First due date on or after the start, counting in whole days so daylight saving cannot shift it.
+  let k = Math.ceil(diffDays(anchor, startOfDay(start)) / step);
+  for (let d = addDays(anchor, k * step); d < end; d = addDays(anchor, ++k * step)) if (d >= start) out.push(d);
+  return out;
+}
+
 export function billDates(bill: Bill, start: Date, end: Date) {
+  if (bill.everyWeeks) return weeklyDates(bill, start, end);
   const out: Date[] = [];
   for (let y = start.getFullYear(), m = start.getMonth(); new Date(y, m, 1) < end; m++) {
     if (!dueMonth(bill, y, m)) continue;
@@ -246,6 +274,7 @@ export function billDates(bill: Bill, start: Date, end: Date) {
 /** The next time a bill is due, today included. */
 export function nextDue(bill: Bill, now: Date = new Date()) {
   const today = startOfDay(now);
+  if (bill.everyWeeks) return weeklyDates(bill, today, addDays(today, 15))[0] ?? today;
   for (let i = 0; i <= 13; i++) {
     const y = today.getFullYear();
     const m = today.getMonth() + i;
@@ -444,9 +473,12 @@ export const allSpending = (state: AppState): Expense[] => (state.household ? [.
 
 export const countedCents = (e: Expense, overflow: Map<string, number>) => (e.tripId || e.fundId ? (overflow.get(e.id) ?? 0) : e.amountCents);
 
+/** Your bills plus debt payments that have a payment day, which count like monthly bills. */
+export const allBills = (state: AppState): Bill[] => [...state.bills, ...debtBills(state)];
+
 /** Everything that comes out of a cycle before spending: monthly bills due in it plus saving ahead. */
 export function costIn(state: AppState, start: Date, end: Date) {
-  const monthlyDue = billsIn(state.bills.filter((b) => everyOf(b) === 1), start, end);
+  const monthlyDue = billsIn(allBills(state).filter((b) => everyOf(b) === 1), start, end);
   const billsTotal = monthlyDue.reduce((t, d) => t + d.bill.amountCents, 0);
   const planned = plannedIn(state, start, end);
   return { billsTotal, planned, total: billsTotal + planned.total };
@@ -472,11 +504,32 @@ export function paydaysIn(pay: PaySchedule, start: Date, end: Date) {
 }
 
 /** Income landing in one pay cycle: the main paycheck plus any other source paid inside it. */
+/**
+ * The main paycheck for a cycle. A steady paycheck is the usual amount unless you said this one was
+ * different. When pay varies, the usual amount is a baseline: anything above it goes into an income
+ * buffer, and a short paycheck is topped back up from the buffer as far as it can.
+ */
+export function paycheckIn(settings: Settings, start: Date) {
+  const base = settings.incomeCents;
+  const overrides = settings.paychecks ?? {};
+  const actual = overrides[String(start.getTime())] ?? base;
+  if (settings.incomeKind !== 'varies') return { actual, budgeted: actual, toBuffer: 0, fromBuffer: 0, bufferBefore: 0, bufferAfter: 0, different: actual !== base };
+  // The buffer only changes in paychecks that were different, so fold over those, oldest first.
+  let buffer = 0;
+  for (const k of Object.keys(overrides).map(Number).filter((k) => k < start.getTime()).sort((a, z) => a - z)) {
+    buffer = Math.max(0, buffer + overrides[String(k)] - base);
+  }
+  const toBuffer = Math.max(0, actual - base);
+  const fromBuffer = actual < base ? Math.min(buffer, base - actual) : 0;
+  return { actual, budgeted: Math.min(actual, base) + fromBuffer, toBuffer, fromBuffer, bufferBefore: buffer, bufferAfter: buffer + toBuffer - fromBuffer, different: actual !== base };
+}
+
 export function incomeIn(settings: Settings, start: Date, end: Date) {
   const others = settings.otherIncome.flatMap((src) =>
     paydaysIn(src.pay, start, end).map((date) => ({ source: src, date, amountCents: src.amountCents })),
   );
-  return { total: settings.incomeCents + others.reduce((t, o) => t + o.amountCents, 0), others };
+  const main = paycheckIn(settings, start);
+  return { total: main.budgeted + others.reduce((t, o) => t + o.amountCents, 0), others, main };
 }
 
 /** Money free in a cycle before spending: income minus its bills and what is set aside. */
@@ -514,13 +567,13 @@ const spentIn = (state: AppState, start: Date, end: Date) => {
 };
 
 export function computeBudget(state: AppState, now: Date = new Date()) {
-  const { settings, bills } = state;
+  const { settings } = state;
   const { start, end } = cycleBounds(now, settings.pay);
   const today = startOfDay(now);
   const tomorrow = addDays(today, 1);
   const daysTotal = Math.max(1, diffDays(start, end));
   const daysLeft = Math.max(1, diffDays(today, end)); // includes today
-  const due = billsIn(bills, start, end); // every bill due this cycle, including ones saved up ahead
+  const due = billsIn(allBills(state), start, end); // every bill due this cycle, including saved-up ones and debt payments
   const cost = costIn(state, start, end);
   const billsTotal = cost.billsTotal; // monthly bills due this cycle
   const setAside = settings.savingsCents + settings.investCents + settings.shareCents;
@@ -580,6 +633,7 @@ export function computeBudget(state: AppState, now: Date = new Date()) {
     setAside,
     income: income.total,
     otherIncome: income.others,
+    paycheck: income.main,
     free,
     holdBack,
     received,
@@ -669,7 +723,7 @@ export function lookAhead(state: AppState, now: Date, n: number) {
   const { savingsCents, investCents, shareCents, pay } = state.settings;
   return nextPaydays(now, pay, n).map((start) => {
     const { end } = cycleBounds(start, pay);
-    const due = billsIn(state.bills, start, end);
+    const due = billsIn(allBills(state), start, end);
     const cost = costIn(state, start, end);
     const billsTotal = cost.total;
     const income = incomeIn(state.settings, start, end);

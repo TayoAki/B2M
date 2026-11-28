@@ -11,6 +11,7 @@ import { allSpending, computeBudget, diffDays, uid, everyOf, fmt, longDate, mont
 import { taxSummary } from '../lib/business';
 import { goalProgress } from '../lib/goal';
 import { activeTrip, tripSummary } from '../lib/trips';
+import { householdView } from '../lib/householdData';
 import { yearProgress } from '../lib/tools';
 import { dayKey, streakInfo } from '../lib/streak';
 import { haptic } from '../lib/haptics';
@@ -58,7 +59,16 @@ export function Today() {
     return () => clearTimeout(t);
   }, [flash]);
 
+  const pc = b.paycheck;
+  // Your partner's newest note you have not seen yet.
+  const hv = state.household ? householdView(state.household) : null;
+  const partnerNote = hv?.notes.filter((n) => n.createdBy !== state.household!.me && !(n.list && n.done) && n.createdAt > (settings.notesSeenAt ?? 0)).sort((a, z) => z.createdAt - a.createdAt)[0] ?? null;
+  const partnerName = hv?.partnerName ?? 'Your partner';
   const notes = [
+    pc.toBuffer > 0 ? `${money(pc.toBuffer)} above your baseline went to your buffer` : '',
+    pc.fromBuffer > 0 ? `${money(pc.fromBuffer)} from your buffer topped up a short paycheck` : '',
+    pc.different && settings.incomeKind !== 'varies' ? `This paycheck was ${money(pc.actual)} instead of ${money(settings.incomeCents)}` : '',
+    pc.different && settings.incomeKind === 'varies' && pc.budgeted < settings.incomeCents ? `Short paycheck: budgeting ${money(pc.budgeted)}` : '',
     b.carry < 0 ? `Includes ${money(b.carry)} overspent last paycheck` : '',
     b.carry > 0 ? `Includes ${money(b.carry)} left over from last paycheck` : '',
     b.received > 0 ? `Includes ${money(b.received)} held back last paycheck for these bills` : '',
@@ -80,6 +90,11 @@ export function Today() {
   const snoozed = settings.snoozed ?? {};
   const snooze = (key: string) => {
     haptic.select();
+    // A partner's note is dismissed by marking it seen.
+    if (key.startsWith('note-') && partnerNote) {
+      updateSettings({ notesSeenAt: partnerNote.createdAt });
+      return;
+    }
     // A dismissed payday adjustment is done with, not just hidden for a few days.
     if (key.startsWith('adjust-') && state.goal?.lastAdjust) {
       setGoal({ ...state.goal, lastAdjust: { ...state.goal.lastAdjust, seen: true } });
@@ -132,6 +147,33 @@ export function Today() {
       title: 'Payday adjustment',
       body: `To keep your goal on track, paid to you first went from ${money(adjust.from)} to ${money(adjust.to)} a paycheck.`,
       onPress: () => router.push('/goal'),
+    },
+    settings.incomeKind === 'varies' && !pc.different && diffDays(b.start, now) <= 2 && {
+      key: `paycheck-${b.start.getTime()}`,
+      testID: 'nudge-paycheck',
+      icon: 'cash-outline',
+      title: 'Payday: how much came in?',
+      body: `Your budget uses your ${money(settings.incomeCents)} baseline. Tell me the real amount so extra goes to your buffer.`,
+      onPress: () => router.push('/paycheck'),
+    },
+    !!partnerNote && {
+      key: `note-${partnerNote.id}`,
+      testID: 'nudge-note',
+      icon: partnerNote.list ? 'checkbox-outline' : 'chatbubble-ellipses-outline',
+      title: partnerNote.list ? `${partnerName} added to your list` : `Note from ${partnerName}`,
+      body: partnerNote.text,
+      onPress: () => {
+        updateSettings({ notesSeenAt: partnerNote.createdAt });
+        router.push('/together');
+      },
+    },
+    !!settings.pendingInvite && !state.household && {
+      key: 'invite',
+      testID: 'nudge-invite',
+      icon: 'people-outline',
+      title: 'You were invited to budget together',
+      body: 'Join to share spending with your partner. Your own budget stays private.',
+      onPress: () => router.push({ pathname: '/together', params: { code: settings.pendingInvite! } }),
     },
     !!tax && {
       key: `tax-${tax.year}-${tax.next.label}`,
@@ -434,6 +476,11 @@ export function Today() {
         </View>
       ) : null}
 
+      <Pressable testID="paycheck-different" accessibilityRole="button" onPress={() => router.push('/paycheck')} style={styles.textBtn}>
+        <Text style={[type.sub, { fontSize: 14, fontWeight: '700', color: colors.accent }]}>
+          {settings.incomeKind === 'varies' ? 'How much came in this paycheck?' : 'Paycheck different this time?'}
+        </Text>
+      </Pressable>
       <Text style={styles.cycle}>
         This paycheck runs {shortDate(b.start)} to {shortDate(new Date(b.end.getTime() - 86400000))} · next payday {shortDate(b.end)}
       </Text>
