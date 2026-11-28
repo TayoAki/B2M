@@ -16,7 +16,11 @@
       "usesAppleSignIn": true,
       "associatedDomains": [
         "applinks:web-production-20224370.up.railway.app"
-      ]
+      ],
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "Leftover only opens your photos if you choose a file to restore or attach, such as a backup or a document your bank asks for. Nothing is read without you picking it.",
+        "NSCameraUsageDescription": "Leftover only uses the camera if your bank asks you to scan an ID or document while you connect it through Plaid."
+      }
     },
     "android": {
       "package": "com.ugcmediakits.leftover",
