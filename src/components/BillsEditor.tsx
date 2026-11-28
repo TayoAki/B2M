@@ -1,7 +1,25 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Bill, BILL_EVERY, BillEvery, BillKind, centsToInput, computeBudget, dayIn, daysInMonth, everyOf, fmt, monthlyCost, nextDue, ordinal, parseCents, paychecksPerMonth, shortDate, startOfDay } from '../lib/budget';
+import {
+  Bill,
+  BILL_EVERY,
+  BillEvery,
+  BillKind,
+  centsToInput,
+  computeBudget,
+  dayIn,
+  daysInMonth,
+  everyOf,
+  fmt,
+  monthlyCost,
+  nextDue,
+  ordinal,
+  parseCents,
+  paychecksPerMonth,
+  shortDate,
+  startOfDay,
+} from '../lib/budget';
 import { haptic } from '../lib/haptics';
 import { pickedBills, suggestedBills } from '../lib/quiz';
 import { useStore } from '../store';
@@ -47,9 +65,15 @@ function nextOn(day: number) {
 export function BillsEditor({ queue = false }: { queue?: boolean } = {}) {
   const { state, saveBill, deleteBill } = useStore();
   const [skipped, setSkipped] = useState<string[]>([]);
+  const [more, setMore] = useState(false);
   const has = (n: string) => state.bills.some((b) => b.name.toLowerCase() === n.toLowerCase());
   const queued = (except: string[] = []) =>
-    queue ? pickedBills(state.settings.quiz).filter((n) => !has(n) && !skipped.includes(n) && !except.includes(n)).map((n) => SUGGESTIONS.find((x) => x.name === n)!).filter(Boolean) : [];
+    queue
+      ? pickedBills(state.settings.quiz)
+          .filter((n) => !has(n) && !skipped.includes(n) && !except.includes(n))
+          .map((n) => SUGGESTIONS.find((x) => x.name === n)!)
+          .filter(Boolean)
+      : [];
   const [firstQueued] = useState(() => queued()[0]);
   const currency = state.settings.currency;
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -92,6 +116,7 @@ export function BillsEditor({ queue = false }: { queue?: boolean } = {}) {
     // Rent and mortgages are almost always due on the 1st.
     setDue(preset && /^(rent|mortgage)$/i.test(preset.name) ? nextOn(1) : null);
     setPickDate(false);
+    setMore(false);
     setOpen(true);
   };
   const startEdit = (b: Bill) => {
@@ -133,19 +158,15 @@ export function BillsEditor({ queue = false }: { queue?: boolean } = {}) {
     else setOpen(false);
   };
   const inQueue = queue && !editingId && pickedBills(state.settings.quiz).includes(name.trim());
+  // In the queue it is just the amount and the day; the rest is one tap away.
+  const simple = inQueue && !more;
 
   return (
     <View style={{ gap: space.md }}>
       {sorted.length > 0 ? (
         <Card style={{ paddingVertical: 4 }}>
           {sorted.map((b, i) => (
-            <Pressable
-              key={b.id}
-              accessibilityRole="button"
-              accessibilityLabel={`Edit ${b.name}`}
-              onPress={() => startEdit(b)}
-              style={[styles.bill, i < sorted.length - 1 && styles.border]}
-            >
+            <Pressable key={b.id} accessibilityRole="button" accessibilityLabel={`Edit ${b.name}`} onPress={() => startEdit(b)} style={[styles.bill, i < sorted.length - 1 && styles.border]}>
               <IconCircle icon={b.kind === 'subscription' ? 'repeat' : 'receipt-outline'} />
               <View style={{ flex: 1 }}>
                 <Text style={[type.body, { fontWeight: '600' }]}>{b.name}</Text>
@@ -154,8 +175,8 @@ export function BillsEditor({ queue = false }: { queue?: boolean } = {}) {
                   {b.everyWeeks
                     ? `Every ${b.everyWeeks === 1 ? 'week' : '2 weeks'}, next ${shortDate(nextDue(b))}`
                     : everyOf(b) === 1
-                    ? `Due the ${ordinal(b.day)}, next ${shortDate(nextDue(b))}`
-                    : `${BILL_EVERY.find((x) => x.id === everyOf(b))!.label}, next ${shortDate(nextDue(b))} · saving ${fmt(thisCheck.get(b.id) ?? perCheck(b.amountCents, everyOf(b)), currency, { trim: true })} this paycheck`}
+                      ? `Due the ${ordinal(b.day)}, next ${shortDate(nextDue(b))}`
+                      : `${BILL_EVERY.find((x) => x.id === everyOf(b))!.label}, next ${shortDate(nextDue(b))} · saving ${fmt(thisCheck.get(b.id) ?? perCheck(b.amountCents, everyOf(b)), currency, { trim: true })} this paycheck`}
                 </Text>
                 {state.settings.billsPaid?.[b.id] && state.settings.billsPaid[b.id].at > paidSince ? (
                   <Text testID={`bill-paid-${b.name}`} style={[type.sub, { color: colors.accent, fontWeight: '700', fontSize: 13 }]}>
@@ -175,160 +196,180 @@ export function BillsEditor({ queue = false }: { queue?: boolean } = {}) {
 
       {open ? (
         <View>
-        <Card style={{ gap: space.md }}>
-          <Field testID="bill-name" label="Name" value={name} onChangeText={setName} placeholder="Rent" autoFocus={!name} maxLength={30} />
-          <View style={{ gap: space.xs }}>
-            <Label>How often</Label>
-            <View style={styles.chips}>
-              {([1, 2] as const).map((w) => (
-                <Pressable
-                  key={`w${w}`}
-                  testID={`bill-weeks-${w}`}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: weeks === w }}
-                  onPress={() => {
-                    tap();
-                    setWeeks(w);
-                    setEvery(1);
-                  }}
-                  style={[styles.chip, weeks === w && styles.kindOn]}
-                >
-                  <Text style={[styles.chipText, weeks === w && { color: colors.onStrong }]}>{w === 1 ? 'Every week' : 'Every 2 weeks'}</Text>
-                </Pressable>
-              ))}
-              {BILL_EVERY.map((o) => {
-                const on = !weeks && every === o.id;
-                return (
-                  <Pressable
-                    key={o.id}
-                    testID={`bill-every-${o.id}`}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: on }}
-                    onPress={() => {
-                      tap();
-                      setEvery(o.id);
-                      setWeeks(0);
-                    }}
-                    style={[styles.chip, on && styles.kindOn]}
-                  >
-                    <Text style={[styles.chipText, on && { color: colors.onStrong }]}>{o.label}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-          <Field
-            label={weeks ? 'Amount each time' : every === 1 ? 'Amount each month' : 'Amount each time'}
-            prefix={currency}
-            value={amount}
-            onChangeText={setAmount}
-            placeholder="0"
-            keyboardType="decimal-pad"
-            testID="bill-amount"
-          />
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            {(['bill', 'subscription'] as const).map((k) => (
-              <Pressable
-                key={k}
-                testID={`bill-kind-${k}`}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: kind === k }}
-                onPress={() => {
-                  tap();
-                  setKind(k);
-                }}
-                style={[styles.kind, kind === k && styles.kindOn]}
-              >
-                <Ionicons name={k === 'bill' ? 'receipt-outline' : 'repeat'} size={16} color={kind === k ? colors.onStrong : colors.ink} />
-                <Text style={[styles.kindText, kind === k && { color: colors.onStrong }]}>{k === 'bill' ? 'Bill' : 'Subscription'}</Text>
-              </Pressable>
-            ))}
-          </View>
-          <View style={{ gap: space.xs }}>
-            <Label>{monthlyQuick ? 'Which day is it due?' : 'When is it next due?'}</Label>
-            {monthlyQuick ? (
+          <Card style={{ gap: space.md }}>
+            {simple ? (
+              <Text testID="bill-title" style={type.h2}>
+                {name}
+              </Text>
+            ) : (
+              <Field testID="bill-name" label="Name" value={name} onChangeText={setName} placeholder="Rent" autoFocus={!name} maxLength={30} />
+            )}
+            {simple ? null : (
               <View style={{ gap: space.xs }}>
-                <View style={styles.dayGrid}>
-                  {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => {
-                    const on = !!due && due.getDate() === Math.min(d, daysInMonth(due.getFullYear(), due.getMonth())) && (d <= 28 || due.getDate() >= 28);
+                <Label>How often</Label>
+                <View style={styles.chips}>
+                  {([1, 2] as const).map((w) => (
+                    <Pressable
+                      key={`w${w}`}
+                      testID={`bill-weeks-${w}`}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: weeks === w }}
+                      onPress={() => {
+                        tap();
+                        setWeeks(w);
+                        setEvery(1);
+                      }}
+                      style={[styles.chip, weeks === w && styles.kindOn]}
+                    >
+                      <Text style={[styles.chipText, weeks === w && { color: colors.onStrong }]}>{w === 1 ? 'Every week' : 'Every 2 weeks'}</Text>
+                    </Pressable>
+                  ))}
+                  {BILL_EVERY.map((o) => {
+                    const on = !weeks && every === o.id;
                     return (
                       <Pressable
-                        key={d}
-                        testID={`bill-day-${d}`}
+                        key={o.id}
+                        testID={`bill-every-${o.id}`}
                         accessibilityRole="radio"
-                        accessibilityLabel={`The ${ordinal(d)}`}
                         accessibilityState={{ checked: on }}
                         onPress={() => {
                           tap();
-                          setDue(nextOn(d));
+                          setEvery(o.id);
+                          setWeeks(0);
                         }}
-                        style={[styles.day, on && styles.dayOn]}
+                        style={[styles.chip, on && styles.kindOn]}
                       >
-                        <Text style={[styles.dayText, on && { color: colors.onAccent }]}>{d}</Text>
+                        <Text style={[styles.chipText, on && { color: colors.onStrong }]}>{o.label}</Text>
                       </Pressable>
                     );
                   })}
                 </View>
-                <Pressable testID="bill-day-pick" accessibilityRole="button" onPress={() => { tap(); setPickDate(true); }} hitSlop={8} style={{ alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center' }}>
-                  <Text style={{ color: colors.accent, fontWeight: '700', fontSize: 14 }}>Use a calendar</Text>
+              </View>
+            )}
+            <Field
+              label={weeks ? 'Amount each time' : every === 1 ? 'Amount each month' : 'Amount each time'}
+              prefix={currency}
+              value={amount}
+              onChangeText={setAmount}
+              placeholder="0"
+              keyboardType="decimal-pad"
+              testID="bill-amount"
+              autoFocus={simple}
+            />
+            {simple ? null : (
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                {(['bill', 'subscription'] as const).map((k) => (
+                  <Pressable
+                    key={k}
+                    testID={`bill-kind-${k}`}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: kind === k }}
+                    onPress={() => {
+                      tap();
+                      setKind(k);
+                    }}
+                    style={[styles.kind, kind === k && styles.kindOn]}
+                  >
+                    <Ionicons name={k === 'bill' ? 'receipt-outline' : 'repeat'} size={16} color={kind === k ? colors.onStrong : colors.ink} />
+                    <Text style={[styles.kindText, kind === k && { color: colors.onStrong }]}>{k === 'bill' ? 'Bill' : 'Subscription'}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
+            <View style={{ gap: space.xs }}>
+              <Label>{monthlyQuick ? 'Which day is it due?' : 'When is it next due?'}</Label>
+              {monthlyQuick ? (
+                <View style={{ gap: space.xs }}>
+                  <View style={styles.dayGrid}>
+                    {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => {
+                      const on = !!due && due.getDate() === Math.min(d, daysInMonth(due.getFullYear(), due.getMonth())) && (d <= 28 || due.getDate() >= 28);
+                      return (
+                        <Pressable
+                          key={d}
+                          testID={`bill-day-${d}`}
+                          accessibilityRole="radio"
+                          accessibilityLabel={`The ${ordinal(d)}`}
+                          accessibilityState={{ checked: on }}
+                          onPress={() => {
+                            tap();
+                            setDue(nextOn(d));
+                          }}
+                          style={[styles.day, on && styles.dayOn]}
+                        >
+                          <Text style={[styles.dayText, on && { color: colors.onAccent }]}>{d}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  <Pressable
+                    testID="bill-day-pick"
+                    accessibilityRole="button"
+                    onPress={() => {
+                      tap();
+                      setPickDate(true);
+                    }}
+                    hitSlop={8}
+                    style={{ alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center' }}
+                  >
+                    <Text style={{ color: colors.accent, fontWeight: '700', fontSize: 14 }}>Use a calendar</Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <View style={styles.calWrap}>
+                  <CalendarPicker testPrefix="bill-cal" selected={due} minDate={startOfDay(new Date())} onSelect={setDue} />
+                </View>
+              )}
+              {simple ? (
+                <Pressable testID="bill-more" accessibilityRole="button" onPress={() => setMore(true)} hitSlop={8} style={{ alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center' }}>
+                  <Text style={{ color: colors.accent, fontWeight: '700' }}>Not monthly?</Text>
                 </Pressable>
-              </View>
-            ) : (
-              <View style={styles.calWrap}>
-                <CalendarPicker testPrefix="bill-cal" selected={due} minDate={startOfDay(new Date())} onSelect={setDue} />
-              </View>
-            )}
-            <Text style={[type.sub, { fontSize: 13 }]}>
-              {due
-                ? weeks
-                  ? `Repeats every ${weeks === 1 ? '' : '2 '}week${weeks === 1 ? '' : 's'} on ${due.toLocaleDateString(undefined, { weekday: 'long' })}s, about ${fmt(Math.round((parseCents(amount) * 52) / 12 / weeks), currency, { trim: true })} a month.`
-                  : every === 1
-                  ? `Repeats every month on the ${ordinal(due.getDate())}.${due.getDate() > 28 ? ' In shorter months it is due on the last day.' : ''}`
-                  : `Repeats ${EVERY_TEXT[every]} from ${shortDate(due)}.`
-                : monthlyQuick
-                ? 'Tap the day of the month it comes out. Days past the end of a short month fall on its last day.'
-                : `Tap the date it next comes out. It repeats ${weeks ? (weeks === 1 ? 'every week' : 'every 2 weeks') : EVERY_TEXT[every]} after that.`}
-            </Text>
-            {!weeks && every > 1 && parseCents(amount) > 0 ? (
-              <Text testID="bill-saving" style={[type.sub, { fontSize: 13, color: colors.accent, fontWeight: '700' }]}>
-                Leftover puts away about {fmt(perCheck(parseCents(amount), every), currency, { trim: true })} each paycheck, so it is ready when it is due.
-              </Text>
+              ) : (
+                <Text style={[type.sub, { fontSize: 13 }]}>
+                  {due
+                    ? weeks
+                      ? `Repeats every ${weeks === 1 ? '' : '2 '}week${weeks === 1 ? '' : 's'} on ${due.toLocaleDateString(undefined, { weekday: 'long' })}s, about ${fmt(Math.round((parseCents(amount) * 52) / 12 / weeks), currency, { trim: true })} a month.`
+                      : every === 1
+                        ? `Repeats every month on the ${ordinal(due.getDate())}.${due.getDate() > 28 ? ' In shorter months it is due on the last day.' : ''}`
+                        : `Repeats ${EVERY_TEXT[every]} from ${shortDate(due)}.`
+                    : monthlyQuick
+                      ? 'Tap the day of the month it comes out. Days past the end of a short month fall on its last day.'
+                      : `Tap the date it next comes out. It repeats ${weeks ? (weeks === 1 ? 'every week' : 'every 2 weeks') : EVERY_TEXT[every]} after that.`}
+                </Text>
+              )}
+              {!weeks && every > 1 && parseCents(amount) > 0 ? (
+                <Text testID="bill-saving" style={[type.sub, { fontSize: 13, color: colors.accent, fontWeight: '700' }]}>
+                  Leftover puts away about {fmt(perCheck(parseCents(amount), every), currency, { trim: true })} each paycheck, so it is ready when it is due.
+                </Text>
+              ) : null}
+            </View>
+            <View style={{ flexDirection: 'row', gap: space.sm }}>
+              {editingId ? (
+                <Button
+                  title="Remove"
+                  variant="ghost"
+                  style={{ flex: 1 }}
+                  onPress={() => {
+                    deleteBill(editingId);
+                    setOpen(false);
+                  }}
+                />
+              ) : (
+                <Button testID="bill-cancel" title={inQueue ? 'Skip' : 'Cancel'} variant="ghost" style={{ flex: 1 }} onPress={inQueue ? skipQueued : () => setOpen(false)} />
+              )}
+              <Button title="Save" style={{ flex: 1 }} disabled={!valid} onPress={() => commit()} testID="save-bill" />
+            </View>
+            {!editingId ? (
+              <Pressable testID="save-bill-another" accessibilityRole="button" disabled={!valid} onPress={() => commit(true)} style={[styles.another, !valid && { opacity: 0.4 }]}>
+                <Text style={styles.anotherText}>Save and add another</Text>
+              </Pressable>
             ) : null}
-          </View>
-          <View style={{ flexDirection: 'row', gap: space.sm }}>
-            {editingId ? (
-              <Button
-                title="Remove"
-                variant="ghost"
-                style={{ flex: 1 }}
-                onPress={() => {
-                  deleteBill(editingId);
-                  setOpen(false);
-                }}
-              />
-            ) : (
-              <Button testID="bill-cancel" title={inQueue ? 'Skip' : 'Cancel'} variant="ghost" style={{ flex: 1 }} onPress={inQueue ? skipQueued : () => setOpen(false)} />
-            )}
-            <Button title="Save" style={{ flex: 1 }} disabled={!valid} onPress={() => commit()} testID="save-bill" />
-          </View>
-          {!editingId ? (
-            <Pressable testID="save-bill-another" accessibilityRole="button" disabled={!valid} onPress={() => commit(true)} style={[styles.another, !valid && { opacity: 0.4 }]}>
-              <Text style={styles.anotherText}>Save and add another</Text>
-            </Pressable>
-          ) : null}
-        </Card>
+          </Card>
         </View>
       ) : (
         <>
           <View style={styles.chips}>
             {unused.map((s) => (
-              <Pressable
-                key={s.name}
-                accessibilityRole="button"
-                accessibilityLabel={`Add ${s.name}`}
-                onPress={() => startNew(s)}
-                style={styles.chip}
-              >
+              <Pressable key={s.name} accessibilityRole="button" accessibilityLabel={`Add ${s.name}`} onPress={() => startNew(s)} style={styles.chip}>
                 <Ionicons name="add" size={16} color={colors.ink} />
                 <Text style={styles.chipText}>{s.name}</Text>
               </Pressable>
