@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { useAccount } from '../components/Account';
 import { MascotSays } from '../components/Mascot';
 import { RouteSheet } from '../components/RouteSheet';
+import { StepUpSheet } from '../components/StepUpSheet';
 import { Button, Card, Confirm, Label } from '../components/ui';
 import { billFrom, expenseFrom, needsDecision, suggest, txnTime, type Suggestion } from '../lib/bank';
 import * as Api from '../lib/bankApi';
@@ -261,9 +262,14 @@ export function BankScreen() {
     done([x]);
   };
 
+  /** Two-step verification before a bank action; resolves true once confirmed. */
+  const [stepUp, setStepUp] = useState<{ reason: string; resolve: (ok: boolean) => void } | null>(null);
+  const confirmIt = (reason: string) => new Promise<boolean>((resolve) => setStepUp({ reason, resolve }));
+
   const connect = async () => {
-    setBusy('connect');
     setError('');
+    if (!(await confirmIt('Confirm it is you before connecting a bank.'))) return;
+    setBusy('connect');
     try {
       const token = await Api.linkToken();
       let open: typeof import('../lib/plaidLink').openPlaidLink;
@@ -433,6 +439,14 @@ export function BankScreen() {
       )}
       {error ? <Text style={{ color: colors.coral, fontWeight: '600' }}>{error}</Text> : null}
       <Text style={[type.sub, { fontSize: 12 }]}>Bank data comes from Plaid. Remove a bank here to stop it syncing and delete what was saved from it.</Text>
+      <StepUpSheet
+        visible={!!stepUp}
+        reason={stepUp?.reason ?? ''}
+        onDone={(ok) => {
+          stepUp?.resolve(ok);
+          setStepUp(null);
+        }}
+      />
       <Confirm
         visible={!!removing}
         title={`Remove ${removing?.institution ?? 'this bank'}?`}
@@ -443,6 +457,7 @@ export function BankScreen() {
           const item = removing;
           setRemoving(null);
           if (!item) return;
+          if (!(await confirmIt(`Confirm it is you before removing ${item.institution}.`))) return;
           try {
             absorb(await Api.removeBank(item.id));
           } catch (e) {

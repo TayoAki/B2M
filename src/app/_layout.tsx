@@ -73,6 +73,7 @@ function RootStack() {
         <Stack.Screen name="bank" options={{ presentation: 'modal' }} />
         <Stack.Screen name="how" options={{ presentation: 'modal' }} />
         <Stack.Screen name="ai" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="security" options={{ presentation: 'modal' }} />
       </Stack.Protected>
       {/* Reachable before and after onboarding: the email link opens it. */}
       <Stack.Screen name="signin" options={{ presentation: 'modal' }} />

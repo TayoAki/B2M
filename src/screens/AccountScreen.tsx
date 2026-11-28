@@ -191,6 +191,7 @@ export function AccountScreen({ mode = 'account' }: { mode?: 'account' | 'ai' })
       ) : (
         <>
       <Card style={{ paddingVertical: 4 }}>
+        <Row testID="row-security" icon="shield-checkmark-outline" title="Two-step verification" subtitle="A second step after your email" onPress={() => router.push('/security')} />
         <Row testID="row-use-ai" icon="sparkles-outline" title="Use with Claude or ChatGPT" subtitle="Ask about your money with your real numbers" onPress={() => router.push('/ai')} last={!acct.bank} />
         {acct.bank ? <Row testID="row-account-bank" icon="business-outline" title="Connect your bank" subtitle="Catch purchases you forgot to log" onPress={() => router.push('/bank')} last /> : null}
       </Card>

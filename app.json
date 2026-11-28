@@ -62,7 +62,12 @@
           ]
         }
       ],
-      "expo-secure-store"
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": "Leftover uses Face ID to confirm it is you before connecting a bank."
+        }
+      ]
     ],
     "scheme": "leftover",
     "runtimeVersion": {

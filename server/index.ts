@@ -6,7 +6,8 @@ import path from 'node:path';
 import { oauthProviderAuthServerMetadata, oauthProviderOpenIdConfigMetadata } from '@better-auth/oauth-provider';
 import { requireMcpAuth } from '@better-auth/mcp';
 import { fromNodeHeaders, toNodeHandler } from 'better-auth/node';
-import { auth, BASE, MCP_URL, migrate, PORT, redeemCode, userOf } from './auth';
+import { auth, BASE, MCP_URL, migrate, PORT, redeemCode, sessionOf, userOf } from './auth';
+import * as Mfa from './mfa';
 import { validTz } from './budget';
 import { ackPending, ensureTables, getPending, getRow, pool, putState, setAiWrite } from './db';
 import { DEV_INBOX, emailReady, inbox } from './email';
@@ -365,8 +366,15 @@ async function bankApi(req: Req, res: Res, rest: string) {
   const c = cors(req);
   if (!pool) return send(res, 503, { error: 'accounts are not set up on this server' }, c);
   if (limited(req, 'bank', 120)) return send(res, 429, { error: 'slow down' }, c);
-  const user = await me(req);
-  if (!user) return send(res, 401, { error: 'signed out' }, c);
+  const sess = await sessionOf(fromNodeHeaders(req.headers));
+  if (!sess) return send(res, 401, { error: 'signed out' }, c);
+  const user = sess.user;
+  // Opening Plaid Link, saving a bank and removing one need two-step verification first.
+  const needsStepUp = (rest === '/link-token' || rest === '/exchange' || rest.startsWith('/items/')) && req.method !== 'GET';
+  if (needsStepUp && !(await Mfa.stepUpOk(sess.sessionId))) {
+    const st = await Mfa.status(user.id, sess.sessionId);
+    return send(res, 403, { error: 'Confirm it is you first.', mfa: st.enrolled ? 'verify' : 'enroll' }, c);
+  }
   if (!Bank.plaidReady()) return send(res, 200, { configured: false, items: [], inbox: [] }, c);
   const fail = (e: unknown) => {
     const body = (e as { body?: { display_message?: string | null; error_code?: string } }).body;
@@ -402,6 +410,50 @@ async function bankApi(req: Req, res: Res, rest: string) {
   } catch (e) {
     if (e instanceof HttpError) throw e;
     return fail(e);
+  }
+  return send(res, 404, { error: 'not found' }, c);
+}
+
+// ---- Two-step verification ----
+async function mfaApi(req: Req, res: Res, rest: string) {
+  const c = cors(req);
+  if (!pool) return send(res, 503, { error: 'accounts are not set up on this server' }, c);
+  if (limited(req, 'mfa', 60)) return send(res, 429, { error: 'Too many tries. Wait a minute.' }, c);
+  const sess = await sessionOf(fromNodeHeaders(req.headers));
+  if (!sess) return send(res, 401, { error: 'signed out' }, c);
+  const { user, sessionId } = sess;
+  const body = req.method === 'POST' ? await readBody(req, 4000) : {};
+  const str = (k: string) => (typeof body[k] === 'string' ? (body[k] as string) : '');
+  const wrong = () => send(res, 400, { error: 'That did not work. Try again.' }, c);
+  switch (`${req.method} ${rest}`) {
+    case 'GET ':
+      return send(res, 200, await Mfa.status(user.id, sessionId), c);
+    case 'POST /device/enroll': {
+      const r = await Mfa.enrollDevice(user.id, sessionId, str('secret'), str('name'));
+      return 'error' in r ? send(res, 403, r, c) : send(res, 200, r, c);
+    }
+    case 'POST /challenge':
+      return send(res, 200, { challenge: await Mfa.challenge(user.id, sessionId) }, c);
+    case 'POST /device/verify':
+      return (await Mfa.verifyDevice(user.id, sessionId, str('signature'))) ? send(res, 200, { ok: true }, c) : wrong();
+    case 'POST /authenticator/setup': {
+      const r = await Mfa.setupAuthenticator(user.id, sessionId, user.email);
+      return 'error' in r ? send(res, 403, r, c) : send(res, 200, r, c);
+    }
+    case 'POST /authenticator/confirm': {
+      const r = await Mfa.confirmAuthenticator(user.id, sessionId, str('code'));
+      return 'error' in r ? send(res, 400, r, c) : send(res, 200, r, c);
+    }
+    case 'POST /authenticator/verify':
+      return (await Mfa.verifyAuthenticator(user.id, sessionId, str('code'))) ? send(res, 200, { ok: true }, c) : wrong();
+    case 'POST /backup/verify':
+      return (await Mfa.verifyBackupCode(user.id, sessionId, str('code'))) ? send(res, 200, { ok: true }, c) : wrong();
+    case 'POST /remove': {
+      const m = str('method');
+      if (m !== 'device' && m !== 'authenticator') return send(res, 400, { error: 'bad method' }, c);
+      const r = await Mfa.removeMethod(user.id, sessionId, m);
+      return 'error' in r ? send(res, 403, r, c) : send(res, 200, r, c);
+    }
   }
   return send(res, 404, { error: 'not found' }, c);
 }
@@ -470,6 +522,8 @@ async function route(req: Req, res: Res) {
     return sendResponse(res, await mcpProtected(await toRequest(req)), { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'www-authenticate, mcp-session-id' });
   }
 
+  const mfaMatch = p.match(/^\/api\/mfa(\/.*)?$/);
+  if (mfaMatch) return mfaApi(req, res, mfaMatch[1] ?? '');
   const bankMatch = p.match(/^\/api\/bank(\/.*)?$/);
   if (bankMatch) return bankApi(req, res, bankMatch[1] ?? '');
   if (p === '/api/plaid/webhook' && req.method === 'POST') {
@@ -532,6 +586,7 @@ const server = http.createServer((req, res) => {
     await migrate();
     await ensureTables();
     await Bank.ensurePlaidTables();
+    await Mfa.ensureMfaTables();
   } else console.log('[db] no DATABASE_URL: accounts, sync and MCP are off');
   server.listen(PORT, () => console.log(`Leftover on :${PORT} (${BASE})`));
 })().catch((e) => {

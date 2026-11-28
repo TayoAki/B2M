@@ -116,3 +116,9 @@ export async function userOf(headers: Headers) {
   const s = await auth.api.getSession({ headers });
   return s?.user ?? null;
 }
+
+/** The signed-in person and their session (for two-step verification, which is per session). */
+export async function sessionOf(headers: Headers) {
+  const s = await auth.api.getSession({ headers });
+  return s ? { user: s.user, sessionId: s.session.id } : null;
+}

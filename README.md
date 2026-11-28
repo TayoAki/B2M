@@ -136,6 +136,10 @@ Everything from the bank is matched against the plan (`src/lib/bank.ts`, `needsD
 | `PLAID_ENV` | `production` (default) or `sandbox`. |
 | `PLAID_REDIRECT_URI` | Only for OAuth banks on iPhone and the web, once Plaid grants full production access (a universal link). |
 
+## Two-step verification
+
+Required before Plaid Link: `/api/bank/link-token`, `/exchange` and removing a bank return 403 unless the session passed a second factor in the last 10 minutes (`server/mfa.ts`). Factors: **this phone** (a random 32-byte key in `expo-secure-store` with `requireAuthentication`, so reading it needs Face ID, Touch ID or the passcode; it signs a one-time server challenge with HMAC-SHA256), an **authenticator app** (RFC 6238, each code works once), or one of ten **backup codes** (stored hashed). The first factor can be added right after signing in by email; adding or removing one afterwards needs a fresh verification, so an email alone cannot swap it. Eight wrong answers lock that session. App side: `src/lib/mfa.ts`, `src/components/StepUpSheet.tsx`, Settings → Account → Two-step verification.
+
 ## Choose what you want help with
 
 Onboarding ends by asking what else you want: a side business, investing and FIRE, travel, or budgeting with a partner. Everyday budgeting and the money toolkit are always on; the rest starts off and can be switched on any time in Settings → What you want help with. Without business mode its tab becomes Tools. People who set up before this existed keep everything on.
