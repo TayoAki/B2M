@@ -1,7 +1,7 @@
 import { config } from './config';
 import { fabricName } from './designs';
 import { buttonOf } from './trims';
-import type { Measurements, ScanMethod, ScanRecord, SuitDesign } from './types';
+import type { Measurements, ScanMethod, ScanRecord, SuitDesign, Profile } from './types';
 
 /** Set from the store: phones used by Nyoni tailors send their code for a higher hourly limit. */
 let tailorHeader: Record<string, string> = {};
@@ -23,7 +23,7 @@ export async function scanAvailable(): Promise<boolean | null> {
 }
 
 export type ScanResult =
-  | { ok: true; measurements: Measurements; method: ScanMethod; raw: ScanRecord['raw']; observations: string[]; confidence: 'low' | 'medium' | 'high' }
+  | { ok: true; measurements: Measurements; method: ScanMethod; raw: ScanRecord['raw']; observations: string[]; confidence: 'low' | 'medium' | 'high'; lengths?: Profile['lengths']; posture?: Profile['posture'] }
   | { ok: false; reason: 'unusable_photos'; message: string }
   | { ok: false; reason: 'unavailable' }
   | { ok: false; reason: 'busy' };

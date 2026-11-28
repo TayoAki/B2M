@@ -71,6 +71,18 @@ export type Profile = {
   observations: string[];
   updatedAt: number | null;
   lastScan?: ScanRecord | null;
+  /** Pattern lengths from the scan (cm). Older profiles don't have them; see patternLengths(). */
+  lengths?: { backLength?: number; outseam?: number } | null;
+  /** Posture read from the scan, for the factory's posture corrections. */
+  posture?: Posture | null;
+};
+
+export type Posture = {
+  shoulders: 'normal' | 'sloped' | 'square';
+  stance: 'normal' | 'forward' | 'backward';
+  stomach: 'flat' | 'slight' | 'prominent';
+  head: 'normal' | 'forward';
+  seat: 'normal' | 'prominent';
 };
 
 /** A factory fabric from the custom-suit shortlist, as saved with a design. */
@@ -104,6 +116,12 @@ export type SuitDesign = {
   sleeveButtons?: 'three' | 'four' | 'five';
   cuffs?: 'working' | 'decorative';
   kissing?: boolean;
+  /** Choices from "All factory options", by garment: factory item id -> factory choice id. */
+  extras?: Partial<Record<'jacket' | 'trousers' | 'waistcoat', Record<string, number>>>;
+  /** Monogram embroidery: factory position, thread colour and font ids. */
+  monogramPosition?: number;
+  monogramColor?: number;
+  monogramFont?: number;
   monogram: string;
   /** Saved AI photo (a file on the phone) and the look it was made for. */
   photo?: string;

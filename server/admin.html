@@ -46,6 +46,7 @@
   .seg-bar { display:flex; gap:8px; align-items:center; }
   .seg-bar select { flex:1; }
   #login { max-width:420px; margin:60px auto; }
+  .order { border-top: 1px solid #E7E1D6; padding: 14px 0; } .order h3 { margin: 0 0 4px; font-size: 16px; } .order pre { max-height: 320px; overflow: auto; background: #F4F0E8; padding: 10px; font-size: 12px; } .order button { margin-top: 8px; }
 </style>
 </head>
 <body>
@@ -129,6 +130,11 @@
       <thead><tr><th>When</th><th>Message</th><th>Segment</th><th class="num">Reached</th><th class="num">Opened</th><th class="num">Open rate</th></tr></thead>
       <tbody id="history"><tr><td colspan="6" class="hint">Nothing sent yet.</td></tr></tbody>
     </table>
+  </section>
+  <section class="card wide">
+    <h2>Custom suits for the factory</h2>
+    <p class="hint" id="factoryState">Bookings that came with a design from the app. Check the measurements at the appointment, then send the order.</p>
+    <div id="factoryOrders"><p class="hint">No designed suits booked yet.</p></div>
   </section>
 </main>
 
@@ -258,7 +264,38 @@
     if (rows.length) $('history').replaceChildren(...rows);
   }
 
+  async function loadFactory() {
+    let r;
+    try { r = await api('GET', '/v1/admin/factory/orders'); } catch { return; }
+    $('factoryState').textContent = r.sending
+      ? 'Bookings that came with a design from the app. Check the measurements at the appointment, then send the order.'
+      : 'Bookings that came with a design from the app. Sending to the factory is switched off (set FACTORY_ORDERS=on on the server to turn it on).';
+    if (!r.orders.length) return;
+    $('factoryOrders').replaceChildren(...r.orders.map((o) => {
+      const box = el('div', { className: 'order' });
+      box.append(el('h3', {}, `${o.customer || 'Customer'} · ${o.design || 'Design'}`));
+      box.append(el('p', { className: 'hint' }, `Appointment ${new Date(o.startAt).toLocaleString()} · ${o.status}${o.sent ? ` · sent ${new Date(o.sent.sentAt).toLocaleDateString()} (factory order ${o.sent.orderId ?? '?'})` : ''}`));
+      if (o.problems.length) box.append(el('p', { className: 'msg err' }, 'Can\'t send yet: ' + o.problems.join(' ')));
+      if (o.notes.length) box.append(el('p', { className: 'hint' }, 'Notes for the pattern maker: ' + o.notes.join(' ')));
+      if (o.order) {
+        const d = el('details');
+        d.append(el('summary', {}, 'Show the factory order'), el('pre', {}, JSON.stringify(o.order, null, 2)));
+        box.append(d);
+      }
+      const send = el('button', { className: 'primary', disabled: !r.sending || !!o.sent || !!o.problems.length }, o.sent ? 'Sent' : 'Send to factory');
+      send.onclick = async () => {
+        if (!confirm(`Send ${o.customer}'s order to the factory? Check the measurements first: it is cut from these numbers.`)) return;
+        send.disabled = true;
+        const res = await api('POST', '/v1/admin/factory/send', { bookingId: o.bookingId });
+        if (res.ok) { send.textContent = 'Sent'; } else { send.disabled = false; alert('Not sent: ' + (res.problems?.join(' ') || res.message || res.reason)); }
+      };
+      box.append(send);
+      return box;
+    }));
+  }
+
   async function load() {
+    loadFactory();
     data = await api('GET', '/v1/admin/overview');
     $('login').hidden = true;
     $('app').hidden = false;

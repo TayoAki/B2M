@@ -129,6 +129,21 @@ export default function BookFitting() {
       phone: details.phone.trim(),
       note: [agreed === '1' && design ? 'Customer accepted in the app that the suit is made to order and cannot be returned.' : '', note.trim()].filter(Boolean).join(' ').slice(0, 400),
       design: await sheet(),
+      factory: design
+        ? {
+            design,
+            profile: {
+              heightCm: profile.heightCm,
+              weightKg: profile.weightKg,
+              fit: profile.fit,
+              source: profile.source,
+              measurements: profile.measurements,
+              lengths: profile.lengths ?? null,
+              posture: profile.posture ?? null,
+              observations: profile.observations,
+            },
+          }
+        : undefined,
     });
     setBusy(false);
     if (r.ok) {

@@ -52,6 +52,8 @@ export async function scan(input, deps = {}) {
     method,
     observations: ai.observations,
     confidence: ai.confidence,
+    lengths: ai.lengths ?? {},
+    posture: ai.posture ?? null,
     // Kept by the app only for a tailor check, so scans can be compared with a tape measure.
     raw: {
       ai: ai.measurements,

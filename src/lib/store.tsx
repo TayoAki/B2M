@@ -67,7 +67,7 @@ type Store = State & {
   ready: boolean;
   setUnits: (u: Units) => void;
   setBasics: (b: { heightCm: number; weightKg: number; fit: Fit }) => void;
-  setMeasurements: (m: Measurements, source: Source, observations?: string[], scan?: ScanRecord | null) => void;
+  setMeasurements: (m: Measurements, source: Source, observations?: string[], scan?: ScanRecord | null, extra?: Pick<Profile, 'lengths' | 'posture'>) => void;
   setTailorCode: (code: string) => void;
   setNotify: (prefs: NotifyPrefs, asked?: boolean) => void;
   setAccount: (account: Account | null) => void;
@@ -121,11 +121,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [],
   );
   const setMeasurements = useCallback(
-    (measurements: Measurements, source: Source, observations: string[] = [], scan: ScanRecord | null = null) =>
+    (measurements: Measurements, source: Source, observations: string[] = [], scan: ScanRecord | null = null, extra: Pick<Profile, 'lengths' | 'posture'> = {}) =>
       setState((s) => ({
         ...s,
         onboarded: true,
-        profile: { ...s.profile, measurements, source, observations, updatedAt: Date.now(), lastScan: scan },
+        // New measurements replace the old scan's lengths and posture (an estimate has none).
+        profile: { ...s.profile, measurements, source, observations, updatedAt: Date.now(), lastScan: scan, lengths: extra.lengths ?? null, posture: extra.posture ?? null },
       })),
     [],
   );

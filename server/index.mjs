@@ -38,6 +38,7 @@ import * as sheets from './designs.mjs';
 import * as factory from './factory.mjs';
 import * as catalog from './catalog.mjs';
 import * as looks from './looks.mjs';
+import { buildOrder } from './factory-order.mjs';
 
 const PORT = Number(process.env.PORT || 8787);
 const MAX_BODY = 6 * 1024 * 1024;
@@ -172,6 +173,8 @@ function lookBudget() {
   lookWindow.count++;
   return true;
 }
+
+const factoryOrdersOn = () => process.env.FACTORY_ORDERS === 'on' && factory.factoryConfigured();
 
 const DEPOSIT_MINUTES = Number(process.env.DEPOSIT_MINUTES || 60);
 const formatUsd = (cents) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
@@ -525,6 +528,10 @@ const routes = {
       deposit: depositInfo,
       designTitle: design?.title || null,
       sheetToken,
+      // What the factory order is built from, once a tailor has checked it (see /admin).
+      factoryInput: design && input.factory && JSON.stringify(input.factory).length < 20000
+        ? { design: input.factory.design, profile: input.factory.profile, customer: [givenName, familyName].filter(Boolean).join(' ') }
+        : null,
     });
     log('booking', service.name, deposit ? 'deposit' : '', design ? 'design' : '');
     return [200, { ok: true, booking: bookingView(db.getBooking(booking.id), booking.id, loc, b.allowCancel), checkoutUrl: depositInfo?.url || null }];
@@ -768,6 +775,41 @@ const routes = {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' });
     res.end(ADMIN_HTML);
     return null;
+  },
+
+  // ---- Factory orders (staff) ----
+  // Bookings that came with a design, and the factory order each would make.
+  'GET /v1/admin/factory/orders': async (req) => {
+    if (!adminOk(req)) return [401, { ok: false, reason: 'unauthorized' }];
+    const list = db.allBookings().filter((b) => b.factoryInput).sort((a, b) => (a.startAt < b.startAt ? 1 : -1)).slice(0, 50);
+    return [200, {
+      ok: true,
+      sending: factoryOrdersOn(),
+      orders: list.map((b) => {
+        const built = buildOrder(b.factoryInput);
+        return { bookingId: b.id, customer: b.factoryInput.customer, design: b.designTitle, startAt: b.startAt, status: b.status, sent: b.factoryOrder || null, problems: built.problems, notes: built.notes, order: built.order };
+      }),
+    }];
+  },
+
+  // Sends one to the factory. Off until FACTORY_ORDERS=on is set, so nothing reaches the factory by accident.
+  'POST /v1/admin/factory/send': async (req, input) => {
+    if (!adminOk(req)) return [401, { ok: false, reason: 'unauthorized' }];
+    if (!factoryOrdersOn()) return [403, { ok: false, reason: 'sending_off' }];
+    const b = db.getBooking(String(input.bookingId || ''));
+    if (!b?.factoryInput) return [404, { ok: false, reason: 'not_found' }];
+    if (b.factoryOrder) return [409, { ok: false, reason: 'already_sent', sent: b.factoryOrder }];
+    const built = buildOrder(b.factoryInput);
+    if (built.problems.length) return [400, { ok: false, reason: 'problems', problems: built.problems }];
+    try {
+      const r = await factory.call('POST', '/api/add_order_mx', built.order);
+      db.saveBooking(b.id, { factoryOrder: { orderId: r.orderid ?? null, sentAt: new Date().toISOString() } });
+      log('factory order', b.id, r.orderid);
+      return [200, { ok: true, orderId: r.orderid ?? null }];
+    } catch (e) {
+      log('factory order failed', e.message);
+      return [502, { ok: false, reason: 'factory', message: e.message }];
+    }
   },
 
   // ---- Factory catalog (staff) ----

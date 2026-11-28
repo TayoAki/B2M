@@ -6,6 +6,7 @@ import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'rea
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { config } from '../lib/config';
 import { money, plus } from '../lib/pricing';
+import { patternLengths } from '../lib/estimate';
 import { fmtLen, suitSize } from '../lib/sizing';
 import type { Fit, Profile, Units } from '../lib/types';
 import { c, radius, space } from '../theme';
@@ -95,6 +96,18 @@ const FIT_KEYS = [
   ['inseam', 'Inseam'],
 ] as const;
 
+function postureWords(p: Profile) {
+  const x = p.posture;
+  if (!x) return [];
+  return [
+    x.shoulders !== 'normal' ? `${x.shoulders} shoulders` : '',
+    x.stance !== 'normal' ? `${x.stance}-leaning stance` : '',
+    x.stomach !== 'flat' ? `${x.stomach === 'slight' ? 'slightly fuller' : 'fuller'} stomach` : '',
+    x.head === 'forward' ? 'head carried forward' : '',
+    x.seat === 'prominent' ? 'fuller seat' : '',
+  ].filter(Boolean);
+}
+
 const SOURCE = { scan: 'from your photo scan', manual: 'entered by you', estimate: 'estimated from height and weight' } as const;
 
 /** The measurements this suit is cut to, the fit, and where the numbers came from. */
@@ -113,6 +126,21 @@ export function FitPanel({ profile, units, onFit }: { profile: Profile; units: U
               <Text style={s.fitValue}>{fmtLen(m[k], units)}</Text>
             </View>
           ))}
+          {(() => {
+            const l = patternLengths(profile);
+            return (
+              <>
+                <View style={s.fitRow}>
+                  <Text style={s.fitName}>Jacket length</Text>
+                  <Text style={s.fitValue}>{fmtLen(l.backLength, units)}{l.measured ? '' : '*'}</Text>
+                </View>
+                <View style={s.fitRow}>
+                  <Text style={s.fitName}>Outseam</Text>
+                  <Text style={s.fitValue}>{fmtLen(l.outseam, units)}{l.measured ? '' : '*'}</Text>
+                </View>
+              </>
+            );
+          })()}
         </View>
       </View>
       <View style={s.sizeRow}>
@@ -135,6 +163,10 @@ export function FitPanel({ profile, units, onFit }: { profile: Profile; units: U
           { value: 'relaxed', label: 'Relaxed' },
         ]}
       />
+      {postureWords(profile).length ? (
+        <Small style={{ marginTop: space.md }}>Posture from your scan: {postureWords(profile).join(', ')}. The factory adjusts the pattern for these.</Small>
+      ) : null}
+      {!patternLengths(profile).measured ? <Small style={{ marginTop: 4 }}>* Estimated from your height; your tailor confirms it.</Small> : null}
       <Small style={{ marginTop: space.sm }}>
         Measurements {profile.source ? SOURCE[profile.source] : ''}. Your tailor checks them with a tape before anything is cut.
       </Small>

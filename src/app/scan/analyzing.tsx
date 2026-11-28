@@ -38,7 +38,7 @@ export default function Analyzing() {
           heightCm: profile.heightCm,
           weightKg: profile.weightKg,
           fit: profile.fit,
-        });
+        }, { lengths: r.lengths ?? null, posture: r.posture ?? null });
         clearScanSession();
         if (notify.reminders) remindRemeasure();
         goHome();

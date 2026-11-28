@@ -6,6 +6,15 @@ const MODEL = process.env.LLM_MODEL || 'anthropic/claude-sonnet-5.5';
 const API_KEY = process.env.LLM_API_KEY || process.env.OPENROUTER_API_KEY || '';
 
 export const KEYS = ['chest', 'waist', 'hips', 'shoulders', 'sleeve', 'neck', 'inseam'];
+/** Lengths the factory needs that aren't girths: jacket back length and trouser outseam. */
+export const LENGTH_KEYS = ['backLength', 'outseam'];
+export const POSTURE = {
+  shoulders: ['normal', 'sloped', 'square'],
+  stance: ['normal', 'forward', 'backward'],
+  stomach: ['flat', 'slight', 'prominent'],
+  head: ['normal', 'forward'],
+  seat: ['normal', 'prominent'],
+};
 
 // Generous human limits in cm. Anything outside is a model error, not a person.
 export const LIMITS = {
@@ -16,6 +25,8 @@ export const LIMITS = {
   sleeve: [48, 78],
   neck: [30, 55],
   inseam: [60, 100],
+  backLength: [60, 95],
+  outseam: [85, 130],
 };
 
 const SYSTEM = `You estimate body measurements for suit tailoring from two photos of the same clothed adult: one from the front, one from the side. You are given their height, which is your only scale reference, and their weight.
@@ -25,10 +36,12 @@ Work it out like a tailor would:
 2. Use the stated height against the head-to-floor pixel span to get a scale.
 3. Read widths from the front photo and depths from the side photo at chest, waist and hip level. Estimate each girth as an ellipse from width and depth, and allow for loose clothing.
 4. Read shoulder width (point to point), sleeve (shoulder point to wrist bone) and inseam (crotch to ankle bone) from the front photo.
-5. Note up to three things a tailor would care about that a tape cannot capture, such as sloping or uneven shoulders, forward posture, or a prominent seat. Describe the garment adjustment, never judge the body.
+5. Read two lengths for the pattern maker: backLength, from the base of the collar at the nape down the back to just covering the seat (a classic jacket length), and outseam, from the natural waist at the side down to the floor.
+6. Judge posture against a typical upright stance, from the side photo first: shoulders (normal, sloped, square), stance (normal, forward, backward lean of the upper body), stomach (flat, slight, prominent), head (normal, forward), seat (normal, prominent). Use "normal" or "flat" unless it is clear.
+7. Note up to three things a tailor would care about that a tape cannot capture. Describe the garment adjustment, never judge the body.
 
 Reply with JSON only, no prose, in this exact shape:
-{"usable": true, "problem": null, "measurements": {"chest": 0, "waist": 0, "hips": 0, "shoulders": 0, "sleeve": 0, "neck": 0, "inseam": 0}, "observations": [], "confidence": "low|medium|high"}
+{"usable": true, "problem": null, "measurements": {"chest": 0, "waist": 0, "hips": 0, "shoulders": 0, "sleeve": 0, "neck": 0, "inseam": 0, "backLength": 0, "outseam": 0}, "posture": {"shoulders": "normal", "stance": "normal", "stomach": "flat", "head": "normal", "seat": "normal"}, "observations": [], "confidence": "low|medium|high"}
 All measurements are centimetres. If the photos are not usable, set "usable" to false, put one short sentence the person can act on in "problem", and set "measurements" to null.`;
 
 export function validate(raw) {
@@ -53,7 +66,16 @@ export function validate(raw) {
     ? raw.observations.filter((s) => typeof s === 'string').map((s) => s.slice(0, 260)).slice(0, 3)
     : [];
   const confidence = ['low', 'medium', 'high'].includes(raw.confidence) ? raw.confidence : 'medium';
-  return { ok: true, measurements: out, observations, confidence };
+  // The two pattern lengths and posture are extras: a reply without them is still a scan.
+  const lengths = {};
+  for (const k of LENGTH_KEYS) {
+    const v = Number(m[k]);
+    const [lo, hi] = LIMITS[k];
+    if (Number.isFinite(v) && v >= lo && v <= hi) lengths[k] = Math.round(v * 10) / 10;
+  }
+  const posture = {};
+  for (const [k, allowed] of Object.entries(POSTURE)) posture[k] = allowed.includes(raw.posture?.[k]) ? raw.posture[k] : allowed[0];
+  return { ok: true, measurements: out, lengths, posture, observations, confidence };
 }
 
 export function parseJson(text) {

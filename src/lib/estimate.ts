@@ -1,4 +1,4 @@
-import type { Measurements } from './types';
+import type { Measurements, Profile } from './types';
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -18,6 +18,19 @@ export function estimateFromBasics(heightCm: number, weightKg: number): Measurem
     sleeve: r1(0.36 * h),
     neck: r1(28 + 0.14 * w),
     inseam: r1(0.45 * h),
+  };
+}
+
+/**
+ * Jacket back length and trouser outseam: from the scan when it measured them, otherwise from
+ * height and inseam (a classic jacket covers the seat; the outseam adds the rise to the inseam).
+ */
+export function patternLengths(p: Pick<Profile, 'heightCm' | 'measurements' | 'lengths'>) {
+  const inseam = p.measurements?.inseam ?? 0.45 * p.heightCm;
+  return {
+    backLength: r1(p.lengths?.backLength ?? 0.44 * p.heightCm),
+    outseam: r1(p.lengths?.outseam ?? inseam + 0.155 * p.heightCm),
+    measured: !!(p.lengths?.backLength && p.lengths?.outseam),
   };
 }
 
