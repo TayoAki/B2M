@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { parseCents } from '../src/lib/budget';
 import * as B from './budget';
 import { addPendingExpense, getRow } from './db';
+import { balances } from './plaid';
 
 /**
  * The MCP server people connect Claude, ChatGPT and other AI apps to. Every tool reads the
@@ -119,6 +120,26 @@ function build(ctx: Ctx) {
   );
   read('get_business', 'Business', 'Side business revenue, profit, pipeline and the tax to set aside.', (s) =>
     B.features(s).business ? (B.business(s) ?? 'No business set up in Leftover.') : 'Business is switched off in this person\'s Leftover app.',
+  );
+  server.registerTool(
+    'get_bank_balances',
+    { title: 'Bank balances', description: 'Balances of the bank and card accounts the person connected in Leftover, as of the last sync.', annotations: { ...READ, title: 'Bank balances' } },
+    async () => {
+      const rows = await balances(ctx.userId);
+      if (!rows.length) return text('No bank accounts are connected in Leftover. The person can connect one in the app: Settings, Connect your bank.');
+      const m = (c: string | number | null, cur: string | null) => (c === null ? undefined : new Intl.NumberFormat('en-US', { style: 'currency', currency: cur || 'USD' }).format(Number(c) / 100));
+      return text(
+        rows.map((a) => ({
+          bank: a.institution,
+          account: `${a.name}${a.mask ? ` ••${a.mask}` : ''}`,
+          type: a.subtype || a.type,
+          current: m(a.current_cents, a.currency),
+          available: m(a.available_cents, a.currency),
+          as_of: new Date(a.updated_at).toISOString().slice(0, 10),
+          note: a.type === 'credit' ? 'For a credit card, current is what is owed.' : undefined,
+        })),
+      );
+    },
   );
   read('list_categories', 'Spending categories', 'The categories this person uses, with ids for log_spending and list_spending.', () => B.categoryList());
 

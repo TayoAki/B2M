@@ -124,6 +124,18 @@ Server environment variables:
 | `BETTER_AUTH_URL` | The public URL, e.g. `https://web-production-20224370.up.railway.app`. |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Sends the sign-in emails. Until it is set the app says accounts are unavailable and everything else works. |
 
+## Bank connections (Plaid)
+
+Settings → Connect your bank (signed in, and only when the server has Plaid keys). `server/plaid.ts` creates link tokens (`transactions`, US), exchanges the public token, stores the access token encrypted (AES-256-GCM, key derived from `PLAID_TOKEN_KEY` or `BETTER_AUTH_SECRET`), and syncs with `/transactions/sync`, restarting from the saved cursor on `TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION`. Only posted transactions are kept. Webhooks (`/api/plaid/webhook`) are verified (ES256 JWT from `Plaid-Verification`, body SHA-256) and trigger a sync. Removing a bank, or deleting the account, calls `/item/remove` so billing stops.
+
+Bank transactions are suggestions, not spending (`src/lib/bank.ts`): one matching a purchase already logged (same amount, or up to 20% more for a tip, within 3 days) is linked to it; rent and utilities matching a bill, transfers, income and loan or card payments are left out; the rest wait on the bank screen (`src/screens/BankScreen.tsx`) and on Today for Add or Skip. The app uses `react-native-plaid-link-sdk` (needs a development or store build, not Expo Go) and Plaid's web script on the web. AI apps can read balances with `get_bank_balances`.
+
+| Variable | What |
+| --- | --- |
+| `PLAID_CLIENT_ID`, `PLAID_SECRET` | From the Plaid dashboard. |
+| `PLAID_ENV` | `production` (default) or `sandbox`. |
+| `PLAID_REDIRECT_URI` | Only for OAuth banks on iPhone and the web, once Plaid grants full production access (a universal link). |
+
 ## Choose what you want help with
 
 Onboarding ends by asking what else you want: a side business, investing and FIRE, travel, or budgeting with a partner. Everyday budgeting and the money toolkit are always on; the rest starts off and can be switched on any time in Settings → What you want help with. Without business mode its tab becomes Tools. People who set up before this existed keep everything on.

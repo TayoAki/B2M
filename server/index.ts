@@ -11,6 +11,7 @@ import { validTz } from './budget';
 import { ackPending, ensureTables, getPending, getRow, pool, putState, setAiWrite } from './db';
 import { DEV_INBOX, emailReady, inbox } from './email';
 import { mcpHandler } from './mcp';
+import * as Bank from './plaid';
 import { consentPage, linkPage, resumeUrl, signInPage } from './pages';
 
 const ROOT = path.join(__dirname, '..');
@@ -359,6 +360,52 @@ async function meApi(req: Req, res: Res, url: URL, rest: string) {
   return send(res, 404, { error: 'not found' }, c);
 }
 
+// ---- Bank connections (Plaid) ----
+async function bankApi(req: Req, res: Res, rest: string) {
+  const c = cors(req);
+  if (!pool) return send(res, 503, { error: 'accounts are not set up on this server' }, c);
+  if (limited(req, 'bank', 120)) return send(res, 429, { error: 'slow down' }, c);
+  const user = await me(req);
+  if (!user) return send(res, 401, { error: 'signed out' }, c);
+  if (!Bank.plaidReady()) return send(res, 200, { configured: false, items: [], inbox: [] }, c);
+  const fail = (e: unknown) => {
+    const body = (e as { body?: { display_message?: string | null; error_code?: string } }).body;
+    console.error('[plaid]', body?.error_code ?? (e as Error).message);
+    return send(res, 502, { error: body?.display_message || 'The bank connection did not answer. Try again in a minute.' }, c);
+  };
+  try {
+    if (rest === '' && req.method === 'GET') return send(res, 200, { configured: true, ...(await Bank.overview(user.id)) }, c);
+    if (rest === '/link-token' && req.method === 'POST') {
+      const body = await readBody(req, 2000);
+      return send(res, 200, { linkToken: await Bank.linkToken(user.id, String(body.platform || 'ios'), `${BASE}/api/plaid/webhook`) }, c);
+    }
+    if (rest === '/exchange' && req.method === 'POST') {
+      const body = await readBody(req, 4000);
+      if (typeof body.publicToken !== 'string') return send(res, 400, { error: 'no token' }, c);
+      await Bank.exchange(user.id, body.publicToken, typeof body.institution === 'string' ? body.institution : null);
+      return send(res, 200, { configured: true, ...(await Bank.overview(user.id)) }, c);
+    }
+    if (rest === '/sync' && req.method === 'POST') {
+      await Bank.syncUser(user.id);
+      return send(res, 200, { configured: true, ...(await Bank.overview(user.id)) }, c);
+    }
+    if (rest === '/handled' && req.method === 'POST') {
+      const body = await readBody(req, 100000);
+      const ids = Array.isArray(body.ids) ? body.ids.filter((x): x is string => typeof x === 'string').slice(0, 1000) : [];
+      return send(res, 200, { handled: await Bank.markHandled(user.id, ids) }, c);
+    }
+    const del = rest.match(/^\/items\/([^/]+)$/);
+    if (del && req.method === 'DELETE') {
+      const ok = await Bank.removeItem(user.id, decodeURIComponent(del[1]));
+      return ok ? send(res, 200, { configured: true, ...(await Bank.overview(user.id)) }, c) : send(res, 404, { error: 'not found' }, c);
+    }
+  } catch (e) {
+    if (e instanceof HttpError) throw e;
+    return fail(e);
+  }
+  return send(res, 404, { error: 'not found' }, c);
+}
+
 // ---- MCP ----
 const mcpProtected = requireMcpAuth(
   auth,
@@ -423,10 +470,25 @@ async function route(req: Req, res: Res) {
     return sendResponse(res, await mcpProtected(await toRequest(req)), { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'www-authenticate, mcp-session-id' });
   }
 
+  const bankMatch = p.match(/^\/api\/bank(\/.*)?$/);
+  if (bankMatch) return bankApi(req, res, bankMatch[1] ?? '');
+  if (p === '/api/plaid/webhook' && req.method === 'POST') {
+    const raw = await readRaw(req, 100000);
+    if (!Bank.plaidReady() || !(await Bank.verifyWebhook(raw, String(req.headers['plaid-verification'] || '')))) return send(res, 401, { error: 'not verified' });
+    let body = {};
+    try {
+      body = JSON.parse(raw.toString('utf8'));
+    } catch {
+      return send(res, 400, { error: 'bad json' });
+    }
+    void Bank.onWebhook(body).catch((e) => console.error('[plaid webhook]', e));
+    return send(res, 200, { ok: true });
+  }
+
   const meMatch = p.match(/^\/api\/me(\/.*)?$/);
   if (meMatch) return meApi(req, res, url, meMatch[1] ?? '');
 
-  if (p === '/api/account') return send(res, 200, { accounts: !!pool, email: emailReady(), mcpUrl: MCP_URL }, { ...cors(req), 'access-control-allow-origin': cors(req)['access-control-allow-origin'] || '*' });
+  if (p === '/api/account') return send(res, 200, { accounts: !!pool, email: emailReady(), bank: Bank.plaidReady(), mcpUrl: MCP_URL }, { ...cors(req), 'access-control-allow-origin': cors(req)['access-control-allow-origin'] || '*' });
   if (p === '/api/signin/code' && req.method === 'POST') {
     if (limited(req, 'code', 20)) return send(res, 429, { error: 'Too many tries. Wait a minute.' });
     const body = await readBody(req, 2000);
@@ -469,6 +531,7 @@ const server = http.createServer((req, res) => {
   if (pool) {
     await migrate();
     await ensureTables();
+    await Bank.ensurePlaidTables();
   } else console.log('[db] no DATABASE_URL: accounts, sync and MCP are off');
   server.listen(PORT, () => console.log(`Leftover on :${PORT} (${BASE})`));
 })().catch((e) => {

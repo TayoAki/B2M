@@ -96,7 +96,7 @@ const dueMonth = (b: Bill, y: number, m: number) => {
   return every === 1 || (((y * 12 + m - (b.month ?? 0)) % every) + every) % every === 0;
 };
 
-export type Expense = { id: string; amountCents: number; category: string; note: string; ts: number; tripId?: string; fundId?: string; shared?: boolean };
+export type Expense = { id: string; amountCents: number; category: string; note: string; ts: number; tripId?: string; fundId?: string; shared?: boolean; /** The bank transaction this is, once matched or added from the bank inbox. */ bankId?: string };
 
 /**
  * A sinking fund: money set aside a little each paycheck for something you know is coming.

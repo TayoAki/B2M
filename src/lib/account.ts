@@ -47,7 +47,7 @@ async function setSession(token: string | null) {
   await writeToken(token);
 }
 
-async function call<T>(path: string, init: RequestInit = {}, auth = true): Promise<T> {
+export async function call<T>(path: string, init: RequestInit = {}, auth = true): Promise<T> {
   const token = auth ? await sessionToken() : null;
   if (auth && !token) throw new SignedOut();
   const ctrl = new AbortController();
@@ -57,7 +57,13 @@ async function call<T>(path: string, init: RequestInit = {}, auth = true): Promi
     res = await fetch(base + path, {
       ...init,
       signal: ctrl.signal,
-      headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}), ...(init.headers as Record<string, string>) },
+      headers: {
+        'content-type': 'application/json',
+        // The app has no web origin; the server reads this as one (Better Auth's Expo plugin).
+        ...(Platform.OS === 'web' ? {} : { 'expo-origin': 'leftover://' }),
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+        ...(init.headers as Record<string, string>),
+      },
     });
   } catch {
     throw new Error('No connection. Your budget is safe on this phone and will sync later.');
@@ -74,7 +80,7 @@ async function call<T>(path: string, init: RequestInit = {}, auth = true): Promi
   return body as T;
 }
 
-export type AccountInfo = { accounts: boolean; email: boolean; mcpUrl: string };
+export type AccountInfo = { accounts: boolean; email: boolean; bank?: boolean; mcpUrl: string };
 export const accountInfo = () => call<AccountInfo>('/api/account', {}, false);
 
 /** Sends the email. The link opens the app (or the web app); the code works anywhere. */
@@ -95,6 +101,7 @@ export async function verifyLink(token: string): Promise<User> {
   }
   const body = await res.json().catch(() => ({}));
   const session = res.headers.get('set-auth-token');
+  if (res.status === 429) throw new Error('Too many tries. Wait a minute and try again.');
   if (!res.ok || !session) throw new Error(/expired|invalid/i.test(JSON.stringify(body)) || res.status === 400 ? 'This link has expired or was already used. Ask for a new one.' : 'Could not sign in. Ask for a new link.');
   await setSession(session);
   return body.user as User;

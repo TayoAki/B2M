@@ -17,6 +17,7 @@ import { dayKey, streakInfo } from '../lib/streak';
 import { haptic } from '../lib/haptics';
 import { StreakPill } from '../components/Streak';
 import { QuickAdds } from '../components/QuickAdds';
+import { BankNudge } from '../components/BankNudge';
 import { useStore } from '../store';
 import { colors, radius, space, type } from '../theme';
 
@@ -370,6 +371,8 @@ export function Today() {
           </Pressable>
         </Card>
       ) : null}
+
+      <BankNudge />
 
       <QuickAdds />
 

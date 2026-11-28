@@ -1,4 +1,5 @@
 import { cimd } from '@better-auth/cimd';
+import { expo } from '@better-auth/expo';
 import { fetchClientMetadataResource } from '@better-auth/cimd/node';
 import { mcp } from '@better-auth/mcp';
 import { betterAuth } from 'better-auth';
@@ -6,6 +7,7 @@ import { bearer, jwt, magicLink } from 'better-auth/plugins';
 import { pool } from './db';
 import { randomInt } from 'node:crypto';
 import { sendSignInEmail } from './email';
+import { removeAll } from './plaid';
 
 /**
  * Accounts: everyone signs in with a link sent to their email. The same account lets Claude,
@@ -61,7 +63,8 @@ export const auth = betterAuth({
   disabledPaths: ['/token'],
   // freshAge 0: deleting the account from the app works on any valid session, not only a new one.
   session: { expiresIn: 60 * 60 * 24 * 90, updateAge: 60 * 60 * 24, freshAge: 0 },
-  user: { deleteUser: { enabled: true } },
+  // Disconnect their banks with Plaid first, so nothing keeps syncing (or billing) after they go.
+  user: { deleteUser: { enabled: true, beforeDelete: async (user) => removeAll(user.id) } },
   rateLimit: {
     enabled: true,
     window: 60,
@@ -72,6 +75,8 @@ export const auth = betterAuth({
   plugins: [
     magicLink({
       expiresIn: 600,
+      // Sending and verifying, per address. Sending also has its own cap above (emails cost money).
+      rateLimit: { window: 60, max: Number(process.env.MAGIC_LINK_MAX) || 10 },
       sendMagicLink: async ({ email, url, token }) => {
         const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
         if (codes.size > 10000) codes.clear();
@@ -79,6 +84,8 @@ export const auth = betterAuth({
         await sendSignInEmail(email, emailLink(url, token), code);
       },
     }),
+    // The app has no web origin; it says leftover:// in an expo-origin header, which this maps to Origin.
+    expo(),
     // The app keeps its session token in the phone's secure storage and sends it as a header.
     bearer({ requireSignature: true }),
     jwt({ disableSettingJwtHeader: true }),

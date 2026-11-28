@@ -70,8 +70,18 @@ export function Settings() {
               title="Connect your AI"
               subtitle="Use your budget from Claude or ChatGPT"
               onPress={() => router.push('/account')}
-              last
+              last={!account.bank}
             />
+            {account.bank ? (
+              <Row
+                testID="row-bank"
+                icon="business-outline"
+                title="Connect your bank"
+                subtitle="Catch purchases you forgot to log"
+                onPress={() => router.push('/bank')}
+                last
+              />
+            ) : null}
           </Card>
         </View>
 
