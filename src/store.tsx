@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Bill, cycleBounds, DEFAULT_STATE, Expense, Rollover, Settings, Trip, uid, WishItem } from './lib/budget';
+import { AppState, Bill, cycleBounds, DEFAULT_STATE, Expense, Rollover, Settings, Fund, Trip, uid, WishItem } from './lib/budget';
 import type { Business } from './lib/business';
 import { rebaseGoal, type Goal } from './lib/goal';
 import { DEFAULT_TOOLS, type Tools } from './lib/toolsData';
@@ -44,6 +44,7 @@ export function migrate(saved: Partial<AppState> & { settings?: Partial<Settings
     notify: { ...DEFAULT_NOTIFY, ...saved.notify },
     portfolio: { ...DEFAULT_PORTFOLIO, ...saved.portfolio },
     trips: saved.trips ?? [],
+    funds: saved.funds ?? [],
     household: saved.household ?? null,
   };
 }
@@ -75,6 +76,7 @@ type Store = {
   updateTools: (change: (t: Tools) => Tools) => void;
   updatePortfolio: (change: (p: Portfolio) => Portfolio) => void;
   updateTrips: (change: (t: Trip[]) => Trip[]) => void;
+  updateFunds: (change: (f: Fund[]) => Fund[]) => void;
   /** Change the shared budget; null leaves it on this phone. */
   updateHousehold: (change: (h: Household | null) => Household | null) => void;
   /** Remove one of your own categories; its spending moves to Other. */
@@ -257,6 +259,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [],
   );
   const updateHousehold = useCallback((change: (h: Household | null) => Household | null) => setState((s) => ({ ...s, household: change(s.household) })), []);
+  const updateFunds = useCallback((change: (f: Fund[]) => Fund[]) => setState((s) => ({ ...s, funds: change(s.funds) })), []);
   const updateTrips = useCallback((change: (t: Trip[]) => Trip[]) => setState((s) => ({ ...s, trips: change(s.trips) })), []);
   const logNoSpend = useCallback(() => {
     setPulse((n) => n + 1);
@@ -297,6 +300,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       updateTools,
       updatePortfolio,
       updateTrips,
+      updateFunds,
       updateHousehold,
       deleteCategory,
       logNoSpend,
@@ -306,7 +310,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       reset,
       restore,
     }),
-    [state, ready, pulse, lastAdded, updateSettings, addExpense, updateExpense, deleteExpense, saveBill, deleteBill, reviewBill, markCheckin, setGoal, decideRollover, applyGoalPlan, updateWishlist, updateTools, updatePortfolio, updateTrips, updateHousehold, deleteCategory, logNoSpend, updateNotify, celebrate, updateBusiness, reset, restore],
+    [state, ready, pulse, lastAdded, updateSettings, addExpense, updateExpense, deleteExpense, saveBill, deleteBill, reviewBill, markCheckin, setGoal, decideRollover, applyGoalPlan, updateWishlist, updateTools, updatePortfolio, updateTrips, updateFunds, updateHousehold, deleteCategory, logNoSpend, updateNotify, celebrate, updateBusiness, reset, restore],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

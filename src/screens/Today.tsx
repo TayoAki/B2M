@@ -7,7 +7,7 @@ import { FadeInUp, useCountUp } from '../components/motion';
 import { ExpenseRow } from '../components/ExpenseRow';
 import { Ring } from '../components/Ring';
 import { Button, Card, EmptyState, IconCircle, Label, Money } from '../components/ui';
-import { allSpending, computeBudget, diffDays, everyOf, fmt, longDate, monthlyCost, paidToYou, shortDate, startOfDay, weekSummary } from '../lib/budget';
+import { allSpending, computeBudget, diffDays, uid, everyOf, fmt, longDate, monthlyCost, paidToYou, shortDate, startOfDay, weekSummary } from '../lib/budget';
 import { taxSummary } from '../lib/business';
 import { goalProgress } from '../lib/goal';
 import { activeTrip, tripSummary } from '../lib/trips';
@@ -26,7 +26,7 @@ const POKES = [
 ];
 
 export function Today() {
-  const { state, pulse, logNoSpend, decideRollover, updateSettings, setGoal } = useStore();
+  const { state, pulse, logNoSpend, decideRollover, updateSettings, setGoal, updateFunds } = useStore();
   const { settings, bills } = state;
   const now = new Date();
   const b = computeBudget(state, now);
@@ -301,6 +301,20 @@ export function Today() {
               <Button testID="roll-goal" title="Toward my goal" style={styles.rollBtn} onPress={() => { decideRollover(b.prevStart.getTime(), 'goal', b.prevLeft); haptic.success(); }} />
             ) : null}
             <Button testID="roll-cushion" title="Emergency fund" variant={state.goal ? 'ghost' : 'primary'} style={styles.rollBtn} onPress={() => { decideRollover(b.prevStart.getTime(), 'cushion', b.prevLeft); haptic.success(); }} />
+            {state.funds.filter((f) => !f.closedAt).slice(0, 2).map((f) => (
+              <Button
+                key={f.id}
+                testID={`roll-fund-${f.name}`}
+                title={`Into ${f.name}`}
+                variant="ghost"
+                style={styles.rollBtn}
+                onPress={() => {
+                  decideRollover(b.prevStart.getTime(), 'keep', b.prevLeft);
+                  updateFunds((l) => l.map((x) => (x.id === f.id ? { ...x, moves: [...x.moves, { id: uid(), amountCents: b.prevLeft, ts: now.getTime(), note: 'Left over from last paycheck' }] } : x)));
+                  haptic.success();
+                }}
+              />
+            ))}
             <Button testID="roll-spend" title="Spend it this paycheck" variant="ghost" style={styles.rollBtn} onPress={() => { decideRollover(b.prevStart.getTime(), 'spend', b.prevLeft); haptic.press(); }} />
           </View>
           <Pressable testID="roll-keep" accessibilityRole="button" onPress={() => decideRollover(b.prevStart.getTime(), 'keep', b.prevLeft)} style={styles.textBtn}>

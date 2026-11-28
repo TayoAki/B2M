@@ -1,4 +1,4 @@
-import type { AppState } from './budget';
+import { type AppState, fundBalance } from './budget';
 import { portfolioSummary } from './portfolio';
 import type { Asset } from './toolsData';
 
@@ -16,9 +16,11 @@ const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).pad
 export function netWorth(state: AppState, now: Date = new Date()) {
   const inv = portfolioSummary(state, now);
   const savings = state.settings.cushionCents;
+  // Money held in sinking funds is yours, set aside for something coming.
+  const funds = (state.funds ?? []).filter((f) => !f.closedAt).reduce((t, f) => t + Math.max(0, fundBalance(state, f, now).balance), 0);
   const other = state.tools.assets.reduce((t, a) => t + a.valueCents, 0);
   const debts = state.tools.debts.reduce((t, d) => t + d.balanceCents, 0);
-  const assets = savings + inv.total + other;
+  const assets = savings + funds + inv.total + other;
   const history = state.tools.netWorthHistory;
   const thisMonth = monthKey(now);
   const prev = [...history].reverse().find((h) => h.month < thisMonth) ?? null;
@@ -27,6 +29,7 @@ export function netWorth(state: AppState, now: Date = new Date()) {
     debts,
     net: assets - debts,
     savings,
+    funds,
     investments: inv.total,
     investmentsLoading: inv.missing.length > 0,
     other,

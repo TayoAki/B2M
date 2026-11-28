@@ -49,6 +49,7 @@ export function NetWorthScreen() {
 
   const rows: { label: string; value: number; icon: React.ComponentProps<typeof Ionicons>['name']; href: Href; sub: string; testID: string }[] = [
     { label: 'Savings', value: n.savings, icon: 'umbrella-outline', href: '/plan', sub: n.savings ? 'Your emergency fund and savings' : 'Add what you have saved', testID: 'nw-savings' },
+    { label: 'Sinking funds', value: n.funds, icon: 'layers-outline', href: '/funds', sub: n.funds ? 'Set aside for things coming up' : 'Save ahead for the big things', testID: 'nw-funds' },
     { label: 'Investments', value: n.investments, icon: 'trending-up-outline', href: '/invest', sub: state.portfolio.holdings.length ? `${state.portfolio.holdings.length} holdings, crypto live` : 'Add crypto, stocks and accounts', testID: 'nw-invest' },
   ];
 

@@ -114,6 +114,17 @@ Onboarding ends by asking what else you want: a side business, investing and FIR
 
 A bill can repeat every month, every 3 months, twice a year or once a year. A non-monthly bill never lands on one paycheck: every paycheck between one due date and the next sets aside an equal share (`plannedIn()` in `src/lib/budget.ts`), shown on Today as "Setting aside $X for…". If you started tracking shortly before it is due, only the paychecks since then can save, so the share is bigger at first. Onboarding takes as many bills as you like, with "Save and add another".
 
+## Sinking funds
+
+Money toolkit → Saving ahead. A fund is either "need it by a date" (a target spread evenly over the paychecks before it) or "a bit every paycheck" (a fixed amount, optionally until a cap). Each paycheck's share comes off the daily number up front, like yearly bills, and the screen lists funds, yearly bills and trips together.
+
+- **Spend from a fund:** pick it on the expense sheet ("From Christmas and gifts"). It comes out of the fund, not today; only spending past what the fund held counts against the paycheck.
+- **Move money** in or out by hand, put last paycheck's leftover into a fund, pause, or close. A dated fund that has passed can start again next year with what was left.
+- **Shares never change after the fact:** a paycheck's contribution depends only on the fund's settings, and closing keeps the history, so past paychecks stay as they were.
+- Fund balances count toward net worth.
+
+Math in `src/lib/budget.ts` (`fundShare`, `fundBalance`).
+
 ## Trips
 
 Money toolkit → Trips. A trip has dates and a budget, saved up the same way over the paychecks before it. While you are away, spending on those days goes to the trip by default and leaves the daily number alone; Today shows the trip's number for the day. Only spending past the trip budget counts against your paycheck.

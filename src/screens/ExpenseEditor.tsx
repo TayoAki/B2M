@@ -11,7 +11,7 @@ import { useDiscardGuard } from '../components/RouteSheet';
 import { tripOn, tripSummary } from '../lib/trips';
 import { addEvent } from '../lib/household';
 import { householdView } from '../lib/householdData';
-import { addDays, computeBudget, diffDays, fmt, parseCents, shortDate, startOfDay, uid } from '../lib/budget';
+import { addDays, computeBudget, fundBalance, diffDays, fmt, parseCents, shortDate, startOfDay, uid } from '../lib/budget';
 import { activeCategories, categoryById } from '../lib/categories';
 import { haptic } from '../lib/haptics';
 import { useStore } from '../store';
@@ -55,6 +55,13 @@ export function ExpenseEditor() {
   const [shared, setShared] = useState(sharedParam === '1');
   const [paidByMe, setPaidByMe] = useState(true);
   const isShared = !!household && shared;
+  // Paying for something you saved up for: it comes out of that fund instead of today.
+  const openFunds = state.funds.filter((f) => !f.closedAt);
+  const [fundId, setFundId] = useState<string | null>(null);
+  const [pickingFund, setPickingFund] = useState(false);
+  const chosenFundId = fundId ?? editing?.fundId ?? null;
+  const fund = !isShared ? (openFunds.find((f) => f.id === chosenFundId) ?? state.funds.find((f) => f.id === chosenFundId) ?? null) : null;
+  const fundLeft = fund ? fundBalance(state, fund).balance + (editing?.fundId === fund.id ? editing.amountCents : 0) - cents : 0;
   // Editing an existing expense starts from its saved values; a new one starts empty.
   const dirty = editing
     ? cents !== editing.amountCents || category !== editing.category || note.trim() !== editing.note
@@ -79,9 +86,10 @@ export function ExpenseEditor() {
       daysAgo === 0
         ? editing && diffDays(new Date(editing.ts), new Date()) === 0
           ? editing.ts
-          : Date.now()
+          : new Date().getTime()
         : addDays(startOfDay(new Date()), -daysAgo).getTime() + 12 * 3600000;
-    const tripId = trip && forTrip ? trip.id : undefined;
+    const tripId = !fund && trip && forTrip ? trip.id : undefined;
+    const fundIdToSave = fund ? fund.id : undefined;
     if (isShared && state.household) {
       const h = state.household;
       updateHousehold((x) =>
@@ -93,8 +101,8 @@ export function ExpenseEditor() {
       close();
       return;
     }
-    if (editing) updateExpense({ ...editing, amountCents: cents, category, note: note.trim(), ts, tripId });
-    else addExpense({ amountCents: cents, category, note: note.trim(), ts, tripId });
+    if (editing) updateExpense({ ...editing, amountCents: cents, category, note: note.trim(), ts, tripId, fundId: fundIdToSave });
+    else addExpense({ amountCents: cents, category, note: note.trim(), ts, tripId, fundId: fundIdToSave });
     if (preview < 0) haptic.warning();
     else haptic.success();
     close();
@@ -204,7 +212,46 @@ export function ExpenseEditor() {
               ) : null}
             </View>
           ) : null}
-          {trip && !isShared ? (
+          {openFunds.length && !isShared ? (
+            <View style={{ alignItems: 'center', gap: 6, marginTop: space.sm }}>
+              <Pressable
+                testID="from-fund"
+                accessibilityRole="button"
+                accessibilityLabel={fund ? `From ${fund.name}` : 'From a fund'}
+                onPress={() => {
+                  tap();
+                  if (fund) {
+                    setFundId('');
+                    setPickingFund(false);
+                  } else setPickingFund(!pickingFund);
+                }}
+                style={[styles.tripChip, { marginTop: 0 }, fund && styles.tripChipOn]}
+              >
+                <Ionicons name="layers" size={14} color={fund ? colors.onLime : colors.sub} />
+                <Text style={[styles.tripText, fund && { color: colors.onLime }]}>{fund ? `From ${fund.name}` : 'From a fund?'}</Text>
+              </Pressable>
+              {pickingFund && !fund ? (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' }}>
+                  {openFunds.map((f) => (
+                    <Pressable
+                      key={f.id}
+                      testID={`pick-fund-${f.name}`}
+                      accessibilityRole="button"
+                      onPress={() => {
+                        tap();
+                        setFundId(f.id);
+                        setPickingFund(false);
+                      }}
+                      style={[styles.tripChip, { marginTop: 0 }]}
+                    >
+                      <Text style={styles.tripText}>{f.name}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+          {trip && !isShared && !fund ? (
             <Pressable
               testID="for-trip"
               accessibilityRole="switch"
@@ -313,8 +360,12 @@ export function ExpenseEditor() {
               style={{ flex: 1 }}
             />
           </View>
-          <Text style={[styles.preview, (trip && forTrip ? tripLeft : preview) < 0 && { color: colors.coral }]}>
-            {isShared
+          <Text style={[styles.preview, (fund ? fundLeft : trip && forTrip ? tripLeft : preview) < 0 && { color: colors.coral }]}>
+            {fund
+              ? fundLeft >= 0
+                ? `Leaves ${fmt(fundLeft, currency)} in ${fund.name}`
+                : `${fmt(-fundLeft, currency)} more than ${fund.name} holds, from your paycheck`
+              : isShared
               ? `Your half, ${fmt(Math.round(cents / 2), currency)}, counts toward today`
               : trip && forTrip
               ? tripLeft >= 0

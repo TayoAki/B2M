@@ -76,7 +76,27 @@ const dueMonth = (b: Bill, y: number, m: number) => {
   return every === 1 || (((y * 12 + m - (b.month ?? 0)) % every) + every) % every === 0;
 };
 
-export type Expense = { id: string; amountCents: number; category: string; note: string; ts: number; tripId?: string; shared?: boolean };
+export type Expense = { id: string; amountCents: number; category: string; note: string; ts: number; tripId?: string; fundId?: string; shared?: boolean };
+
+/**
+ * A sinking fund: money set aside a little each paycheck for something you know is coming.
+ * "By a date" spreads a target over the paychecks before it; "every paycheck" puts in a fixed
+ * amount, optionally until a cap. Spending from a fund comes out of it, not the daily number.
+ */
+export type Fund = {
+  id: string;
+  name: string;
+  icon: string;
+  mode: 'date' | 'steady';
+  targetCents: number; // date: what you need by then; steady: a cap, 0 for none
+  dueDate?: number; // date mode
+  perPaycheckCents: number; // steady mode
+  createdAt: number;
+  moves: { id: string; amountCents: number; ts: number; note: string }[]; // money added (+) or taken out (-) by hand
+  paused?: boolean;
+  /** Closed funds stop saving after this time but keep their history, so past paychecks never change. */
+  closedAt?: number;
+};
 
 /** A trip: saved up over the paychecks before it, then spent from its own budget. */
 export type Trip = {
@@ -102,6 +122,7 @@ export type WishItem = {
 export type AppState = {
   portfolio: Portfolio;
   trips: Trip[];
+  funds: Fund[];
   household: Household | null;
   settings: Settings;
   bills: Bill[];
@@ -118,6 +139,7 @@ export type AppState = {
 export const DEFAULT_STATE: AppState = {
   portfolio: DEFAULT_PORTFOLIO,
   trips: [],
+  funds: [],
   household: null,
   settings: {
     currency: '$',
@@ -242,7 +264,7 @@ export function nextDue(bill: Bill, now: Date = new Date()) {
 export function plannedIn(state: AppState, start: Date, end: Date) {
   const pay = state.settings.pay;
   const beganCycle = cycleBounds(startOfDay(state.settings.startedAt || start.getTime()), pay).start;
-  const items: { id: string; name: string; amountCents: number; totalCents: number; due: Date; kind: 'bill' | 'trip' }[] = [];
+  const items: { id: string; name: string; amountCents: number; totalCents: number; due: Date; kind: 'bill' | 'trip' | 'fund' }[] = [];
   for (const b of state.bills) {
     const every = everyOf(b);
     if (every === 1) continue;
@@ -262,6 +284,10 @@ export function plannedIn(state: AppState, start: Date, end: Date) {
     if (idx >= 0) share = Math.round((b.amountCents * (idx + 1)) / n) - Math.round((b.amountCents * idx) / n);
     else share = due < end ? b.amountCents : 0; // not one of the saving cycles: pay it when due
     if (share > 0) items.push({ id: b.id, name: b.name, amountCents: share, totalCents: b.amountCents, due, kind: 'bill' });
+  }
+  for (const f of state.funds ?? []) {
+    const share = fundShare(state, f, start);
+    if (share > 0) items.push({ id: f.id, name: f.name, amountCents: share, totalCents: f.targetCents, due: new Date(f.dueDate ?? end.getTime()), kind: 'fund' });
   }
   for (const t of state.trips ?? []) {
     const share = tripShare(state, t, start);
@@ -287,6 +313,64 @@ export function tripShare(state: AppState, t: Trip, cycleStart: Date): number {
   return idx < 0 ? 0 : Math.round((t.budgetCents * (idx + 1)) / n) - Math.round((t.budgetCents * idx) / n);
 }
 
+/** The pay cycles a fund saves in, oldest first (the cycle it was made in counts). */
+function fundCycles(state: AppState, f: Fund): number[] {
+  const pay = state.settings.pay;
+  const from = cycleBounds(startOfDay(Math.max(f.createdAt, state.settings.startedAt || f.createdAt)), pay).start;
+  const out: number[] = [];
+  let c = from;
+  const due = f.mode === 'date' && f.dueDate ? startOfDay(f.dueDate).getTime() : Infinity;
+  const closed = f.closedAt ? cycleBounds(new Date(f.closedAt), pay).end.getTime() : Infinity;
+  const end = Math.min(due, closed);
+  const stop = Number.isFinite(end) ? new Date(end) : null;
+  // Date funds save in the cycles that start before the due date; steady funds have no end.
+  const horizon = startOfDay(Math.max(Date.now(), f.createdAt)).getTime() + 400 * 86400000;
+  for (let i = 0; i < 400 && (stop ? c < stop : c.getTime() < horizon); i++) {
+    out.push(c.getTime());
+    c = cycleBounds(c, pay).end;
+  }
+  return out;
+}
+
+/**
+ * One cycle's contribution to a fund. It depends only on the fund's settings, never on what was
+ * spent or moved later, so a paycheck that has already happened never changes after the fact.
+ */
+export function fundShare(state: AppState, f: Fund, cycleStart: Date): number {
+  if (f.paused) return 0;
+  const starts = fundCycles(state, f);
+  const idx = starts.indexOf(cycleStart.getTime());
+  if (f.mode === 'date') {
+    if (!f.targetCents || !f.dueDate) return 0;
+    const n = starts.length;
+    // Made in the same paycheck it is due: that paycheck covers it all.
+    if (n === 0) return cycleBounds(startOfDay(f.dueDate), state.settings.pay).start.getTime() === cycleStart.getTime() ? f.targetCents : 0;
+    if (idx < 0) return 0;
+    return Math.round((f.targetCents * (idx + 1)) / n) - Math.round((f.targetCents * idx) / n);
+  }
+  if (idx < 0) return 0;
+  if (!f.targetCents) return f.perPaycheckCents;
+  // Steady with a cap: put in the usual amount until the cap is reached, then stop.
+  return Math.max(0, Math.min(f.perPaycheckCents, f.targetCents - idx * f.perPaycheckCents));
+}
+
+const fundMoves = (f: Fund, since = 0) => f.moves.filter((m) => m.ts >= since).reduce((t, m) => t + m.amountCents, 0);
+const fundSpent = (state: AppState, id: string) => state.expenses.filter((e) => e.fundId === id).reduce((t, e) => t + e.amountCents, 0);
+
+/** What a fund has built up so far: paycheck contributions through this one, plus moves, minus spending. */
+export function fundBalance(state: AppState, f: Fund, now: Date = new Date()) {
+  const current = cycleBounds(now, state.settings.pay).start.getTime();
+  const pay = state.settings.pay;
+  let fromPay = 0;
+  for (const c of fundCycles(state, f)) if (c <= current) fromPay += fundShare(state, f, new Date(c));
+  if (f.mode === 'date' && f.dueDate && !fundCycles(state, f).length && cycleBounds(startOfDay(f.dueDate), pay).start.getTime() <= current) {
+    fromPay += fundShare(state, f, cycleBounds(startOfDay(f.dueDate), pay).start);
+  }
+  const moves = fundMoves(f);
+  const spent = fundSpent(state, f.id);
+  return { fromPay, moves, spent, balance: fromPay + moves - spent, thisPaycheck: fundShare(state, f, new Date(current)) };
+}
+
 /**
  * Trip spending comes from the trip's own budget. Only what goes past that budget counts against
  * your paycheck, at the time it was spent. Returns how much of each trip expense counts.
@@ -298,6 +382,21 @@ export function tripOverflow(state: AppState): Map<string, number> {
     const list = state.expenses.filter((e) => e.tripId === t.id).sort((a, z) => a.ts - z.ts);
     for (const e of list) {
       const room = Math.max(0, t.budgetCents - used);
+      out.set(e.id, Math.max(0, e.amountCents - room));
+      used += e.amountCents;
+    }
+  }
+  // Fund spending: whatever goes past what the fund held at the time counts against the paycheck.
+  for (const f of state.funds ?? []) {
+    const list = state.expenses.filter((e) => e.fundId === f.id).sort((a, z) => a.ts - z.ts);
+    if (!list.length) continue;
+    const starts = fundCycles(state, f);
+    let used = 0;
+    for (const e of list) {
+      const cycle = cycleBounds(new Date(e.ts), state.settings.pay).start.getTime();
+      let held = f.moves.filter((m) => m.ts <= e.ts).reduce((t, m) => t + m.amountCents, 0);
+      for (const c of starts) if (c <= cycle) held += fundShare(state, f, new Date(c));
+      const room = Math.max(0, held - used);
       out.set(e.id, Math.max(0, e.amountCents - room));
       used += e.amountCents;
     }
@@ -316,7 +415,7 @@ export function sharedSpending(state: AppState): Expense[] {
 /** Your own spending plus your part of shared spending. */
 export const allSpending = (state: AppState): Expense[] => (state.household ? [...state.expenses, ...sharedSpending(state)] : state.expenses);
 
-export const countedCents = (e: Expense, overflow: Map<string, number>) => (e.tripId ? (overflow.get(e.id) ?? 0) : e.amountCents);
+export const countedCents = (e: Expense, overflow: Map<string, number>) => (e.tripId || e.fundId ? (overflow.get(e.id) ?? 0) : e.amountCents);
 
 /** Everything that comes out of a cycle before spending: monthly bills due in it plus saving ahead. */
 export function costIn(state: AppState, start: Date, end: Date) {

@@ -4,7 +4,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { RouteSheet } from '../components/RouteSheet';
 import { IconCircle } from '../components/ui';
-import { featuresOf, fmt, shortDate, startOfDay } from '../lib/budget';
+import { featuresOf, fmt, fundBalance, shortDate, startOfDay } from '../lib/budget';
 import { householdView } from '../lib/householdData';
 import { IconName } from '../lib/categories';
 import { fireSummary } from '../lib/fire';
@@ -26,6 +26,8 @@ export function Toolkit() {
   const base = baseline(state);
   const credit = state.tools.credit;
   const f = featuresOf(state.settings);
+  const openFunds = state.funds.filter((x) => !x.closedAt);
+  const heldFunds = openFunds.reduce((t, x) => t + Math.max(0, fundBalance(state, x).balance), 0);
   const nw = netWorth(state);
   const nextTrip = [...state.trips].filter((t) => t.end >= startOfDay(new Date()).getTime()).sort((a, z) => a.start - z.start)[0];
   const prot = protectionStatus(state);
@@ -33,6 +35,7 @@ export function Toolkit() {
   const inv = { holdings: state.portfolio.holdings.length, total: portfolioSummary(state).total };
   const subs = state.bills.filter((b) => b.kind === 'subscription');
   const tools: { href: Href; icon: IconName; title: string; status: string; id: string }[] = [
+    { id: 'funds', href: '/funds', icon: 'layers-outline', title: 'Saving ahead', status: openFunds.length ? `${openFunds.length} ${openFunds.length === 1 ? 'fund' : 'funds'} · ${money(heldFunds)} held` : 'Sinking funds for the big things' },
     { id: 'together', href: '/together', icon: 'people-outline', title: 'Budget together', status: state.household ? (householdView(state.household).partnerName ? `With ${householdView(state.household).partnerName}` : 'Waiting for your partner') : 'Share spending with a partner' },
     { id: 'trips', href: '/trips', icon: 'airplane-outline', title: 'Trips', status: nextTrip ? `${nextTrip.name} · ${shortDate(new Date(nextTrip.start))}` : 'Save up, then spend from its own budget' },
     { id: 'protect', href: '/protect', icon: 'shield-checkmark-outline', title: 'Protection checklist', status: `${prot.done} of ${prot.total} in place` },

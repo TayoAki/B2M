@@ -59,6 +59,7 @@ function RootStack() {
         <Stack.Screen name="trips" options={{ presentation: 'modal' }} />
         <Stack.Screen name="together" options={{ presentation: 'modal' }} />
         <Stack.Screen name="features" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="funds" options={{ presentation: 'modal' }} />
       </Stack.Protected>
     </Stack>
     </>
