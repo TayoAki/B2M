@@ -14,18 +14,19 @@ import { ChooseBudget, SignInForm } from '../components/SignInForm';
 import { Button, Field } from '../components/ui';
 import { WelcomeSlides } from '../components/WelcomeSlides';
 import { parseBackup, pickBackup } from '../lib/backup';
+import { joinHousehold } from '../lib/household';
 import { centsToInput, parseCents } from '../lib/budget';
 import { useStore } from '../store';
 import { colors, radius, space, type } from '../theme';
 
-type StepId = 'welcome' | 'pay' | 'number' | 'account';
+type StepId = 'welcome' | 'join' | 'pay' | 'number' | 'account';
 
 /**
  * Welcome, your pay, your number. That is all it takes; bills, savings and the rest are offered
  * on Today ("Make your number accurate"). Saving to an account is an optional last step.
  */
 export function Onboarding() {
-  const { state, updateSettings, restore } = useStore();
+  const { state, updateSettings, restore, updateHousehold } = useStore();
   const account = useAccount();
   const [restoreError, setRestoreError] = useState('');
   const { settings } = state;
@@ -35,6 +36,25 @@ export function Onboarding() {
   const [filled, setFilled] = useState(false);
   const next = () => setId('pay');
   const back = () => setId(id === 'account' ? 'number' : id === 'number' ? 'pay' : 'welcome');
+  // Opened from a partner's invite link: join first, then your own pay.
+  const invite = settings.pendingInvite;
+  const [partnerName, setPartnerName] = useState('');
+  const [joining, setJoining] = useState(false);
+  const [joinError, setJoinError] = useState('');
+  const join = async () => {
+    setJoining(true);
+    setJoinError('');
+    try {
+      const h = await joinHousehold(invite ?? '', partnerName);
+      updateHousehold(() => h);
+      updateSettings({ pendingInvite: undefined, features: { business: false, investing: false, travel: false, together: true } });
+      setId('pay');
+    } catch (e) {
+      setJoinError(e instanceof Error ? e.message : 'Could not join. Try again.');
+    } finally {
+      setJoining(false);
+    }
+  };
 
   const finish = (pulled = false) => {
     // Everyday budgeting is always on; the rest starts off, offered later on Today.
@@ -46,7 +66,7 @@ export function Onboarding() {
     setId('number');
   };
   const offerAccount = account.available && account.status !== 'signed-in';
-  const step = { welcome: 0, pay: 1, number: 2, account: 3 }[id];
+  const step = { welcome: 0, join: 0, pay: 1, number: 2, account: 3 }[id];
 
   if (id === 'welcome') {
     return (
@@ -54,6 +74,13 @@ export function Onboarding() {
         <StatusBar style="light" />
         <WelcomeSlides />
         <View style={styles.footer}>
+          {invite ? (
+            <Pressable testID="welcome-join" accessibilityRole="button" onPress={() => setId('join')} style={({ pressed }) => [styles.joinBanner, pressed && { opacity: 0.85 }]}>
+              <Ionicons name="people" size={20} color={colors.onStrong} />
+              <Text style={{ flex: 1, color: colors.onStrong, fontWeight: '700' }}>Your partner invited you. Join their shared budget</Text>
+              <Ionicons name="chevron-forward" size={18} color={colors.onStrong} />
+            </Pressable>
+          ) : null}
           <Pressable
             testID="get-started"
             accessibilityRole="button"
@@ -109,6 +136,14 @@ export function Onboarding() {
 
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           <Animated.View key={id} entering={FadeInRight.duration(220)} style={{ gap: space.lg }}>
+            {id === 'join' && (
+              <>
+                <Text style={type.title}>Join your partner</Text>
+                <Text style={styles.help}>Shared spending shows on both phones. Your own budget stays private.</Text>
+                <Field testID="join-name" label="Your first name" value={partnerName} onChangeText={setPartnerName} placeholder="Jordan" maxLength={20} autoFocus />
+                {joinError ? <Text style={{ color: colors.coral, fontWeight: '600' }}>{joinError}</Text> : null}
+              </>
+            )}
             {id === 'pay' && (
               <>
                 <Text style={type.title}>What do you take home each paycheck?</Text>
@@ -180,7 +215,9 @@ export function Onboarding() {
         </ScrollView>
 
         <View style={styles.footer}>
-          {id === 'pay' ? (
+          {id === 'join' ? (
+            <Button testID="join-go" title={joining ? 'Joining…' : 'Join, then set up my pay'} disabled={joining || !partnerName.trim()} onPress={join} />
+          ) : id === 'pay' ? (
             <Button testID="continue" title="Show my number" onPress={toNumber} disabled={parseCents(income) <= 0} />
           ) : id === 'number' ? (
             <>
@@ -260,6 +297,7 @@ const styles = StyleSheet.create({
   choiceOn: { backgroundColor: colors.strong, borderColor: colors.strong },
   choiceText: { flex: 1, fontSize: 16, fontWeight: '700', color: colors.ink },
   skip: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: space.lg },
+  joinBanner: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.lg, backgroundColor: 'rgba(255,255,255,0.12)', marginBottom: space.sm },
   secondary: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: space.md },
   footer: { paddingHorizontal: space.lg, paddingBottom: space.md, paddingTop: space.sm },
 });

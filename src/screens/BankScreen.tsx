@@ -230,6 +230,8 @@ export function BankScreen() {
 
   const all = useMemo(() => suggest(state, bank?.inbox ?? []), [state, bank]);
   const fresh = all.filter((x) => !x.logged && x.kind === 'spend');
+  // Several new purchases: one summary with Add all first; the list only when asked for.
+  const [reviewing, setReviewing] = useState(false);
   const plan = all.filter((x) => needsDecision(x) && (x.kind === 'paycheck' || x.kind === 'bill'));
 
   /** Done with these: drop them from the inbox here and on the server. */
@@ -334,7 +336,16 @@ export function BankScreen() {
         </>
       ) : (
         <>
-          {fresh.length ? (
+          {fresh.length > 1 && !reviewing ? (
+            <Card testID="bank-summary" style={{ gap: space.sm }}>
+              <Text style={type.h2}>
+                {fresh.length} purchases to add · {fmt(fresh.reduce((t, x) => t + x.txn.amountCents, 0), currency, { trim: true })}
+              </Text>
+              <Text style={type.sub}>{[...new Set(fresh.map((x) => x.txn.name))].slice(0, 3).join(', ')}{fresh.length > 3 ? ' and more' : ''}</Text>
+              <Button testID="bank-add-all" title={`Add all ${fresh.length}`} onPress={() => handle(fresh, true)} />
+              <Button testID="bank-review" title="Review one by one" variant="ghost" onPress={() => setReviewing(true)} />
+            </Card>
+          ) : fresh.length ? (
             <View style={{ gap: space.sm }}>
               <Label>From your bank · {fresh.length} to review</Label>
               <Card style={{ gap: 2, paddingVertical: 6 }}>
