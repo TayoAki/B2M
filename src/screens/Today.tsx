@@ -245,6 +245,9 @@ export function Today() {
           <Text style={type.title}>Today</Text>
         </View>
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+          <Pressable testID="open-voice" accessibilityRole="button" accessibilityLabel="Log by voice" onPress={() => router.push({ pathname: '/ask', params: { voice: '1' } })} style={styles.askBtn}>
+            <Ionicons name="mic" size={20} color={colors.ink} />
+          </Pressable>
           <Pressable testID="open-ask" accessibilityRole="button" accessibilityLabel="Ask Nia" onPress={() => router.push('/ask')} style={styles.askBtn}>
             <Ionicons name="chatbubble-ellipses" size={20} color={colors.ink} />
           </Pressable>

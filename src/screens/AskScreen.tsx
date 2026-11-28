@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Mascot } from '../components/Mascot';
+import { useVoice } from '../components/useVoice';
 import { SheetHeader } from '../components/ui';
 import { ask, SUGGESTIONS, type AskAction } from '../lib/ask';
 import { haptic } from '../lib/haptics';
@@ -16,7 +17,7 @@ const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
 /** Say what you want in plain English: Nia logs it, answers it, or opens the right tool. */
 export function AskScreen() {
-  const { q } = useLocalSearchParams<{ q?: string }>();
+  const { q, voice: voiceParam } = useLocalSearchParams<{ q?: string; voice?: string }>();
   const { state, addExpense, deleteExpense } = useStore();
   const [messages, setMessages] = useState<Message[]>([
     { id: 0, from: 'nia', text: 'Hi! Tell me what you spent, ask me anything about your money, or tell me what you want to do.' },
@@ -40,6 +41,16 @@ export function AskScreen() {
     setMessages((m) => [...m, { id: nextId.current++, from: 'me', text: t }, { id: nextId.current++, from: 'nia', text: reply.text, actions: reply.actions, expenseId }]);
     setText('');
   };
+
+  // Talk instead of typing: what you say is sent when you stop.
+  const voice = useVoice((t) => send(t, true));
+  const startedVoice = useRef(false);
+  useEffect(() => {
+    if (voiceParam !== '1' || startedVoice.current || !voice.available) return;
+    startedVoice.current = true;
+    const t = setTimeout(() => voice.start(), 300);
+    return () => clearTimeout(t);
+  }, [voiceParam, voice]);
 
   // A question from a link or Shortcut: leftover://ask?q=spent%2012%20on%20lunch
   useEffect(() => {
@@ -111,11 +122,22 @@ export function AskScreen() {
           ) : null}
         </ScrollView>
         <View style={styles.bar}>
+          {voice.available ? (
+            <Pressable
+              testID="ask-mic"
+              accessibilityRole="button"
+              accessibilityLabel={voice.listening ? 'Stop listening' : 'Speak'}
+              onPress={() => (voice.listening ? voice.stop() : voice.start())}
+              style={[styles.mic, voice.listening && styles.micOn]}
+            >
+              <Ionicons name={voice.listening ? 'stop' : 'mic'} size={20} color={voice.listening ? colors.onCoral : colors.ink} />
+            </Pressable>
+          ) : null}
           <TextInput
             testID="ask-input"
-            value={text}
+            value={voice.listening ? voice.partial : text}
             onChangeText={setText}
-            placeholder='Try "spent 12 on lunch"'
+            placeholder={voice.listening ? 'Listening… say "spent 12 on lunch"' : 'Try "spent 12 on lunch"'}
             placeholderTextColor={colors.faint}
             returnKeyType="send"
             onSubmitEditing={() => send(text)}
@@ -128,7 +150,8 @@ export function AskScreen() {
             <Ionicons name="arrow-up" size={22} color={colors.onStrong} />
           </Pressable>
         </View>
-        <Text style={styles.fine}>Understood on your phone, not by an AI service.</Text>
+        {voice.error ? <Text testID="ask-voice-error" style={[styles.fine, { color: colors.coral }]}>{voice.error}</Text> : null}
+        <Text style={styles.fine}>{voice.available ? 'Your phone turns speech into text (Apple or Google may help). ' : ''}What you say is understood on your phone, not by an AI service.</Text>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -149,6 +172,8 @@ const styles = StyleSheet.create({
   suggestionText: { fontSize: 14, fontWeight: '600', color: colors.ink },
   bar: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: space.md, paddingLeft: space.md, paddingRight: 6, borderRadius: radius.pill, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line },
   input: { flex: 1, fontSize: 16, color: colors.ink, minHeight: 52 },
+  mic: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.chip, marginLeft: -8 },
+  micOn: { backgroundColor: colors.coral },
   send: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.strong, alignItems: 'center', justifyContent: 'center' },
   fine: { ...type.sub, fontSize: 12, textAlign: 'center', paddingVertical: space.sm },
 });

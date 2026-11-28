@@ -67,6 +67,13 @@
         {
           "faceIDPermission": "Leftover uses Face ID to confirm it is you before connecting a bank."
         }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Leftover listens when you tap the mic, so you can log spending by voice.",
+          "speechRecognitionPermission": "Leftover turns what you say into text to log your spending."
+        }
       ]
     ],
     "scheme": "leftover",
