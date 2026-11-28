@@ -5,12 +5,13 @@ import os from 'node:os';
 import path from 'node:path';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fac-'));
-Object.assign(process.env, { STATE_FILE: path.join(dir, 'state.json'), MX_APP_ID: 'app', MX_APP_SECRET: 'secret', MX_BASE_URL: 'https://factory.test/v3' });
+Object.assign(process.env, { MX_GAP_MS: '0', STATE_FILE: path.join(dir, 'state.json'), MX_APP_ID: 'app', MX_APP_SECRET: 'secret', MX_BASE_URL: 'https://factory.test/v3' });
 const factory = await import('./factory.mjs');
 
 const calls = [];
 let logins = 0;
 let expireNext = false;
+let busy = 0;
 factory.useFetch(async (url, opts) => {
   const u = new URL(url);
   calls.push({ path: u.pathname, query: Object.fromEntries(u.searchParams), auth: opts.headers?.authorization, body: opts.body ? JSON.parse(opts.body) : null });
@@ -21,6 +22,7 @@ factory.useFetch(async (url, opts) => {
     logins++;
     return reply({ token: `Bearer t${logins}`, expired: 1380, isError: false, code: '1', message: 'OK' });
   }
+  if (u.pathname === '/v3/api/getBody' && busy-- > 0) return reply({ isError: true, code: '429', message: 'Repeat request' });
   if (expireNext) {
     expireNext = false;
     return reply({}, 401);
@@ -48,6 +50,9 @@ test('logs in once, sends GET values in the address, and renews an expired token
   await factory.call('GET', '/api/getBasicData');
   assert.equal(logins, 2, 'logged in again after a 401');
   await assert.rejects(factory.call('GET', '/api/getEmbroiderys'), /no embroidery/);
+  busy = 2;
+  await factory.call('GET', '/api/getBody', { styleNumberValue: 7 });
+  assert.equal(calls.filter((c) => c.path === '/v3/api/getBody').length, 3, 'waited and retried after "Repeat request"');
 });
 
 test('sync copies the catalog for the products we sell, men\'s formal only', async () => {

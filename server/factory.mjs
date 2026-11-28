@@ -43,8 +43,31 @@ async function auth() {
   return token && Date.now() < token.until ? token.value : login();
 }
 
+// The factory refuses calls that come too close together ("Repeat request", code 429), so
+// calls go one at a time with a gap, and a refused one waits and tries again.
+const GAP_MS = () => Number(process.env.MX_GAP_MS ?? 1200);
+let queue = Promise.resolve();
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
 /** One call to the factory. GETs take their values in the address; POSTs as JSON. */
-export async function call(method, api, params = {}, retried = false) {
+export function call(method, api, params = {}) {
+  const run = queue.then(async () => {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await callOnce(method, api, params);
+      } catch (e) {
+        if (String(e.code) !== '429' || attempt >= 4) throw e;
+        await wait(GAP_MS() * 2 ** (attempt + 1));
+      } finally {
+        await wait(GAP_MS());
+      }
+    }
+  });
+  queue = run.catch(() => {});
+  return run;
+}
+
+async function callOnce(method, api, params = {}, retried = false) {
   const qs = method === 'GET' && Object.keys(params).length ? `?${new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null).map(([k, v]) => [k, String(v)]))}` : '';
   const res = await fetchImpl(`${BASE()}${api}${qs}`, {
     method,
@@ -54,7 +77,7 @@ export async function call(method, api, params = {}, retried = false) {
   });
   if (res.status === 401 && !retried) {
     token = null;
-    return call(method, api, params, true);
+    return callOnce(method, api, params, true);
   }
   const d = await res.json().catch(() => null);
   // The guide flips the meaning of isError in places; code "1" is the reliable success signal.
