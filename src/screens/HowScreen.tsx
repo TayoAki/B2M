@@ -52,7 +52,7 @@ export function HowScreen() {
               little. Spend more and the following days go down a little.
             </Text>
             <Text style={styles.para}>
-              Leftover is a planning aid. It does not connect to your bank and it does not provide financial advice.
+              Leftover is a planning aid, not financial advice. Connecting a bank is optional and read only: Leftover can never move money.
             </Text>
     </RouteSheet>
   );

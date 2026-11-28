@@ -3,7 +3,7 @@
 A budgeting app that does one thing: it tells you what you can spend **today** and still make it to payday.
 Logging a purchase is plus button, amount, done.
 
-- No bank login, no account, no paywall, no ads, no analytics
+- No paywall, no ads, no analytics. An account and a bank connection are optional
 - All data is stored on the device (AsyncStorage)
 - Built with Expo (SDK 58), Expo Router and React Native, TypeScript
 - Nia, the mascot, reacts to how the day is going (`src/components/Mascot.tsx`)
