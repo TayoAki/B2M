@@ -45,7 +45,8 @@ export const privacy: Section[] = [
       'If you turn notifications on, your phone gives us a push token (an address for sending notifications, not your phone number). Our server keeps it with a random ID for this install of the app and the kinds of message you chose: order updates, reminders, and new arrivals and offers. Offers are only sent if you switch them on, and you can switch any of them off in Settings at any time.',
       'If you opt in to new arrivals and offers, we choose which ones to send you using your jacket size from the app, the store you picked, whether you have scanned, how recently you used the app, and what you have bought in the app or on our website. We count when an offer is opened, so we can send fewer that nobody wants.',
       'If you ask to be told when a size is back in stock, we keep that request until it is back, then send one notification and delete it.',
-      'Reminders, such as re-measuring every six months, are scheduled on your phone and do not use our server.',
+      'Reminders, such as re-measuring every six months, are scheduled on your phone and do not use our server. Fitting reminders (the day before and two hours before) are sent by our server.',
+      'Our server keeps a copy of the last 50 notifications sent to this install, so you can read them again under Notifications. Deleting your data removes them.',
       'Notifications are delivered through Expo and Apple or Google, who see only the message being sent.',
     ],
   },
@@ -54,6 +55,14 @@ export const privacy: Section[] = [
     body: [
       'The shop shows Nyoni Couture products and stock from our Square account. When you buy, you pay on Square’s secure checkout page; we never see your card details. Square’s privacy policy covers the information you give at checkout.',
       'Our server records which orders were placed from this install of the app, so it can show them under My orders and send updates. When an order is paid, Square tells us which Square customer paid, and we remember that link so invoices from Nyoni Couture can reach the same phone.',
+      'Your bag and saved items are kept on your phone. If you sign in, saved items are also backed up to your account.',
+    ],
+  },
+  {
+    title: 'Fittings',
+    body: [
+      'When you book a fitting, the name, email, phone number and note you enter go to Nyoni Couture’s booking system, run by Square, which creates or updates your customer record and emails your confirmation. Our server keeps the booking’s time, store, service and status with this install’s ID, so it can show your fittings and send reminders and changes.',
+      'Deleting your data removes the booking links from our server. The appointment itself stays in Nyoni Couture’s calendar until you or the store cancel it.',
     ],
   },
   {

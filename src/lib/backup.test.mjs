@@ -37,5 +37,11 @@ test('designs from both sides are kept, the newer edit wins, and local photos su
   const a = m.designs.find((d) => d.id === 'a');
   assert.equal(a.name, 'renamed');
   assert.equal(a.photo, 'p');
-  assert.equal(mergeBackup(local, null), local);
+  assert.deepEqual(mergeBackup(local, null), { ...local, saved: [] });
+});
+
+test('saved items from both phones are kept', () => {
+  const local = { units: 'imperial', profile: profile(5, 100), designs: [], saved: ['A', 'B'] };
+  const remote = makeBackup('imperial', profile(1, 100), [], ['B', 'C']);
+  assert.deepEqual(mergeBackup(local, remote).saved, ['A', 'B', 'C']);
 });

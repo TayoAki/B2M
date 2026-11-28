@@ -25,7 +25,18 @@ type State = {
   account: Account | null;
   /** The customer's usual Nyoni Couture store (Square location id), for pickup and local news. */
   preferredStore: string | null;
+  /** Items in the bag, waiting for one checkout. */
+  bag: BagLine[];
+  /** Product ids the customer saved for later. */
+  saved: string[];
+  /** When the inbox was last opened, for the unread dot. */
+  inboxReadAt: string | null;
+  /** Name and contact details for fitting bookings, remembered for next time. */
+  contact: Contact;
 };
+
+export type BagLine = { variationId: string; itemId: string; quantity: number };
+export type Contact = { givenName: string; familyName: string; email: string; phone: string };
 
 const initial: State = {
   onboarded: false,
@@ -46,6 +57,10 @@ const initial: State = {
   notifyAsked: false,
   account: null,
   preferredStore: null,
+  bag: [],
+  saved: [],
+  inboxReadAt: null,
+  contact: { givenName: '', familyName: '', email: '', phone: '' },
 };
 
 type Store = State & {
@@ -57,8 +72,14 @@ type Store = State & {
   setNotify: (prefs: NotifyPrefs, asked?: boolean) => void;
   setAccount: (account: Account | null) => void;
   setPreferredStore: (id: string | null) => void;
+  addToBag: (line: Omit<BagLine, 'quantity'>) => void;
+  setBagQuantity: (variationId: string, quantity: number) => void;
+  clearBag: () => void;
+  toggleSaved: (itemId: string) => void;
+  markInboxRead: () => void;
+  setContact: (c: Contact) => void;
   /** Replaces sizes, units and designs with a merged set from the account backup. */
-  applySynced: (synced: { units: Units; profile: Profile; designs: SuitDesign[] }) => void;
+  applySynced: (synced: { units: Units; profile: Profile; designs: SuitDesign[]; saved?: string[] }) => void;
   saveDesign: (d: SuitDesign) => void;
   deleteDesign: (id: string) => void;
   eraseEverything: () => Promise<void>;
@@ -75,7 +96,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       .then((raw) => {
         if (raw) {
           const saved = JSON.parse(raw) as Partial<State>;
-          setState({ ...initial, ...saved, profile: { ...initial.profile, ...saved.profile } });
+          setState({ ...initial, ...saved, profile: { ...initial.profile, ...saved.profile }, contact: { ...initial.contact, ...saved.contact } });
         }
       })
       .catch(() => {})
@@ -115,8 +136,32 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
   const setAccount = useCallback((account: Account | null) => setState((s) => ({ ...s, account })), []);
   const setPreferredStore = useCallback((preferredStore: string | null) => setState((s) => ({ ...s, preferredStore })), []);
+  const addToBag = useCallback(
+    (line: Omit<BagLine, 'quantity'>) =>
+      setState((s) => {
+        const have = s.bag.find((l) => l.variationId === line.variationId);
+        if (have) return { ...s, bag: s.bag.map((l) => (l === have ? { ...l, quantity: Math.min(3, l.quantity + 1) } : l)) };
+        return { ...s, bag: [...s.bag, { ...line, quantity: 1 }].slice(-10) };
+      }),
+    [],
+  );
+  const setBagQuantity = useCallback(
+    (variationId: string, quantity: number) =>
+      setState((s) => ({
+        ...s,
+        bag: quantity < 1 ? s.bag.filter((l) => l.variationId !== variationId) : s.bag.map((l) => (l.variationId === variationId ? { ...l, quantity: Math.min(3, quantity) } : l)),
+      })),
+    [],
+  );
+  const clearBag = useCallback(() => setState((s) => ({ ...s, bag: [] })), []);
+  const toggleSaved = useCallback(
+    (itemId: string) => setState((s) => ({ ...s, saved: s.saved.includes(itemId) ? s.saved.filter((x) => x !== itemId) : [itemId, ...s.saved].slice(0, 200) })),
+    [],
+  );
+  const markInboxRead = useCallback(() => setState((s) => ({ ...s, inboxReadAt: new Date().toISOString() })), []);
+  const setContact = useCallback((contact: Contact) => setState((s) => ({ ...s, contact })), []);
   const applySynced = useCallback(
-    (synced: { units: Units; profile: Profile; designs: SuitDesign[] }) =>
+    (synced: { units: Units; profile: Profile; designs: SuitDesign[]; saved?: string[] }) =>
       setState((s) => ({ ...s, ...synced, onboarded: s.onboarded || !!synced.profile.measurements })),
     [],
   );
@@ -141,8 +186,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [state.designs]);
 
   const value = useMemo(
-    () => ({ ...state, ready, setUnits, setBasics, setMeasurements, setTailorCode, setNotify, setAccount, setPreferredStore, applySynced, saveDesign, deleteDesign, eraseEverything }),
-    [state, ready, setUnits, setBasics, setMeasurements, setTailorCode, setNotify, setAccount, setPreferredStore, applySynced, saveDesign, deleteDesign, eraseEverything],
+    () => ({ ...state, ready, setUnits, setBasics, setMeasurements, setTailorCode, setNotify, setAccount, setPreferredStore, addToBag, setBagQuantity, clearBag, toggleSaved, markInboxRead, setContact, applySynced, saveDesign, deleteDesign, eraseEverything }),
+    [state, ready, setUnits, setBasics, setMeasurements, setTailorCode, setNotify, setAccount, setPreferredStore, addToBag, setBagQuantity, clearBag, toggleSaved, markInboxRead, setContact, applySynced, saveDesign, deleteDesign, eraseEverything],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

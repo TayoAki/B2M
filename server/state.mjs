@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const FILE = () => process.env.STATE_FILE || '/data/app-state.json';
-const EMPTY = () => ({ devices: {}, orders: {}, seenEvents: [], accounts: {}, identities: {}, sessions: {}, segments: {}, campaigns: {}, watches: {}, wooOrders: {} });
+const EMPTY = () => ({ devices: {}, orders: {}, seenEvents: [], accounts: {}, identities: {}, sessions: {}, segments: {}, campaigns: {}, watches: {}, wooOrders: {}, bookings: {}, inbox: {} });
 let state = load();
 let timer = null;
 
@@ -56,6 +56,8 @@ export function removeDevice(id) {
   for (const [oid, o] of Object.entries(state.orders)) if (o.installId === id) delete state.orders[oid];
   for (const [k, w] of Object.entries(state.watches)) if (w.installId === id) delete state.watches[k];
   for (const c of Object.values(state.campaigns)) c.opened = c.opened.filter((x) => x !== id);
+  for (const [bid, b] of Object.entries(state.bookings)) if (b.installId === id) delete state.bookings[bid];
+  delete state.inbox[id];
   persist();
 }
 
@@ -156,6 +158,7 @@ export function removeAccount(accountId) {
   for (const [k, v] of Object.entries(state.sessions)) if (v.accountId === accountId) delete state.sessions[k];
   for (const d of Object.values(state.devices)) if (d.accountId === accountId) delete d.accountId;
   for (const o of Object.values(state.orders)) if (o.accountId === accountId) delete o.accountId;
+  for (const b of Object.values(state.bookings)) if (b.accountId === accountId) delete b.accountId;
   persist();
 }
 
@@ -215,3 +218,31 @@ export function wooFirstTime(orderId, status) {
   persist();
   return true;
 }
+
+// --- Fittings and the notifications inbox ---------------------------------------------------
+
+export function saveBooking(id, fields) {
+  state.bookings[id] = { notified: [], createdAt: new Date().toISOString(), ...state.bookings[id], ...fields };
+  persist();
+  return state.bookings[id];
+}
+export const getBooking = (id) => state.bookings[id] ?? null;
+export const allBookings = () => Object.entries(state.bookings).map(([id, b]) => ({ id, ...b }));
+/** The phone that booked, plus any phone signed in to the same account. */
+export const devicesForBooking = (b) => allDevices().filter((d) => d.id === b.installId || (b.accountId && d.accountId === b.accountId));
+export const bookingsFor = (installId, accountId = null) =>
+  Object.entries(state.bookings)
+    .filter(([, b]) => b.installId === installId || (accountId && b.accountId === accountId))
+    .map(([id, b]) => ({ id, ...b }))
+    .sort((a, b) => (a.startAt < b.startAt ? -1 : 1));
+
+const INBOX_MAX = 50;
+/** Keeps a copy of what was sent to a phone, newest first, for the in-app inbox. */
+export function addToInbox(installId, { title, body, url, kind }) {
+  if (!installId) return;
+  const list = state.inbox[installId] || [];
+  list.unshift({ id: Math.random().toString(36).slice(2, 10), at: new Date().toISOString(), title, body, url: url || null, kind });
+  state.inbox[installId] = list.slice(0, INBOX_MAX);
+  persist();
+}
+export const inboxFor = (installId) => state.inbox[installId] || [];

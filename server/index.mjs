@@ -6,7 +6,7 @@
 //   POST /v1/render                AI photo of a suit design
 //   POST /v1/calibration           tailor check (tailor code)        GET /v1/calibration/export (token)
 //   GET  /v1/shop/catalog          what's for sale, with stock per store
-//   POST /v1/shop/checkout         Square checkout link for one item
+//   POST /v1/shop/checkout         Square checkout link for one item or a bag
 //   GET  /v1/shop/orders           orders placed from this phone     GET /v1/shop/thanks (after paying)
 //   POST /v1/devices               register a phone for notifications DELETE /v1/devices
 //   POST /v1/square/events         Square events forwarded by the WordPress plugin (signed)
@@ -15,6 +15,9 @@
 //   POST /v1/auth/apple            Sign in with Apple                POST /v1/auth/sign-out
 //   GET  /v1/account               the signed-in account and its backup
 //   POST /v1/account/profile       save the backup (measurements, designs) DELETE /v1/account
+//   GET  /v1/bookings/options      fitting services and stores       POST /v1/bookings/availability
+//   POST /v1/bookings              book a fitting in Square          GET /v1/bookings, POST /v1/bookings/cancel
+//   GET  /v1/inbox                 notifications sent to this phone
 import crypto from 'node:crypto';
 import http from 'node:http';
 import { scan, scanConfigured } from './scan.mjs';
@@ -25,7 +28,7 @@ import { checkPhoto } from './check.mjs';
 import * as square from './square.mjs';
 import * as db from './state.mjs';
 import fs from 'node:fs';
-import { checkBackInStock, handleSquareEvent, handleWooEvent, notify, ordersForInstall } from './notify.mjs';
+import { checkBackInStock, remindFittings, handleSquareEvent, handleWooEvent, notify, ordersForInstall } from './notify.mjs';
 import * as segments from './segments.mjs';
 import { isExpoToken } from './push.mjs';
 import * as auth from './auth.mjs';
@@ -55,6 +58,12 @@ const LIMITS = {
   'POST /v1/push/opened': 240,
   'POST /v1/shop/watch': 120,
   'GET /v1/shop/watches': 240,
+  'GET /v1/bookings/options': 600,
+  'POST /v1/bookings/availability': 240,
+  'POST /v1/bookings': 20,
+  'GET /v1/bookings': 240,
+  'POST /v1/bookings/cancel': 20,
+  'GET /v1/inbox': 240,
 };
 
 const hits = new Map();
@@ -144,6 +153,20 @@ async function sendCampaign({ title, body, url, filter, segmentName }) {
   return { campaignId: campaign.id, sent: result.sent, failed: result.failed };
 }
 
+function bookingView(x, id, loc, allowCancel) {
+  const cancelled = /CANCELLED|DECLINED|NO_SHOW/.test(x.status || '');
+  return {
+    id,
+    startAt: x.startAt,
+    minutes: x.minutes,
+    serviceName: x.serviceName,
+    staffName: x.staffName,
+    store: loc ? { id: loc.id, name: loc.name, address: loc.address, timezone: loc.timezone } : null,
+    status: cancelled ? 'cancelled' : x.status === 'PENDING' ? 'pending' : 'confirmed',
+    canCancel: !!allowCancel && !cancelled && Date.parse(x.startAt) > Date.now(),
+  };
+}
+
 function cleanMessage(input) {
   const title = String(input.title || '').trim().slice(0, 60);
   const body = String(input.body || '').trim().slice(0, 180);
@@ -229,32 +252,56 @@ const routes = {
 
   'POST /v1/shop/checkout': async (req, input) => {
     if (!square.squareConfigured()) return [503, { ok: false, reason: 'shop_off' }];
-    const { installId, variationId, locationId } = input;
+    const { installId, locationId } = input;
     const delivery = input.delivery === true;
-    const quantity = Math.max(1, Math.min(3, Math.floor(Number(input.quantity) || 1)));
-    if (!isInstallId(installId) || typeof variationId !== 'string') return [400, { ok: false, reason: 'bad_request' }];
-    const shop = await square.shop();
-    const item = shop.items.find((i) => i.variations.some((v) => v.id === variationId));
-    const v = item?.variations.find((x) => x.id === variationId);
-    if (!item || !v) return [404, { ok: false, reason: 'not_found' }];
-    let loc;
-    if (delivery) {
-      // Ship from the store with the most of it in stock (or the first store that sells it).
-      const best = Object.entries(v.stock).sort((a, b) => b[1] - a[1])[0]?.[0];
-      loc = shop.locations.find((l) => l.id === (best || process.env.SHIP_FROM_LOCATION || item.soldAt[0]));
-    } else {
-      loc = shop.locations.find((l) => l.id === locationId && item.soldAt.includes(l.id));
+    // One item (variationId) or a bag of up to 10 lines, each 1 to 3 of a size.
+    const raw = Array.isArray(input.lines) ? input.lines : [{ variationId: input.variationId, quantity: input.quantity }];
+    const lines = [];
+    for (const l of raw.slice(0, 10)) {
+      if (typeof l?.variationId !== 'string') continue;
+      const quantity = Math.max(1, Math.min(3, Math.floor(Number(l.quantity) || 1)));
+      const same = lines.find((x) => x.variationId === l.variationId);
+      if (same) same.quantity = Math.min(3, same.quantity + quantity);
+      else lines.push({ variationId: l.variationId, quantity });
     }
-    if (!loc) return [400, { ok: false, reason: 'bad_store' }];
-    const have = v.tracked ? (delivery ? Object.values(v.stock).reduce((a, b) => a + b, 0) : v.stock[loc.id] || 0) : 99;
-    if (have < quantity) return [409, { ok: false, reason: 'out_of_stock' }];
+    if (!isInstallId(installId) || !lines.length) return [400, { ok: false, reason: 'bad_request' }];
+    const shop = await square.shop();
+    for (const l of lines) {
+      l.item = shop.items.find((i) => i.variations.some((v) => v.id === l.variationId));
+      l.v = l.item?.variations.find((x) => x.id === l.variationId);
+      if (!l.v) return [404, { ok: false, reason: 'not_found', variationIds: [l.variationId] }];
+    }
+    const has = (l, locId) => l.item.soldAt.includes(locId) && (!l.v.tracked || (l.v.stock[locId] || 0) >= l.quantity);
+    const short = (locId) => lines.filter((l) => !has(l, locId)).map((l) => l.variationId);
+    let loc;
+    let shipFrom = '';
+    if (delivery) {
+      // Every piece must be in stock somewhere. The order goes to the store that has the most of
+      // the bag; the note tells staff where any other piece is, so they can send it on.
+      const missing = lines.filter((l) => l.v.tracked && Object.values(l.v.stock).reduce((a, b) => a + b, 0) < l.quantity).map((l) => l.variationId);
+      if (missing.length) return [409, { ok: false, reason: 'out_of_stock', variationIds: missing }];
+      const covered = (id) => lines.filter((l) => has(l, id)).length;
+      const score = (id) => lines.reduce((a, l) => a + (l.v.stock[id] || 0), 0);
+      loc = [...shop.locations].sort((a, b) => covered(b.id) - covered(a.id) || score(b.id) - score(a.id))[0];
+      if (!loc) return [400, { ok: false, reason: 'bad_store' }];
+      const elsewhere = lines.filter((l) => !has(l, loc.id)).map((l) => {
+        const best = Object.entries(l.v.stock).sort((a, b) => b[1] - a[1])[0]?.[0];
+        return `${l.item.name} (${l.v.name}) is at ${shop.locations.find((x) => x.id === best)?.name || 'another store'}`;
+      });
+      if (elsewhere.length) shipFrom = ` Not all at ${loc.name}: ${elsewhere.join('; ')}.`;
+    } else {
+      loc = shop.locations.find((x) => x.id === locationId);
+      if (!loc || lines.some((l) => !l.item.soldAt.includes(loc.id))) return [400, { ok: false, reason: 'bad_store' }];
+      const missing = short(loc.id);
+      if (missing.length) return [409, { ok: false, reason: 'out_of_stock', variationIds: missing }];
+    }
 
     if (!db.getDevice(installId)) db.upsertDevice(installId, { token: null, prefs: { reminders: false, orders: false, offers: false } });
     const account = auth.accountFromRequest(req);
-    const note = `Ordered in the Nyoni Couture app. ${delivery ? 'Ship to the customer.' : `Pickup at ${loc.name}.`} Size: ${v.name}.`;
+    const what = lines.map((l) => `${l.quantity > 1 ? `${l.quantity} × ` : ''}${l.item.name} (${l.v.name})`).join('; ');
+    const note = `Ordered in the Nyoni Couture app. ${delivery ? 'Ship to the customer.' : `Pickup at ${loc.name}.`} ${what}.${shipFrom}`;
     const link = await square.createCheckout({
-      variationId,
-      quantity,
+      lines: lines.map((l) => ({ variationId: l.variationId, quantity: l.quantity })),
       locationId: loc.id,
       delivery,
       redirectUrl: `${PUBLIC_URL()}/v1/shop/thanks`,
@@ -262,34 +309,179 @@ const routes = {
       idempotencyKey: crypto.randomUUID(),
       buyerEmail: account?.email,
     });
+    const first = lines[0];
+    const count = lines.reduce((a, l) => a + l.quantity, 0);
     db.addOrder(link.orderId, {
       installId,
-      variationId,
-      itemName: item.name,
-      variationName: v.name,
-      price: v.price * quantity,
-      image: item.images[0] || null,
+      variationId: first.variationId,
+      itemName: lines.length > 1 ? `${first.item.name} and ${count - first.quantity} more` : first.item.name,
+      variationName: lines.length > 1 ? `${count} items` : first.v.name,
+      price: lines.reduce((a, l) => a + l.v.price * l.quantity, 0),
+      image: first.item.images[0] || null,
       locationId: loc.id,
       locationName: loc.name,
       delivery,
       checkoutUrl: link.url,
       accountId: account?.id ?? null,
-      category: item.category,
+      category: first.item.category,
+      categories: [...new Set(lines.map((l) => l.item.category))],
+      lines: lines.map((l) => ({ variationId: l.variationId, quantity: l.quantity, itemName: l.item.name, variationName: l.v.name, price: l.v.price })),
     });
-    log('checkout', delivery ? 'delivery' : 'pickup');
+    log('checkout', delivery ? 'delivery' : 'pickup', `${lines.length} line(s)`);
     return [200, { ok: true, url: link.url, orderId: link.orderId }];
-  },
-
-  'GET /v1/bookings/setup': async () => {
-    if (!square.squareConfigured()) return [503, { ok: false, reason: 'shop_off' }];
-    const b = await square.bookingSetup();
-    return [200, { ok: true, enabled: b.enabled, locations: b.locations.length, services: b.services.map((x) => ({ name: x.name, minutes: x.minutes, teamMembers: x.teamMembers })), teamMembers: b.teamMembers, reason: b.reason }];
   },
 
   'GET /v1/shop/orders': async (req) => {
     const installId = req.headers['x-install-id'];
     if (!isInstallId(installId)) return [400, { ok: false, reason: 'bad_request' }];
     return [200, { ok: true, orders: await ordersForInstall(installId, auth.accountFromRequest(req)?.id) }];
+  },
+
+  // ---- Fittings (Square Appointments) ----
+  'GET /v1/bookings/options': async () => {
+    if (!square.squareConfigured()) return [503, { ok: false, reason: 'shop_off' }];
+    const [b, locs] = await Promise.all([square.bookingSetup(), square.locations()]);
+    if (!b.enabled || !b.services.length) return [200, { ok: true, enabled: false, services: [], stores: [] }];
+    const stores = locs.filter((l) => b.locations.includes(l.id)).map((l) => ({ ...l, bookingSite: b.bookingSites?.[l.id] || null }));
+    const services = b.services
+      .filter((x) => x.teamMembers > 0)
+      .map(({ id, name, description, minutes, price, locations }) => ({ id, name, description, minutes, price, deposit: /deposit/i.test(description), stores: locations ? stores.filter((l) => locations.includes(l.id)).map((l) => l.id) : stores.map((l) => l.id) }));
+    return [200, { ok: true, enabled: true, services, stores, allowCancel: !!b.allowCancel, cancellationPolicy: b.settings?.cancellation_policy_text || null }];
+  },
+
+  'POST /v1/bookings/availability': async (req, input) => {
+    if (!square.squareConfigured()) return [503, { ok: false, reason: 'shop_off' }];
+    const { serviceId, locationId } = input;
+    if (typeof serviceId !== 'string' || typeof locationId !== 'string') return [400, { ok: false, reason: 'bad_request' }];
+    const b = await square.bookingSetup();
+    if (!b.services.some((x) => x.id === serviceId) || !b.locations.includes(locationId)) return [404, { ok: false, reason: 'not_found' }];
+    // Square answers a long search with a thin sample of times, so ask for two days at a time.
+    const earliest = Date.now() + 30 * 60e3;
+    const [all, locs] = await Promise.all([square.openTimes({ serviceId, locationId, days: 14 }), square.locations()]);
+    const found = all.filter((a) => Date.parse(a.startAt) >= earliest);
+    const loc = locs.find((l) => l.id === locationId);
+    const seen = new Set();
+    const slots = [];
+    for (const a of found) {
+      if (seen.has(a.startAt)) continue;
+      if (!square.withinHours(loc, a.startAt, a.segments[0]?.duration_minutes)) continue;
+      seen.add(a.startAt);
+      const seg = a.segments[0] || {};
+      slots.push({ startAt: a.startAt, teamMemberId: seg.team_member_id || null, staffName: b.team?.[seg.team_member_id] || null });
+    }
+    return [200, { ok: true, slots: slots.slice(0, 400) }];
+  },
+
+  'POST /v1/bookings': async (req, input) => {
+    if (!square.squareConfigured()) return [503, { ok: false, reason: 'shop_off' }];
+    const { installId, serviceId, locationId, startAt, teamMemberId } = input;
+    const account = auth.accountFromRequest(req);
+    const email = String(account?.email || input.email || '').trim().toLowerCase();
+    const givenName = String(input.givenName || '').trim().slice(0, 60);
+    const familyName = String(input.familyName || '').trim().slice(0, 60);
+    let phone = String(input.phone || '').replace(/[^\d+]/g, '').slice(0, 16);
+    if (/^\d{10}$/.test(phone)) phone = `+1${phone}`; // US number without the country code
+    else if (/^1\d{10}$/.test(phone)) phone = `+${phone}`;
+    const note = String(input.note || '').trim().slice(0, 400);
+    if (!isInstallId(installId) || typeof serviceId !== 'string' || typeof locationId !== 'string' || !Date.parse(startAt)) return [400, { ok: false, reason: 'bad_request' }];
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !givenName) return [400, { ok: false, reason: 'need_contact' }];
+    const b = await square.bookingSetup();
+    const service = b.services.find((x) => x.id === serviceId);
+    if (!service || !b.locations.includes(locationId)) return [404, { ok: false, reason: 'not_found' }];
+    // Bookings made through the API can't take a card, so deposit services are booked on Square's page.
+    if (/deposit/i.test(service.description)) return [409, { ok: false, reason: 'book_online', bookingSite: b.bookingSites?.[locationId] || null }];
+    // Square checks the time is still free when the booking is made.
+    const t = Date.parse(startAt);
+    const locs = await square.locations();
+    const loc = locs.find((l) => l.id === locationId);
+    if (t < Date.now() || t > Date.now() + 31 * 864e5 || !square.withinHours(loc, startAt, service.minutes)) return [409, { ok: false, reason: 'slot_taken' }];
+    if (typeof teamMemberId !== 'string' || !b.team?.[teamMemberId]) return [400, { ok: false, reason: 'bad_request' }];
+    const slot = {
+      startAt: new Date(t).toISOString(),
+      segments: [{ duration_minutes: service.minutes, service_variation_id: service.id, service_variation_version: service.version, team_member_id: teamMemberId }],
+    };
+    let customerId, booking;
+    try {
+      customerId = await square.findOrCreateCustomer({ email, givenName, familyName, phone });
+      booking = await square.createBooking({
+        startAt: slot.startAt,
+        locationId,
+        customerId,
+        note: ['Booked in the Nyoni Couture app.', note].filter(Boolean).join(' '),
+        segments: slot.segments,
+        idempotencyKey: crypto.randomUUID(),
+      });
+    } catch (e) {
+      log('booking failed', e.message);
+      // Without Appointments Plus, Square may refuse bookings made through the API: send them to the booking page.
+      const site = b.bookingSites?.[locationId] || null;
+      if (e.status === 403 || e.status === 401) return [503, { ok: false, reason: 'book_online', bookingSite: site }];
+      if (e.status === 409 || e.status === 400) return [409, { ok: false, reason: 'slot_taken' }];
+      return [502, { ok: false, reason: 'failed', bookingSite: site }];
+    }
+    if (!db.getDevice(installId)) db.upsertDevice(installId, { token: null, prefs: { reminders: false, orders: false, offers: false } });
+    db.linkCustomer(installId, customerId);
+    const seg = slot.segments[0] || {};
+    db.saveBooking(booking.id, {
+      installId,
+      accountId: account?.id ?? null,
+      customerId,
+      startAt: booking.start_at,
+      locationId,
+      serviceName: service.name,
+      minutes: seg.duration_minutes || service.minutes,
+      staffName: b.team?.[seg.team_member_id] || null,
+      status: booking.status,
+      version: booking.version,
+      source: 'app',
+    });
+    log('booking', service.name);
+    return [200, { ok: true, booking: bookingView(db.getBooking(booking.id), booking.id, loc, b.allowCancel) }];
+  },
+
+  'GET /v1/bookings': async (req) => {
+    const installId = req.headers['x-install-id'];
+    if (!isInstallId(installId)) return [400, { ok: false, reason: 'bad_request' }];
+    const mine = db.bookingsFor(installId, auth.accountFromRequest(req)?.id);
+    const [locs, b] = square.squareConfigured() ? await Promise.all([square.locations().catch(() => []), square.bookingSetup().catch(() => ({}))]) : [[], {}];
+    // Refresh upcoming ones, in case staff moved them and the event was missed.
+    await Promise.all(
+      mine.filter((x) => Date.parse(x.startAt) > Date.now() - 864e5).slice(0, 10).map(async (x) => {
+        try {
+          const live = await square.getBooking(x.id);
+          if (live) {
+            db.saveBooking(x.id, { status: live.status, version: live.version, startAt: live.start_at });
+            Object.assign(x, { status: live.status, version: live.version, startAt: live.start_at });
+          }
+        } catch {}
+      }),
+    );
+    return [200, { ok: true, bookings: mine.map((x) => bookingView(x, x.id, locs.find((l) => l.id === x.locationId), b.allowCancel)) }];
+  },
+
+  'POST /v1/bookings/cancel': async (req, input) => {
+    const { installId, bookingId } = input;
+    if (!isInstallId(installId) || typeof bookingId !== 'string') return [400, { ok: false, reason: 'bad_request' }];
+    const mine = db.getBooking(bookingId);
+    const accountId = auth.accountFromRequest(req)?.id;
+    if (!mine || (mine.installId !== installId && !(accountId && mine.accountId === accountId))) return [404, { ok: false, reason: 'not_found' }];
+    const b = await square.bookingSetup();
+    if (!b.allowCancel) return [403, { ok: false, reason: 'call_store' }];
+    try {
+      const live = await square.getBooking(bookingId);
+      const done = await square.cancelBooking(bookingId, live.version);
+      db.saveBooking(bookingId, { status: done.status, version: done.version, cancelledInApp: true });
+    } catch (e) {
+      log('cancel failed', e.message);
+      return [502, { ok: false, reason: 'call_store' }];
+    }
+    return [200, { ok: true }];
+  },
+
+  'GET /v1/inbox': async (req) => {
+    const installId = req.headers['x-install-id'];
+    if (!isInstallId(installId)) return [400, { ok: false, reason: 'bad_request' }];
+    return [200, { ok: true, messages: db.inboxFor(installId) }];
   },
 
   'GET /v1/shop/thanks': async (req, res) => {
@@ -528,7 +720,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         .shop()
         .then((shop) => checkBackInStock(shop))
         .then((told) => told.length && log('back in stock', `told=${told.length}`))
-        .catch((e) => console.error('shop warm-up failed', e?.message));
+        .catch((e) => console.error('shop warm-up failed', e?.message))
+        .then(() => remindFittings())
+        .then((r) => r?.length && log('fitting reminders', `sent=${r.length}`))
+        .catch((e) => console.error('fitting reminders failed', e?.message));
     warm();
     setInterval(warm, 90_000).unref();
   }

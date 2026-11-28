@@ -8,12 +8,12 @@ import { useStore } from '../lib/store';
  * sizes or designs change.
  */
 export function AccountSync() {
-  const { ready, account, setAccount, applySynced, units, profile, designs } = useStore();
+  const { ready, account, setAccount, applySynced, units, profile, designs, saved } = useStore();
   const checked = useRef(false);
-  const latest = useRef({ units, profile, designs });
+  const latest = useRef({ units, profile, designs, saved });
   useEffect(() => {
-    latest.current = { units, profile, designs };
-  }, [units, profile, designs]);
+    latest.current = { units, profile, designs, saved };
+  }, [units, profile, designs, saved]);
 
   useEffect(() => {
     if (!ready || checked.current) return;
@@ -24,17 +24,17 @@ export function AccountSync() {
       setAccount(r.account);
       const merged = mergeBackup(latest.current, r.backup);
       applySynced(merged);
-      uploadBackup(makeBackup(merged.units, merged.profile, merged.designs));
+      uploadBackup(makeBackup(merged.units, merged.profile, merged.designs, merged.saved));
     });
   }, [ready, setAccount, applySynced]);
 
   const signedIn = !!account;
-  const key = JSON.stringify(makeBackup(units, profile, designs));
+  const key = JSON.stringify(makeBackup(units, profile, designs, saved));
   useEffect(() => {
     if (!ready || !signedIn) return;
     const t = setTimeout(() => {
-      const { units: u, profile: p, designs: d } = latest.current;
-      uploadBackup(makeBackup(u, p, d));
+      const { units: u, profile: p, designs: d, saved: sv } = latest.current;
+      uploadBackup(makeBackup(u, p, d, sv));
     }, 3000);
     return () => clearTimeout(t);
   }, [ready, signedIn, key]);

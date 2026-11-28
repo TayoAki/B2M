@@ -15,6 +15,9 @@ export function usePush(f) {
 
 /** Sends to the given phones, honouring each phone's choices for this kind of message. */
 export async function notify(devices, kind, { title, body, data }) {
+  // The in-app inbox keeps order and fitting updates for everyone involved, offers only for
+  // people who opted in to them.
+  for (const d of devices) if (kind !== 'offers' || d.prefs?.offers) db.addToInbox(d.id, { title, body, url: data?.url, kind });
   const to = devices.filter((d) => d.token && d.prefs?.[kind]);
   if (!to.length) return { sent: 0, failed: 0 };
   return pushImpl(
@@ -114,9 +117,103 @@ export async function handleSquareEvent(event) {
       await notify(devices, 'orders', { ...message, data: inv.public_url ? { link: inv.public_url } : {} });
       return event.type;
     }
+    case 'booking.created':
+    case 'booking.updated':
+      return handleBookingEvent(obj.booking, event.type);
     default:
       return 'ignored';
   }
+}
+
+// --- Fittings -------------------------------------------------------------------------------
+
+export const whenText = (iso, tz) => {
+  const d = new Date(iso);
+  const opts = { timeZone: tz || 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' };
+  try {
+    return new Intl.DateTimeFormat('en-US', opts).format(d);
+  } catch {
+    return new Intl.DateTimeFormat('en-US', { ...opts, timeZone: 'America/New_York' }).format(d);
+  }
+};
+
+const CANCELLED = ['CANCELLED_BY_SELLER', 'CANCELLED_BY_CUSTOMER', 'DECLINED', 'NO_SHOW'];
+
+async function tellBooker(bookingId, key, message) {
+  const b = db.getBooking(bookingId);
+  if (!b || b.notified.includes(key)) return false;
+  db.saveBooking(bookingId, { notified: [...b.notified, key] });
+  const devices = db.devicesForBooking(b);
+  if (!devices.length) return false;
+  await notify(devices, 'orders', { ...message, data: { url: '/fittings' } });
+  return true;
+}
+
+/** Staff changed, confirmed or cancelled a fitting in Square, or booked one for a customer of ours. */
+export async function handleBookingEvent(booking, type) {
+  if (!booking?.id) return 'ignored';
+  let mine = db.getBooking(booking.id);
+  if (!mine && type === 'booking.created' && booking.customer_id) {
+    // Booked by staff (or on the website) for a customer whose phone we know.
+    const devices = db.devicesForCustomer(booking.customer_id);
+    if (!devices.length) return 'not_ours';
+    const setup = await square.bookingSetup().catch(() => null);
+    const seg = booking.appointment_segments?.[0] || {};
+    const service = setup?.services.find((x) => x.id === seg.service_variation_id);
+    mine = db.saveBooking(booking.id, {
+      installId: devices[0].id,
+      accountId: devices[0].accountId ?? null,
+      customerId: booking.customer_id,
+      startAt: booking.start_at,
+      locationId: booking.location_id,
+      serviceName: service?.name || 'Appointment',
+      minutes: seg.duration_minutes || service?.minutes || null,
+      staffName: setup?.team?.[seg.team_member_id] || null,
+      status: booking.status,
+      version: booking.version,
+      source: 'square',
+    });
+    const loc = (await square.locations().catch(() => [])).find((l) => l.id === booking.location_id);
+    await tellBooker(booking.id, 'created', { title: 'Fitting booked', body: `${mine.serviceName}, ${whenText(booking.start_at, loc?.timezone)}${loc ? ` at ${loc.name}` : ''}.` });
+    return 'booking:created';
+  }
+  if (!mine) return 'not_ours';
+  const loc = (await square.locations().catch(() => [])).find((l) => l.id === (booking.location_id || mine.locationId));
+  const moved = booking.start_at && booking.start_at !== mine.startAt;
+  const was = mine.status;
+  db.saveBooking(booking.id, { status: booking.status, version: booking.version, ...(booking.start_at ? { startAt: booking.start_at } : {}) });
+  if (CANCELLED.includes(booking.status) && !CANCELLED.includes(was)) {
+    if (booking.status === 'CANCELLED_BY_CUSTOMER' && mine.cancelledInApp) return 'cancelled_in_app';
+    return (await tellBooker(booking.id, `cancelled`, { title: 'Fitting cancelled', body: `Your ${mine.serviceName} on ${whenText(mine.startAt, loc?.timezone)} was cancelled. Book another time in the app.` })) ? 'booking:cancelled' : 'already';
+  }
+  if (moved && !CANCELLED.includes(booking.status)) {
+    return (await tellBooker(booking.id, `moved:${booking.start_at}`, { title: 'Fitting moved', body: `Your ${mine.serviceName} is now ${whenText(booking.start_at, loc?.timezone)}${loc ? ` at ${loc.name}` : ''}.` })) ? 'booking:moved' : 'already';
+  }
+  if (booking.status === 'ACCEPTED' && was === 'PENDING') {
+    return (await tellBooker(booking.id, 'accepted', { title: 'Fitting confirmed', body: `See you ${whenText(mine.startAt, loc?.timezone)}${loc ? ` at ${loc.name}` : ''}.` })) ? 'booking:accepted' : 'already';
+  }
+  return 'ignored';
+}
+
+/** Reminders the day before and two hours before. Runs with the catalog refresh. */
+export async function remindFittings(now = Date.now()) {
+  const sent = [];
+  const locs = await square.locations().catch(() => []);
+  for (const b of db.allBookings()) {
+    if (CANCELLED.includes(b.status)) continue;
+    const t = Date.parse(b.startAt);
+    const left = t - now;
+    if (left <= 0) continue;
+    const loc = locs.find((l) => l.id === b.locationId);
+    const at = whenText(b.startAt, loc?.timezone);
+    if (left <= 2 * 3600e3) {
+      if (await tellBooker(b.id, 'soon', { title: 'Your fitting is soon', body: `${b.serviceName} at ${at.split(', ').pop()}${loc ? `, ${loc.name}${loc.address ? `, ${loc.address}` : ''}` : ''}.` })) sent.push(`${b.id}:soon`);
+      if (!b.notified.includes('day')) db.saveBooking(b.id, { notified: [...db.getBooking(b.id).notified, 'day'] });
+    } else if (left <= 24 * 3600e3) {
+      if (await tellBooker(b.id, 'day', { title: 'Fitting tomorrow', body: `${b.serviceName}, ${at}${loc ? ` at ${loc.name}` : ''}. Wear the shoes you'll wear with the suit.` })) sent.push(`${b.id}:day`);
+    }
+  }
+  return sent;
 }
 
 /** Orders placed from this phone, with live status from Square. */

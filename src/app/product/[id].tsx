@@ -3,6 +3,7 @@ import * as WebBrowser from 'expo-web-browser';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BagIcon, HeartIcon, IconButton } from '../../components/icons';
 import { BackButton, Body, Button, Display, H2, Segmented, Small } from '../../components/ui';
 import { askPermission, notificationsSupported, permission } from '../../lib/notifications';
 import { cachedItem, formatPrice, loadCatalog, loadWatches, setWatch, startCheckout, type Catalog, type Item } from '../../lib/shop';
@@ -14,7 +15,8 @@ export default function Product() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { profile, installId, preferredStore, notify, setNotify } = useStore();
+  const { profile, installId, preferredStore, notify, setNotify, bag, addToBag, saved, toggleSaved } = useStore();
+  const [added, setAdded] = useState(false);
   const [watching, setWatching] = useState<string[]>([]);
   useEffect(() => {
     let live = true;
@@ -110,6 +112,18 @@ export default function Product() {
           <BackButton />
         </View>
       </View>
+      <View style={[s.topRight, { top: insets.top + 4 }]}>
+        <View style={s.backBg}>
+          <IconButton label={saved.includes(item.id) ? 'Saved. Tap to remove' : 'Save for later'} onPress={() => toggleSaved(item.id)}>
+            <HeartIcon filled={saved.includes(item.id)} color={saved.includes(item.id) ? c.chalk : c.ink} />
+          </IconButton>
+        </View>
+        <View style={s.backBg}>
+          <IconButton label="Bag" href="/bag" count={bag.reduce((a, l) => a + l.quantity, 0)}>
+            <BagIcon />
+          </IconButton>
+        </View>
+      </View>
       <ScrollView contentContainerStyle={{ paddingBottom: space.xl }}>
         <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false}>
           {(item.images.length ? item.images : ['']).map((uri, i) => (
@@ -198,8 +212,28 @@ export default function Product() {
           </>
         ) : (
           <>
-            <Button label={busy ? 'Opening checkout…' : variation ? `Buy · ${formatPrice(variation.price)}` : 'Buy'} onPress={buy} disabled={!canBuy || busy} />
-            <Small style={{ textAlign: 'center' }}>You pay securely on Square&apos;s checkout page.</Small>
+            <View style={{ flexDirection: 'row', gap: space.sm }}>
+              <Button
+                kind="secondary"
+                label={added ? 'Added ✓' : 'Add to bag'}
+                style={{ flex: 1 }}
+                disabled={!variation?.available}
+                onPress={() => {
+                  if (!variation) return;
+                  addToBag({ variationId: variation.id, itemId: item.id });
+                  setAdded(true);
+                  setTimeout(() => setAdded(false), 1800);
+                }}
+              />
+              <Button label={busy ? 'Opening…' : variation ? `Buy · ${formatPrice(variation.price)}` : 'Buy'} onPress={buy} disabled={!canBuy || busy} style={{ flex: 1.3 }} />
+            </View>
+            {added ? (
+              <Small style={{ textAlign: 'center' }} onPress={() => router.push('/bag')}>
+                In your bag. <Small style={{ color: c.chalk, fontWeight: '700' }}>View bag ›</Small>
+              </Small>
+            ) : (
+              <Small style={{ textAlign: 'center' }}>You pay securely on Square&apos;s checkout page.</Small>
+            )}
           </>
         )}
       </View>
@@ -211,6 +245,7 @@ const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: c.paper },
   center: { alignItems: 'center', justifyContent: 'center' },
   top: { position: 'absolute', zIndex: 2, left: space.sm, top: 0 },
+  topRight: { position: 'absolute', zIndex: 2, right: space.sm, top: 0, flexDirection: 'row', gap: 8 },
   backBg: { backgroundColor: 'rgba(244,240,232,0.85)', borderRadius: 22 },
   photo: { backgroundColor: c.stage },
   body: { paddingHorizontal: space.lg, paddingTop: space.md, width: '100%', maxWidth: 560, alignSelf: 'center' },

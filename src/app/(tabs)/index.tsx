@@ -2,6 +2,8 @@ import { router } from 'expo-router';
 import React from 'react';
 import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { BodyFigure } from '../../components/figures';
+import { CalendarIcon } from '../../components/icons';
+import { InboxBell } from '../../components/inbox-bell';
 import { NotifyPrompt } from '../../components/notify';
 import { Body, Button, Card, Display, Eyebrow, H2, Screen, Small } from '../../components/ui';
 import { dropAdvice, fmtHeight, fmtLen, fmtWeight, suitSize, tailorNotes } from '../../lib/sizing';
@@ -29,11 +31,15 @@ export default function Sizes() {
   if (!m || !profile.source) {
     return (
       <Screen footer={<Button label="Scan with camera" onPress={() => router.push('/basics')} />}>
-        <Eyebrow>My sizes</Eyebrow>
+        <View style={s.headRow}>
+          <Eyebrow>My sizes</Eyebrow>
+          <InboxBell />
+        </View>
         <Display style={{ marginTop: space.sm }}>No sizes yet</Display>
         <Body style={{ marginTop: space.sm }}>
           Take two photos and your jacket, trouser and shirt sizes will show up here.
         </Body>
+        <FittingCard />
         <View style={{ alignItems: 'center', marginTop: space.xl }}>
           <BodyFigure height={280} />
         </View>
@@ -62,7 +68,10 @@ export default function Sizes() {
 
   return (
     <Screen>
-      <Eyebrow>My sizes</Eyebrow>
+      <View style={s.headRow}>
+        <Eyebrow>My sizes</Eyebrow>
+        <InboxBell />
+      </View>
       <View style={s.heroRow}>
         <View style={{ flex: 1 }}>
           <Small>Jacket</Small>
@@ -87,6 +96,7 @@ export default function Sizes() {
       </Small>
 
       <NotifyPrompt />
+      <FittingCard />
       {!account && (
         <Pressable accessibilityRole="button" onPress={() => router.push('/sign-in')} style={s.backup}>
           <View style={{ flex: 1 }}>
@@ -148,7 +158,21 @@ export default function Sizes() {
   );
 }
 
+function FittingCard() {
+  return (
+    <Pressable accessibilityRole="button" onPress={() => router.push('/fittings')} style={s.backup}>
+      <CalendarIcon color={c.chalk} />
+      <View style={{ flex: 1 }}>
+        <Text style={s.backupTitle}>Book a fitting</Text>
+        <Small>Measurements, a second fitting or a wedding consultation at a Nyoni store.</Small>
+      </View>
+      <Text style={s.backupGo}>Book ›</Text>
+    </Pressable>
+  );
+}
+
 const s = StyleSheet.create({
+  headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: -10, marginRight: -10 },
   backup: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: c.card, borderRadius: 16, padding: space.md, marginTop: space.md, borderWidth: StyleSheet.hairlineWidth, borderColor: c.line },
   backupTitle: { fontSize: 15, fontWeight: '600', color: c.ink },
   backupGo: { fontSize: 15, fontWeight: '600', color: c.chalk },

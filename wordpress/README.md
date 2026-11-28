@@ -16,7 +16,7 @@ Receives Square webhooks at `https://nyonicouture.com/wp-json/nyoni/v1/square-we
 3. Activate **Nyoni Couture App Bridge** under Plugins. Check `https://<site>/wp-json/nyoni/v1` now lists `/nyoni/v1/square-webhook`.
 4. In the Square Developer Dashboard, open the app, then **Webhooks → Subscriptions → Add subscription**:
    - URL: `https://nyonicouture.com/wp-json/nyoni/v1/square-webhook` (or the staging4 URL for staging)
-   - Events: `payment.created`, `payment.updated`, `order.updated`, `order.fulfillment.updated`, `invoice.published`, `invoice.payment_made`
+   - Events: `payment.created`, `payment.updated`, `order.updated`, `order.fulfillment.updated`, `invoice.published`, `invoice.payment_made`, `booking.created`, `booking.updated`
    - Save, then copy the subscription's **Signature key** into `NYONI_SQUARE_SIGNATURE_KEY`.
 5. Use **Send test event** in Square. The plugin should reply 200. In Railway's api logs you'll see `square event ... not_ours` (test events aren't app orders), which means the whole chain works.
 

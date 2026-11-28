@@ -42,7 +42,7 @@ export function matches(device, f, orders = db.allOrders(), now = Date.now()) {
   if (f.signedIn && (f.signedIn === 'yes') !== !!device.accountId) return false;
   const paid = paidOrders(device, orders);
   if (f.purchased && (f.purchased === 'yes') !== paid.length > 0) return false;
-  const cats = new Set(paid.map((o) => o.category).filter(Boolean));
+  const cats = new Set(paid.flatMap((o) => o.categories || [o.category]).filter(Boolean));
   if (f.bought.length && !f.bought.some((c) => cats.has(c))) return false;
   if (f.notBought.length && f.notBought.some((c) => cats.has(c))) return false;
   const seen = Date.parse(device.lastSeenAt || device.updatedAt || 0) || 0;

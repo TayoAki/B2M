@@ -8,9 +8,11 @@ export type Backup = {
   units: Units;
   profile: Omit<Profile, 'lastScan'>;
   designs: Omit<SuitDesign, 'photo' | 'photoKey'>[];
+  /** Saved shop items (product ids). Optional: older backups don't have it. */
+  saved?: string[];
 };
 
-export function makeBackup(units: Units, profile: Profile, designs: SuitDesign[]): Backup {
+export function makeBackup(units: Units, profile: Profile, designs: SuitDesign[], saved: string[] = []): Backup {
   const { lastScan, ...p } = profile;
   return {
     version: 1,
@@ -18,6 +20,7 @@ export function makeBackup(units: Units, profile: Profile, designs: SuitDesign[]
     units,
     profile: p,
     designs: designs.map(({ photo, photoKey, ...d }) => d),
+    saved,
   };
 }
 
@@ -27,10 +30,10 @@ export function makeBackup(units: Units, profile: Profile, designs: SuitDesign[]
  * on the phone that made them.
  */
 export function mergeBackup(
-  local: { units: Units; profile: Profile; designs: SuitDesign[] },
+  local: { units: Units; profile: Profile; designs: SuitDesign[]; saved?: string[] },
   remote: Backup | null,
-): { units: Units; profile: Profile; designs: SuitDesign[] } {
-  if (!remote || remote.version !== 1) return local;
+): { units: Units; profile: Profile; designs: SuitDesign[]; saved: string[] } {
+  if (!remote || remote.version !== 1) return { ...local, saved: local.saved ?? [] };
   const remoteNewer = !!remote.profile?.measurements && (remote.profile.updatedAt ?? 0) > (local.profile.updatedAt ?? 0);
   const profile = remoteNewer ? { ...local.profile, ...remote.profile, lastScan: null } : local.profile;
   const byId = new Map(local.designs.map((d) => [d.id, d]));
@@ -43,5 +46,7 @@ export function mergeBackup(
     units: remoteNewer ? remote.units : local.units,
     profile,
     designs: [...byId.values()].sort((a, b) => b.updatedAt - a.updatedAt),
+    // Saved items from both phones.
+    saved: [...new Set([...(local.saved ?? []), ...(remote.saved ?? [])])].slice(0, 200),
   };
 }

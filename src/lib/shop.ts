@@ -63,21 +63,27 @@ export async function loadCatalog(force = false): Promise<Catalog | null> {
 
 export const cachedItem = (id: string) => cache?.data.items.find((i) => i.id === id) ?? null;
 
-export type CheckoutResult = { ok: true; url: string } | { ok: false; reason: 'out_of_stock' | 'bad_store' | 'failed' };
+export type CheckoutResult = { ok: true; url: string } | { ok: false; reason: 'out_of_stock' | 'bad_store' | 'split' | 'failed'; variationIds?: string[] };
 
-export async function startCheckout(body: { installId: string; variationId: string; locationId?: string; delivery: boolean }): Promise<CheckoutResult> {
+export async function startCheckout(body: {
+  installId: string;
+  variationId?: string;
+  lines?: { variationId: string; quantity: number }[];
+  locationId?: string;
+  delivery: boolean;
+}): Promise<CheckoutResult> {
   if (!config.apiUrl) return { ok: false, reason: 'failed' };
   try {
     const res = await fetch(`${config.apiUrl}/v1/shop/checkout`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...(await authHeaders()) },
-      body: JSON.stringify({ ...body, quantity: 1 }),
+      body: JSON.stringify(body.lines ? body : { ...body, quantity: 1 }),
     });
     const data = await res.json();
     if (res.ok && data.ok) return { ok: true, url: data.url };
-    if (data.reason === 'out_of_stock' || data.reason === 'bad_store') {
+    if (data.reason === 'out_of_stock' || data.reason === 'bad_store' || data.reason === 'split') {
       cache = null; // stock changed; refetch next time
-      return { ok: false, reason: data.reason };
+      return { ok: false, reason: data.reason, variationIds: data.variationIds };
     }
     return { ok: false, reason: 'failed' };
   } catch {

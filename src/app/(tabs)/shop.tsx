@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BagIcon, HeartIcon, IconButton } from '../../components/icons';
 import { Body, Button, Display, Eyebrow, Small } from '../../components/ui';
 import { formatPrice, inSize, loadCatalog, priceFrom, type Catalog, type Item } from '../../lib/shop';
 import { suitSize } from '../../lib/sizing';
@@ -10,7 +11,8 @@ import { c, radius, space } from '../../theme';
 
 export default function Shop() {
   const insets = useSafeAreaInsets();
-  const { profile } = useStore();
+  const { profile, bag, saved } = useStore();
+  const bagCount = bag.reduce((a, l) => a + l.quantity, 0);
   const [data, setData] = useState<Catalog | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [refreshing, setRefreshing] = useState(false);
@@ -49,8 +51,18 @@ export default function Shop() {
 
   const header = (
     <View>
-      <Eyebrow>Shop</Eyebrow>
-      <Display style={{ marginTop: space.sm }}>The collection</Display>
+      <View style={s.headRow}>
+        <Eyebrow>Shop</Eyebrow>
+        <View style={{ flexDirection: 'row', marginRight: -10 }}>
+          <IconButton label="Saved" href="/saved" count={saved.length || undefined}>
+            <HeartIcon />
+          </IconButton>
+          <IconButton label="Bag" href="/bag" count={bagCount || undefined}>
+            <BagIcon />
+          </IconButton>
+        </View>
+      </View>
+      <Display style={{ marginTop: 0 }}>The collection</Display>
       <Body style={{ marginTop: space.xs }}>Live stock from our {data?.locations.map((l) => l.name.replace(/ [A-Z]{2}$/, '')).join(', ') || ''} stores.</Body>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.chips} contentContainerStyle={{ gap: 8, paddingRight: space.lg }}>
         {size && (
@@ -141,6 +153,7 @@ function Card({ item, jacket }: { item: Item; jacket: number | null }) {
 }
 
 const s = StyleSheet.create({
+  headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: -8 },
   root: { flex: 1, backgroundColor: c.paper },
   center: { alignItems: 'center', justifyContent: 'center' },
   list: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.xl, gap: space.md, width: '100%', maxWidth: 760, alignSelf: 'center' },

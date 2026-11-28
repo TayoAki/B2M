@@ -165,6 +165,10 @@ export default function Settings() {
       <H2 style={s.head}>Shopping</H2>
       <Card style={s.card}>
         <Row first label="My orders" onPress={() => router.push('/orders')} />
+        <Row label="My fittings" onPress={() => router.push('/fittings')} />
+        <Row label="Bag" onPress={() => router.push('/bag')} />
+        <Row label="Saved" onPress={() => router.push('/saved')} />
+        <Row label="Notifications inbox" onPress={() => router.push('/inbox')} />
       </Card>
       {stores.length > 0 && (
         <>
@@ -195,7 +199,7 @@ export default function Settings() {
       <H2 style={s.head}>Notifications</H2>
       {notificationsSupported ? (
         <Card style={s.card}>
-          <Toggle first label="Order updates" help="When an order is confirmed, ready or shipped, and new invoices." value={notify.orders} onChange={(v) => change('orders', v)} />
+          <Toggle first label="Order and fitting updates" help="When an order is confirmed, ready or shipped, new invoices, stock alerts, and fitting reminders and changes." value={notify.orders} onChange={(v) => change('orders', v)} />
           <Toggle label="Reminders" help="Re-measure every six months, and finish a design you started." value={notify.reminders} onChange={(v) => change('reminders', v)} />
           <Toggle label="New arrivals and offers" help="Occasional news from Nyoni Couture. Off unless you turn it on." value={notify.offers} onChange={(v) => change('offers', v)} />
         </Card>

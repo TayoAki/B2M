@@ -68,6 +68,13 @@ To turn accounts on: in WooCommerce → Settings → Advanced → REST API, add 
   - *Website orders*: plugin 1.2 forwards WooCommerce order status changes (processing, completed, on hold, cancelled, refunded) to `POST /v1/woo/events`; the signed-in customer's phones are told once per status.
 - The server keeps devices and order links in `/data/app-state.json` on the Railway volume. "Delete all my data" removes them.
 
+### Bag, saved items, fittings and the inbox
+
+- **Bag** (`src/app/bag.tsx`): up to 10 pieces, 1 to 3 of each, paid in one Square checkout. Pickup needs one store with everything; delivery goes to the store with most of the bag, and the order note tells staff where any other piece is.
+- **Saved** (`src/app/saved.tsx`): the heart on a product. Kept on the phone and in the account backup.
+- **Fittings** (`src/app/fittings/`): booked straight into Square Appointments (services, stores and staff come from Square). Times are searched two days at a time (Square samples long searches), never before 8 AM or after 9 PM, and only within each store's hours. Square makes or finds the customer by email and emails the confirmation. Services whose description mentions a deposit open the store's Square booking page instead, because API bookings can't take a card. The server sends reminders the day before and two hours before, and tells the customer when staff move, confirm or cancel (Square `booking.created` and `booking.updated` events). Customers can cancel in the app when "allow customers to cancel" is on in Square.
+- **Inbox** (`src/app/inbox.tsx`, bell on My sizes): the last 50 notifications sent to the phone, kept on the server, so a missed push isn't lost.
+
 ### Staff page: segmented announcements
 
 Open `https://api-production-72191730.up.railway.app/admin` and enter `PUSH_ADMIN_TOKEN` (Railway, api service, Variables). Pick who gets it by any mix of:

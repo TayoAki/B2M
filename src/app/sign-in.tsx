@@ -22,7 +22,7 @@ const ERRORS: Record<string, string> = {
 const message = (reason?: string) => ERRORS[reason || ''] || 'Something went wrong. Try again.';
 
 export default function SignIn() {
-  const { installId, units, profile, designs, setAccount, applySynced, onboarded } = useStore();
+  const { installId, units, profile, designs, saved, setAccount, applySynced, onboarded } = useStore();
   const [step, setStep] = useState<'email' | 'code' | 'done'>('email');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -49,9 +49,9 @@ export default function SignIn() {
       return;
     }
     setAccount(r.account);
-    const merged = mergeBackup({ units, profile, designs }, r.backup);
+    const merged = mergeBackup({ units, profile, designs, saved }, r.backup);
     applySynced(merged);
-    await uploadBackup(makeBackup(merged.units, merged.profile, merged.designs));
+    await uploadBackup(makeBackup(merged.units, merged.profile, merged.designs, merged.saved));
     setResult({ email: r.account.email, isNew: r.isNew });
     setStep('done');
   };
