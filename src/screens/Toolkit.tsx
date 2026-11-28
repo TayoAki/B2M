@@ -37,7 +37,7 @@ export function Toolkit() {
   const subs = state.bills.filter((b) => b.kind === 'subscription');
   const tools: { href: Href; icon: IconName; title: string; status: string; id: string }[] = [
     { id: 'shortcuts', href: '/shortcuts', icon: 'flash-outline', title: 'Faster logging', status: 'Siri, Shortcuts and the widget' },
-    { id: 'funds', href: '/funds', icon: 'layers-outline', title: 'Saving ahead', status: openFunds.length ? `${openFunds.length} ${openFunds.length === 1 ? 'fund' : 'funds'} · ${money(heldFunds)} held` : 'Sinking funds for the big things' },
+    { id: 'funds', href: '/funds', icon: 'layers-outline', title: 'Saving for things', status: openFunds.length ? `${openFunds.length} ${openFunds.length === 1 ? 'fund' : 'funds'} · ${money(heldFunds)} held` : 'A little each paycheck for the big things' },
     { id: 'together', href: '/together', icon: 'people-outline', title: 'Budget together', status: state.household ? (householdView(state.household).partnerName ? `With ${householdView(state.household).partnerName}` : 'Waiting for your partner') : 'Share spending with a partner' },
     { id: 'trips', href: '/trips', icon: 'airplane-outline', title: 'Trips', status: nextTrip ? `${nextTrip.name} · ${shortDate(new Date(nextTrip.start))}` : 'Save up, then spend from its own budget' },
     { id: 'protect', href: '/protect', icon: 'shield-checkmark-outline', title: 'Protection checklist', status: `${prot.done} of ${prot.total} in place` },
@@ -46,7 +46,7 @@ export function Toolkit() {
     { id: 'fire', href: '/fire', icon: 'flame-outline', title: 'FIRE plan', status: fire ? (fire.reached ? 'Number reached' : fire.fiAge !== null ? `Work optional at ${Math.floor(fire.fiAge)}` : `${money(fire.target)} to aim for`) : 'When work becomes optional' },
     { id: 'year', href: '/year', icon: 'map-outline', title: 'Your year', status: y ? `Month ${y.month} · ${y.done} of ${y.total} steps` : 'A 12-month plan, one step at a time' },
     { id: 'split', href: '/split', icon: 'pie-chart-outline', title: 'Money plan', status: s.investCents ? `${money(s.investCents)} invested each paycheck` : '55 / 20 / 15 / 10' },
-    { id: 'baseline', href: '/baseline', icon: 'calculator-outline', title: 'Your baseline', status: `${money(base.beforeTaxYear)} a year covers your plan` },
+    { id: 'baseline', href: '/baseline', icon: 'calculator-outline', title: 'What your life costs', status: `${money(base.beforeTaxYear)} a year covers your plan` },
     { id: 'emergency', href: '/emergency', icon: 'umbrella-outline', title: 'Emergency fund', status: `${e.months.toFixed(1)} of 6 months covered` },
     { id: 'debts', href: '/debts', icon: 'card-outline', title: 'Debts', status: debt ? `${money(debt)} to pay off` : 'List what you owe' },
     { id: 'credit', href: '/credit', icon: 'speedometer-outline', title: 'Credit habits', status: credit.scores.length ? `Score ${credit.scores[credit.scores.length - 1].score}` : credit.limitCents ? `${Math.round(utilization(state) * 100)}% of limits used` : 'Five habits that move your score' },

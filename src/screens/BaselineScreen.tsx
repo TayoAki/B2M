@@ -18,7 +18,7 @@ export function BaselineScreen() {
   const total = Math.max(1, b.takeHome);
 
   return (
-    <RouteSheet title="Your baseline">
+    <RouteSheet title="What your life costs">
       <MascotSays
         compact
         mood={b.gap >= 0 ? 'happy' : 'worried'}

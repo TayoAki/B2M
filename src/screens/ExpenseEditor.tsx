@@ -15,6 +15,7 @@ import { householdView } from '../lib/householdData';
 import { addDays, computeBudget, fundBalance, diffDays, fmt, parseCents, shortDate, startOfDay, uid } from '../lib/budget';
 import { activeCategories, categoryById } from '../lib/categories';
 import { haptic } from '../lib/haptics';
+import { guessCategory } from '../lib/guess';
 import { useStore } from '../store';
 import { colors, radius, space } from '../theme';
 
@@ -43,7 +44,15 @@ export function ExpenseEditor() {
   const pop = useAnimatedValue(1);
   const [amount, setAmount] = useState(() => (amountParam && parseCents(amountParam) > 0 ? (parseCents(amountParam) / 100).toFixed(2).replace(/\.00$/, '') : ''));
   const [category, setCategory] = useState(() => pickCategory(categoryParam) ?? state.settings.lastCategory);
-  const [note, setNote] = useState((noteParam ?? '').slice(0, 60));
+  const [note, setNoteRaw] = useState((noteParam ?? '').slice(0, 60));
+  // Until a category is picked by hand, the note chooses it: "lunch" is Eating out, "uber" Transport.
+  const pickedCategory = useRef(!!categoryParam || !!id);
+  const setNote = (t: string) => {
+    setNoteRaw(t);
+    if (pickedCategory.current) return;
+    const g = guessCategory(t, state);
+    if (g) setCategory(g);
+  };
   const [daysAgo, setDaysAgo] = useState(0);
   const [picking, setPicking] = useState(false);
   const [confirmBig, setConfirmBig] = useState(false);
@@ -55,7 +64,7 @@ export function ExpenseEditor() {
     seeded.current = true;
     setAmount((editing.amountCents / 100).toFixed(2).replace(/\.00$/, ''));
     setCategory(editing.category);
-    setNote(editing.note);
+    setNoteRaw(editing.note);
     setDaysAgo(Math.max(0, diffDays(new Date(editing.ts), new Date())));
     setFirst(editing.category);
   }, [editing]);
@@ -295,8 +304,9 @@ export function ExpenseEditor() {
                 title=""
                 onPick={(q) => {
                   setAmount((q.amountCents / 100).toFixed(2).replace(/\.00$/, ''));
+                  pickedCategory.current = true;
                   setCategory(q.category);
-                  setNote(q.note);
+                  setNoteRaw(q.note);
                 }}
               />
             </View>
@@ -346,6 +356,7 @@ export function ExpenseEditor() {
                   accessibilityState={{ selected: on }}
                   onPress={() => {
                     tap();
+                    pickedCategory.current = true;
                     setCategory(c.id);
                   }}
                   style={[styles.cat, on && { backgroundColor: c.color, borderColor: c.color }]}

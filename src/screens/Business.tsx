@@ -422,7 +422,7 @@ function OwnerPay({ business: b, profit30 }: { business: BusinessT; profit30: nu
       {src && Math.round(profit30 * (1 - (b.taxRate ?? DEFAULT_TAX_RATE) / 100)) < src.amountCents ? (
         <Text style={[type.sub, { fontSize: 13, color: colors.coral }]}>
           Profit in the last 30 days was {money(profit30)}, {money(Math.max(0, Math.round(profit30 * (1 - (b.taxRate ?? DEFAULT_TAX_RATE) / 100))))} after
-          setting aside taxes. That is less than you pay yourself, so lower it until sales catch up.
+          putting away taxes. That is less than you pay yourself, so lower it until sales catch up.
         </Text>
       ) : null}
       {open ? (
@@ -465,7 +465,7 @@ function TaxCard({ business: b }: { business: BusinessT }) {
       <View style={{ flexDirection: 'row', gap: space.sm }}>
         <View style={styles.taxStat}>
           <Text testID="tax-left" style={styles.taxValue}>{money(t.left)}</Text>
-          <Text style={[type.sub, { fontSize: 12 }]}>to set aside or pay</Text>
+          <Text style={[type.sub, { fontSize: 12 }]}>to put away or pay</Text>
         </View>
         <View style={styles.taxStat}>
           <Text style={styles.taxValue}>{money(t.paid)}</Text>

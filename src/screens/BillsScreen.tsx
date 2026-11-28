@@ -8,7 +8,7 @@ export function BillsScreen() {
   return (
     <RouteSheet title="Bills and subscriptions">
       <Text style={[type.sub, { fontSize: 15, lineHeight: 22 }]}>
-        Each bill is set aside from the paycheck it falls in. Tap one to change its amount or due date.
+        Each bill comes out of the paycheck it falls in. Tap one to change its amount or due date.
       </Text>
       <BillsEditor />
     </RouteSheet>

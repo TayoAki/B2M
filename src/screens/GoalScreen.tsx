@@ -74,7 +74,7 @@ function GoalEditor({ initial, onSave }: { initial: Goal | null; onSave: (g: Goa
       <View style={{ flexDirection: 'row', gap: space.sm }}>
         {(
           [
-            { id: 'save', icon: 'shield-checkmark-outline', title: 'Save it', body: 'From your paychecks, paid to you first' },
+            { id: 'save', icon: 'shield-checkmark-outline', title: 'Save it', body: 'From your paychecks, saved for you first' },
             { id: 'make', icon: 'trending-up', title: 'Make it', body: 'From your business or side income' },
           ] as const
         ).map((o) => {
@@ -153,7 +153,7 @@ function GoalEditor({ initial, onSave }: { initial: Goal | null; onSave: (g: Goa
       />
 
       <Card style={styles.need}>
-        <Label>{kind === 'save' ? "You'll need to set aside" : "You'll need to make"}</Label>
+        <Label>{kind === 'save' ? "You'll need to put away" : "You'll need to make"}</Label>
         {kind === 'save' ? (
           <>
             <Text style={styles.needValue}>{money(p.perPaycheck)} a paycheck</Text>
@@ -161,7 +161,7 @@ function GoalEditor({ initial, onSave }: { initial: Goal | null; onSave: (g: Goa
               {p.paychecksLeft} paychecks until {shortDate(deadline)}.{' '}
               {state.settings.savingsCents > 0
                 ? `You pay yourself ${money(state.settings.savingsCents)} now${state.settings.savingsCents >= p.perPaycheck ? ', which is enough.' : `, so raise it by ${money(p.perPaycheck - state.settings.savingsCents)}.`}`
-                : 'Set this as your "paid to you first" amount.'}
+                : 'Set this as your "saved for you" amount.'}
             </Text>
           </>
         ) : (
@@ -260,7 +260,7 @@ function GoalDetail({ onEdit }: { onEdit: () => void }) {
         <Card style={{ gap: 10 }}>
           {g.startCents > 0 ? <Line label="When you started" value={money(g.startCents)} /> : null}
           {g.kind === 'save' ? (
-            <Line label="Paid to you first" value={money(p.fromPay)} />
+            <Line label="Saved for you" value={money(p.fromPay)} />
           ) : (
             <Line label="Business profit" value={money(p.fromBusiness)} />
           )}
@@ -338,12 +338,12 @@ function PlanCard() {
         <Text style={[type.body, { fontWeight: '700' }]}>
           {plan.done
             ? 'Goal reached. Nothing more needed.'
-            : `Needs ${money(plan.needed)} a paycheck. You set aside ${money(plan.current)} now.`}
+            : `Needs ${money(plan.needed)} a paycheck. You put away ${money(plan.current)} now.`}
         </Text>
 
         {!plan.done && plan.change !== 0 ? (
           <View style={styles.preview}>
-            <Compare label="Paid to you first" from={money(plan.current)} to={money(plan.amount)} />
+            <Compare label="Saved for you" from={money(plan.current)} to={money(plan.amount)} />
             <Compare label="Today's number" from={money(dailyBefore)} to={money(dailyAfter)} />
           </View>
         ) : null}
@@ -374,7 +374,7 @@ function PlanCard() {
           <View style={{ flex: 1 }}>
             <Text style={[type.body, { fontWeight: '700' }]}>Keep me on track</Text>
             <Text style={[type.sub, { fontSize: 13 }]}>
-              Each payday I recalculate and adjust paid to you first: up if you fall behind, down if you get ahead. Never more
+              Each payday I recalculate and adjust what is saved for you: up if you fall behind, down if you get ahead. Never more
               than {money(plan.cap)}.
             </Text>
           </View>

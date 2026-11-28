@@ -165,6 +165,7 @@ export function BankScreen() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [matched, setMatched] = useState<Suggestion[]>([]);
+  const [showMatched, setShowMatched] = useState(false);
   const [removing, setRemoving] = useState<Api.BankItem | null>(null);
   const latest = useRef(state);
   useEffect(() => {
@@ -200,10 +201,11 @@ export function BankScreen() {
         Api.markHandled(auto.map((x) => x.txn.id)).catch(() => {});
         setMatched((m) => [...auto, ...m.filter((y) => !auto.some((x) => x.txn.id === y.txn.id))]);
       }
+      if (b.items.length && !latest.current.settings.bankConnected) updateSettings({ bankConnected: true });
       const done = new Set(auto.map((x) => x.txn.id));
       setBank({ ...b, inbox: b.inbox.filter((t) => !done.has(t.id)) });
     },
-    [updateExpense, paid],
+    [updateExpense, paid, updateSettings],
   );
 
   const load = useCallback(
@@ -313,8 +315,8 @@ export function BankScreen() {
           <Card style={{ gap: space.sm }}>
             {[
               ['eye-outline', 'Read only. Leftover can never move money.'],
-              ['git-compare-outline', 'Purchases you already logged are matched, not added again.'],
-              ['checkmark-done-outline', 'Paychecks and bills are matched to your plan, and new bills can be added in one tap.'],
+              ['git-compare-outline', 'Purchases you already logged are not added again.'],
+              ['checkmark-done-outline', 'Paychecks and bills are checked against your plan, and new bills can be added in one tap.'],
               ['lock-closed-outline', 'Connected through Plaid. Your bank login is never shared with us.'],
             ].map(([icon, t]) => (
               <View key={t} style={{ flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' }}>
@@ -351,6 +353,13 @@ export function BankScreen() {
           {plan.length ? (
             <View style={{ gap: space.sm }}>
               <Label>Check against your plan</Label>
+              {plan.filter((x) => x.kind === 'bill' && !x.bill).length > 1 ? (
+                <Button
+                  testID="bank-add-all-bills"
+                  title={`Add all ${plan.filter((x) => x.kind === 'bill' && !x.bill).length} as bills`}
+                  onPress={() => plan.filter((x) => x.kind === 'bill' && !x.bill).forEach((x) => planAction(x, 'add-bill'))}
+                />
+              ) : null}
               <Card style={{ gap: 2, paddingVertical: 6 }}>
                 {plan.map((x, i) => (
                   <View key={x.txn.id} style={i ? { borderTopWidth: 1, borderTopColor: colors.line } : null}>
@@ -363,15 +372,29 @@ export function BankScreen() {
 
           {matched.length ? (
             <View style={{ gap: space.sm }}>
-              <Label>Matched to your plan</Label>
-              <Card style={{ gap: 2, paddingVertical: 6 }}>
+              <Pressable
+                testID="bank-matched-toggle"
+                accessibilityRole="button"
+                accessibilityState={{ expanded: showMatched }}
+                onPress={() => setShowMatched((v) => !v)}
+                style={[styles.matchedHead, showMatched && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }]}
+              >
+                <Ionicons name="checkmark-circle" size={22} color={colors.accent} />
+                <Text style={[type.body, { flex: 1, fontWeight: '700' }]}>
+                  {matched.length} already counted in your plan
+                </Text>
+                <Text style={{ color: colors.accent, fontWeight: '700' }}>{showMatched ? 'Hide' : 'Show'}</Text>
+              </Pressable>
+              <Card style={{ gap: 2, paddingVertical: 6, display: showMatched ? 'flex' : 'none' }}>
                 {matched.slice(0, 30).map((x, i) => (
                   <View key={x.txn.id} style={i ? { borderTopWidth: 1, borderTopColor: colors.line } : null}>
                     <MatchedRow s={x} currency={currency} onCount={() => countAsSpending(x)} />
                   </View>
                 ))}
               </Card>
-              <Text style={[type.sub, { fontSize: 13 }]}>Bills and paychecks are already in your plan, so they are matched, not added as spending. That way nothing counts twice.</Text>
+              {showMatched ? (
+                <Text style={[type.sub, { fontSize: 13 }]}>Bills and paychecks are already in your plan, so they are not added as spending again. That way nothing counts twice.</Text>
+              ) : null}
             </View>
           ) : null}
 
@@ -437,4 +460,5 @@ const styles = StyleSheet.create({
   chipText: { fontSize: 13, fontWeight: '700', color: colors.ink },
   smallBtn: { minHeight: 40, minWidth: 56, paddingHorizontal: 12, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   addBtn: { backgroundColor: colors.strong },
+  matchedHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 56, paddingHorizontal: space.md, borderRadius: radius.lg, backgroundColor: colors.card },
 });

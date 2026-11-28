@@ -1,11 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Platform, Pressable, Share, StyleSheet, Switch, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, Share, StyleSheet, Switch, Text, View } from 'react-native';
+import { router } from 'expo-router';
 import { useAccount } from '../components/Account';
 import { MascotSays } from '../components/Mascot';
 import { RouteSheet } from '../components/RouteSheet';
 import { ChooseBudget, SignInForm, type SignInResult } from '../components/SignInForm';
-import { Button, Card, Confirm, Label } from '../components/ui';
+import { Button, Card, Confirm, Label, Row } from '../components/ui';
 import { API_BASE } from '../config';
 import * as A from '../lib/account';
 import { haptic } from '../lib/haptics';
@@ -33,7 +34,9 @@ function Steps({ steps }: { steps: string[] }) {
 }
 
 /** The account, and connecting Claude, ChatGPT or another AI app to the budget over MCP. */
-export function AccountScreen() {
+/** mode 'account': the account itself. mode 'ai': using the budget from Claude, ChatGPT or another AI app. */
+export function AccountScreen({ mode = 'account' }: { mode?: 'account' | 'ai' }) {
+  const title = mode === 'ai' ? 'Use with your AI' : 'Your account';
   const acct = useAccount();
   const { status, user, aiWrite, syncedAt, syncing, error, available } = acct;
   const mcpUrl = acct.mcpUrl || `${API_BASE}/mcp`;
@@ -64,12 +67,16 @@ export function AccountScreen() {
     }
   };
 
-  if (status === 'loading') return <RouteSheet title="Your account">{null}</RouteSheet>;
+  if (status === 'loading') return <RouteSheet title={title}>{null}</RouteSheet>;
 
   if (status === 'signed-out')
     return (
-      <RouteSheet title="Your account">
-        <MascotSays compact mood="wave" message="Sign in to save your budget to an account and use it from Claude, ChatGPT or another AI app." />
+      <RouteSheet title={title}>
+        <MascotSays
+          compact
+          mood="wave"
+          message={mode === 'ai' ? 'Sign in first. Then you can ask Claude or ChatGPT about your money.' : 'Sign in with your email. Your budget is saved, so it is safe on any phone.'}
+        />
         {available === false ? (
           <Card>
             <Text style={type.body}>Accounts are not available right now. Your budget is safe on this phone. Try again later.</Text>
@@ -85,14 +92,14 @@ export function AccountScreen() {
 
   if (choosing)
     return (
-      <RouteSheet title="Your account">
+      <RouteSheet title={title}>
         <ChooseBudget onDone={() => setChoosing(false)} />
       </RouteSheet>
     );
 
   return (
-    <RouteSheet title="Your account">
-      <Card style={{ gap: space.sm }}>
+    <RouteSheet title={title}>
+      <Card style={{ gap: space.sm, display: mode === 'account' ? 'flex' : 'none' }}>
         <Text style={type.label}>Signed in as</Text>
         <Text testID="account-email" style={[type.h2, { fontSize: 18 }]}>{user?.email ?? '…'}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -102,19 +109,25 @@ export function AccountScreen() {
         <Button title="Sync now" variant="ghost" disabled={syncing} onPress={() => acct.sync()} />
       </Card>
 
+      {mode === 'ai' ? (
+        <>
       <View style={{ gap: space.sm }}>
         <Label>Connect your AI</Label>
         <Card style={{ gap: space.md }}>
-          <Text style={type.body}>Ask Claude, ChatGPT or another AI app about your money, with your real numbers. Add Leftover as a connector with this address:</Text>
+          <Text style={type.body}>Ask Claude, ChatGPT or another AI app about your money, with your real numbers. Copy this address:</Text>
           <Pressable testID="copy-mcp" accessibilityRole="button" accessibilityLabel="Copy connector address" onPress={copy} style={styles.link}>
             <Text testID="mcp-url" style={styles.code} numberOfLines={2} selectable>
               {mcpUrl}
             </Text>
             <Ionicons name={copied ? 'checkmark' : Platform.OS === 'web' ? 'copy-outline' : 'share-outline'} size={18} color={colors.accent} />
           </Pressable>
+          <View style={{ flexDirection: 'row', gap: space.sm }}>
+            <Button testID="open-claude" title="Open Claude" variant="ghost" style={{ flex: 1 }} onPress={() => Linking.openURL('https://claude.ai/settings/connectors').catch(() => {})} />
+            <Button testID="open-chatgpt" title="Open ChatGPT" variant="ghost" style={{ flex: 1 }} onPress={() => Linking.openURL('https://chatgpt.com/').catch(() => {})} />
+          </View>
           <Steps
             steps={[
-              'In Claude, open Settings, then Connectors, and add a custom connector. In ChatGPT, add it under Settings, Apps and connectors.',
+              'In Claude: Settings, Connectors, Add custom connector. In ChatGPT: Settings, Apps and connectors.',
               'Paste the address above and connect.',
               `Sign in with ${user?.email ?? 'this email'} and tap Allow.`,
               'Ask "How much can I spend today?" or "Where did my money go this month?"',
@@ -174,9 +187,20 @@ export function AccountScreen() {
         </Card>
       </View>
 
-      <WhatItDoes />
+        </>
+      ) : (
+        <>
+      <Card style={{ paddingVertical: 4 }}>
+        <Row testID="row-use-ai" icon="sparkles-outline" title="Use with Claude or ChatGPT" subtitle="Ask about your money with your real numbers" onPress={() => router.push('/ai')} last={!acct.bank} />
+        {acct.bank ? <Row testID="row-account-bank" icon="business-outline" title="Connect your bank" subtitle="Catch purchases you forgot to log" onPress={() => router.push('/bank')} last /> : null}
+      </Card>
 
-      <View style={{ gap: space.sm }}>
+        </>
+      )}
+
+      {mode === 'account' ? <WhatItDoes /> : null}
+
+      <View style={{ gap: space.sm, display: mode === 'account' ? 'flex' : 'none' }}>
         <Button testID="sign-out" title="Sign out" variant="ghost" onPress={() => setConfirm('signout')} />
         <Button testID="delete-account" title="Delete my account" variant="danger" onPress={() => setConfirm('delete')} />
       </View>

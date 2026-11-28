@@ -1,0 +1,104 @@
+import { Ionicons } from '@expo/vector-icons';
+import { router, type Href } from 'expo-router';
+import React from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { featuresOf } from '../lib/budget';
+import { haptic } from '../lib/haptics';
+import { useStore } from '../store';
+import { colors, radius, space, type } from '../theme';
+import { useAccount } from './Account';
+
+type Item = { id: string; icon: React.ComponentProps<typeof Ionicons>['name']; title: string; body: string; done: boolean; go: () => void };
+
+/**
+ * After onboarding, everything else is offered here, a few at a time: bills, paying yourself
+ * first, saving your budget, the bank, reminders, a partner and the extra tools. Each one goes
+ * away once done, or with its ✕.
+ */
+export function SetupCard() {
+  const { state, updateSettings } = useStore();
+  const account = useAccount();
+  const s = state.settings;
+  const skipped = new Set(s.setupDone ?? []);
+  const mark = (id: string) => updateSettings({ setupDone: [...new Set([...(s.setupDone ?? []), id])] });
+  const open = (id: string, href: Href, alsoMark = false) => () => {
+    haptic.select();
+    if (alsoMark) mark(id);
+    router.push(href);
+  };
+
+  const items: Item[] = [
+    { id: 'bills', icon: 'receipt-outline', title: 'Add your bills', body: 'Rent, phone, subscriptions. Your number gets accurate.', done: state.bills.length > 0, go: open('bills', '/bills') },
+    { id: 'savings', icon: 'leaf-outline', title: 'Save for future you', body: 'A little from every paycheck, before anything else.', done: s.savingsCents > 0 || s.investCents > 0, go: open('savings', '/plan', true) },
+    ...(account.available
+      ? [{ id: 'account', icon: 'cloud-upload-outline' as const, title: 'Save your budget', body: 'Sign in with your email so it is safe on any phone.', done: account.status === 'signed-in', go: open('account', '/signin') }]
+      : []),
+    ...(account.bank && account.status === 'signed-in'
+      ? [{ id: 'bank', icon: 'business-outline' as const, title: 'Connect your bank', body: 'Catch purchases you forgot, and fill in your bills.', done: !!s.bankConnected, go: open('bank', '/bank') }]
+      : []),
+    { id: 'reminders', icon: 'notifications-outline', title: 'A daily nudge', body: 'One reminder a day to log, at a time you pick.', done: state.notify.asked, go: open('reminders', '/notifications', true) },
+    {
+      id: 'partner',
+      icon: 'people-outline',
+      title: 'Budget with a partner',
+      body: 'Share spending and see who owes who.',
+      done: !!state.household,
+      go: () => {
+        haptic.select();
+        mark('partner');
+        updateSettings({ features: { ...featuresOf(s), together: true } });
+        router.push('/together');
+      },
+    },
+    { id: 'features', icon: 'apps-outline', title: 'More I can help with', body: 'A side business, investing, trips.', done: false, go: open('features', '/features', true) },
+  ];
+  const todo = items.filter((i) => !i.done && !skipped.has(i.id));
+  if (!todo.length) return null;
+  const doneCount = items.length - todo.length;
+
+  return (
+    <View testID="setup-card" style={styles.card}>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
+        <Text style={type.h2}>Get set up</Text>
+        <Text style={[type.sub, { fontSize: 13 }]}>
+          {doneCount} of {items.length} done
+        </Text>
+      </View>
+      {todo.slice(0, 3).map((i) => (
+        <View key={i.id} style={styles.row}>
+          <Pressable testID={`setup-${i.id}`} accessibilityRole="button" accessibilityLabel={i.title} onPress={i.go} style={styles.main}>
+            <View style={styles.icon}>
+              <Ionicons name={i.icon} size={20} color={colors.accent} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[type.body, { fontWeight: '700' }]}>{i.title}</Text>
+              <Text style={[type.sub, { fontSize: 13 }]}>{i.body}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.sub} />
+          </Pressable>
+          <Pressable
+            testID={`setup-skip-${i.id}`}
+            accessibilityRole="button"
+            accessibilityLabel={`Not now: ${i.title}`}
+            hitSlop={8}
+            onPress={() => {
+              haptic.select();
+              mark(i.id);
+            }}
+            style={styles.skip}
+          >
+            <Ionicons name="close" size={18} color={colors.faint} />
+          </Pressable>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: space.md, gap: space.sm, borderWidth: 1.5, borderColor: colors.line },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 56 },
+  icon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.chip, alignItems: 'center', justifyContent: 'center' },
+  skip: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+});

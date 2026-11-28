@@ -219,7 +219,7 @@ export function BillsEditor() {
             </Text>
             {!weeks && every > 1 && parseCents(amount) > 0 ? (
               <Text testID="bill-saving" style={[type.sub, { fontSize: 13, color: colors.accent, fontWeight: '700' }]}>
-                Leftover sets aside about {fmt(perCheck(parseCents(amount), every), currency, { trim: true })} each paycheck, so it is ready when it is due.
+                Leftover puts away about {fmt(perCheck(parseCents(amount), every), currency, { trim: true })} each paycheck, so it is ready when it is due.
               </Text>
             ) : null}
           </View>

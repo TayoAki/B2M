@@ -11,7 +11,7 @@ export type AskAction = { label: string; href?: string; params?: Record<string, 
 export type AskReply = { text: string; actions: AskAction[]; log?: Omit<Expense, 'id'> };
 
 // Words that point to a category, beyond the category names themselves.
-const CATEGORY_WORDS: Record<string, string[]> = {
+export const CATEGORY_WORDS: Record<string, string[]> = {
   food: ['lunch', 'dinner', 'breakfast', 'takeout', 'take out', 'restaurant', 'pizza', 'burger', 'tacos', 'sushi', 'eating out', 'food', 'doordash', 'uber eats', 'mcdonalds', 'chipotle', 'brunch', 'snack'],
   groceries: ['groceries', 'grocery', 'supermarket', 'walmart', 'costco', 'aldi', 'trader joe', 'kroger', 'target run', 'milk', 'eggs'],
   transport: ['gas', 'fuel', 'uber', 'lyft', 'taxi', 'bus', 'train', 'metro', 'subway', 'parking', 'toll', 'transport', 'petrol'],
@@ -26,7 +26,7 @@ const CATEGORY_WORDS: Record<string, string[]> = {
 const TOOLS: { words: string[]; href: string; label: string; say: string; feature?: keyof Features }[] = [
   { words: ['subscription', 'subscriptions', 'cancel'], href: '/audit', label: 'Check subscriptions', say: 'Here is your subscription check. Swipe through and keep only what you use.' },
   { words: ['bill', 'bills', 'rent', 'insurance due', 'yearly bill'], href: '/bills', label: 'Open bills', say: 'Your bills and subscriptions. Yearly ones save a little every paycheck.' },
-  { words: ['sinking', 'fund', 'funds', 'christmas', 'save up', 'save for', 'saving for', 'set aside'], href: '/funds', label: 'Open saving ahead', say: 'Start a fund and I will set a little aside every paycheck.' },
+  { words: ['sinking', 'fund', 'funds', 'christmas', 'save up', 'save for', 'saving for', 'set aside'], href: '/funds', label: 'Open saving for things', say: 'Start a fund and I will put a little away every paycheck.' },
   { words: ['trip', 'travel', 'vacation', 'holiday', 'flight'], href: '/trips', label: 'Plan a trip', say: 'Plan the trip and save for it a little each paycheck.', feature: 'travel' },
   { words: ['debt', 'loan', 'credit card', 'pay off', 'payoff', 'owe'], href: '/debts', label: 'Open debts', say: 'Your debts, highest interest first, with your debt-free date.' },
   { words: ['credit score', 'credit habits', 'utilization'], href: '/credit', label: 'Credit habits', say: 'Five habits that move your credit score.' },
@@ -38,7 +38,7 @@ const TOOLS: { words: string[]; href: string; label: string; say: string; featur
   { words: ['partner', 'together', 'couple', 'wife', 'husband', 'girlfriend', 'boyfriend', 'split', 'shared'], href: '/together', label: 'Budget together', say: 'Share spending with your partner and see who owes who.', feature: 'together' },
   { words: ['insurance', 'will', 'protect', 'protection', 'beneficiary'], href: '/protect', label: 'Protection checklist', say: 'The checklist that keeps one bad day from undoing your progress.' },
   { words: ['overtime', 'bonus', 'paycheck was', 'short paycheck', 'pay changes', 'gig', 'tips'], href: '/paycheck', label: 'This paycheck', say: 'Tell me what really came in this paycheck.' },
-  { words: ['budget', 'income', 'salary', 'payday', 'pay schedule', 'plan'], href: '/plan', label: 'Open your plan', say: 'Your paycheck, payday and what is set aside first.' },
+  { words: ['budget', 'income', 'salary', 'payday', 'pay schedule', 'plan'], href: '/plan', label: 'Open your plan', say: 'Your paycheck, payday and what you pay yourself first.' },
   { words: ['goal', 'goals', '20k', '$20,000'], href: '/goal', label: 'Open your goal', say: 'Your goal and what it needs from each paycheck.' },
   { words: ['category', 'categories'], href: '/categories', label: 'Spending categories', say: 'Add your own categories or hide the ones you do not use.' },
   { words: ['reminder', 'reminders', 'notification', 'notifications'], href: '/notifications', label: 'Reminders', say: 'When and how often I remind you.' },
@@ -63,7 +63,7 @@ function findAmount(t: string): number | null {
   return cents > 0 ? cents : null;
 }
 
-function findCategory(t: string): string | null {
+export function findCategory(t: string): string | null {
   const lower = t.toLowerCase();
   for (const c of activeCategories()) if (c.id !== 'other' && lower.includes(c.label.toLowerCase())) return c.id;
   for (const [id, words] of Object.entries(CATEGORY_WORDS)) if (has(lower, words)) return id;

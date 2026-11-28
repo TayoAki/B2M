@@ -97,7 +97,7 @@ export function FundsScreen() {
 
   return (
     <RouteSheet
-      title="Saving ahead"
+      title="Saving for things"
       footer={draft ? <Button testID="fund-save" title={draft.id ? 'Save' : 'Start this fund'} disabled={!valid} onPress={save} /> : <Button testID="fund-add" title="Start a fund" onPress={() => start()} />}
     >
       <MascotSays
@@ -105,15 +105,15 @@ export function FundsScreen() {
         mood="happy"
         message={
           funds.length
-            ? `This paycheck sets aside ${money(b.plannedTotal)} so the big things are ready when they come. Spend from a fund and your daily number stays put.`
-            : 'Sinking funds turn the big, expected costs into small amounts every paycheck. Christmas stops being a shock.'
+            ? `This paycheck puts away ${money(b.plannedTotal)} so the big things are ready when they come. Spend from a fund and your daily number stays put.`
+            : 'Put a little away every paycheck for the big things you know are coming. Christmas stops being a shock.'
         }
       />
 
       <View style={{ flexDirection: 'row', gap: space.sm }}>
         <Card style={styles.stat}>
           <Text testID="funds-this-paycheck" style={styles.statValue}>{money(b.plannedTotal)}</Text>
-          <Text style={[type.sub, { fontSize: 12 }]}>set aside this paycheck</Text>
+          <Text style={[type.sub, { fontSize: 12 }]}>put away this paycheck</Text>
         </Card>
         <Card style={styles.stat}>
           <Text testID="funds-held" style={styles.statValue}>{money(held)}</Text>
@@ -303,7 +303,7 @@ export function FundsScreen() {
       <Confirm
         visible={!!closing}
         title={`Close ${closing?.name ?? ''}?`}
-        message="It stops saving from your paychecks. What it set aside so far stays in your history."
+        message="It stops saving from your paychecks. What it put away so far stays in your history."
         confirmLabel="Close fund"
         onCancel={() => setClosing(null)}
         onConfirm={() => {

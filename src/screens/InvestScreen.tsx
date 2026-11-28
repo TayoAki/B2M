@@ -54,7 +54,7 @@ export function InvestScreen() {
     : s.cryptoShare > 0.1
       ? `Crypto is ${Math.round(s.cryptoShare * 100)}% of what you own. It can drop by half in a year, so keep it a slice you could live without.`
       : s.plannedFromPay > 0 && s.costKnown > 0 && s.costKnown < s.plannedFromPay * 0.8
-        ? `Your plan set aside ${money(s.plannedFromPay)} to invest, and ${money(s.costKnown)} is in. Move the rest so it can grow.`
+        ? `Your plan put away ${money(s.plannedFromPay)} to invest, and ${money(s.costKnown)} is in. Move the rest so it can grow.`
         : s.gain !== null && s.gain > 0
           ? `Up ${money(s.gain)} on what you paid. Time in the market does the heavy lifting.`
           : 'Keep adding every paycheck. Ups and downs are normal; steady beats perfect.';
@@ -137,7 +137,7 @@ export function InvestScreen() {
             <Card style={styles.stat}>
               <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.3}>{money(s.plannedFromPay)}</Text>
               <Text style={styles.statLabel} maxFontSizeMultiplier={1.3}>
-                Set aside to invest over {s.paychecks} {s.paychecks === 1 ? 'paycheck' : 'paychecks'}
+                Put away to invest over {s.paychecks} {s.paychecks === 1 ? 'paycheck' : 'paychecks'}
               </Text>
             </Card>
           ) : null}

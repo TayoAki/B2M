@@ -5,18 +5,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAccount } from '../components/Account';
 import { Button, Card, Confirm, Label, Row, SheetHeader } from '../components/ui';
 import { APP_NAME, APP_VERSION, PRIVACY_URL, SUPPORT_EMAIL, SUPPORT_URL } from '../config';
-import { computeBudget, describePay, FEATURE_LIST, featuresOf, fmt, monthlyCost, shortDate, toCsv } from '../lib/budget';
+import { describePay, FEATURE_LIST, featuresOf, fmt, monthlyCost, shortDate, toCsv } from '../lib/budget';
 import { parseBackup, pickBackup, shareBackup } from '../lib/backup';
 import { useStore } from '../store';
 import { colors, space, type } from '../theme';
 
-type Sheet = null | 'privacy' | 'how';
+type Sheet = null | 'privacy';
 
 export function Settings() {
   const { state, reset, restore } = useStore();
   const account = useAccount();
   const { settings } = state;
-  const b = computeBudget(state);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [confirm, setConfirm] = useState(false);
   const [notice, setNotice] = useState('');
@@ -69,7 +68,7 @@ export function Settings() {
               icon="sparkles-outline"
               title="Connect your AI"
               subtitle="Use your budget from Claude or ChatGPT"
-              onPress={() => router.push('/account')}
+              onPress={() => router.push('/ai')}
               last={!account.bank}
             />
             {account.bank ? (
@@ -109,7 +108,7 @@ export function Settings() {
               subtitle={(settings.customCategories ?? []).length ? `${(settings.customCategories ?? []).length} of your own` : 'Add your own, hide the ones you do not use'}
               onPress={() => router.push('/categories')}
             />
-            <Row icon="help-circle-outline" title="How your number is worked out" onPress={() => setSheet('how')} last />
+            <Row icon="help-circle-outline" title="How your number is worked out" onPress={() => router.push('/how')} last />
           </Card>
         </View>
 
@@ -218,45 +217,6 @@ export function Settings() {
         </Text>
       </ScrollView>
 
-      <Modal visible={sheet === 'how'} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setSheet(null)}>
-        <SafeAreaView style={styles.sheet}>
-          <SheetHeader title="How your number works" onClose={() => setSheet(null)} />
-          <ScrollView contentContainerStyle={styles.sheetBody}>
-            <Card style={{ gap: 12 }}>
-              <Line label="This paycheck" value={money(settings.incomeCents)} />
-              <Line label="Paid to you first" value={'-' + money(settings.savingsCents + settings.investCents)} />
-              {settings.shareCents > 0 ? <Line label="Set aside to share" value={'-' + money(settings.shareCents)} /> : null}
-              <Line label="Bills before next payday" value={'-' + money(b.billsTotal)} />
-              {b.plannedTotal > 0 ? <Line label="Saving ahead for bills and trips" value={'-' + money(b.plannedTotal)} /> : null}
-              {b.otherIncome.map((o) => (
-                <Line key={o.source.id + o.date.getTime()} label={`${o.source.name}, ${shortDate(o.date)}`} value={'+' + money(o.amountCents)} />
-              ))}
-              {b.received > 0 ? <Line label="Held back last paycheck for these bills" value={'+' + money(b.received)} /> : null}
-              {b.holdBack > 0 ? <Line label="Held back for next paycheck's bills" value={'-' + money(b.holdBack)} /> : null}
-              {b.carry !== 0 ? <Line label={b.carry < 0 ? 'Overspent last paycheck' : 'Left over from last paycheck'} value={(b.carry > 0 ? '+' : '') + money(b.carry)} /> : null}
-              <Line label="Spent so far this paycheck" value={'-' + fmt(b.spentCycle - b.spentToday, settings.currency)} />
-              <View style={{ height: 1, backgroundColor: colors.line }} />
-              <Line
-                label={`Split over ${b.daysLeft} ${b.daysLeft === 1 ? 'day' : 'days'} left`}
-                value={fmt(b.allowanceToday, settings.currency) + ' today'}
-                bold
-              />
-            </Card>
-            <Text style={styles.para}>
-              Your money runs from one payday to the next. Leftover pays you first, then sets aside every bill that is due
-              before your next payday. What remains is split across the days until then. That is your number for the day.
-            </Text>
-            <Text style={styles.para}>
-              Spend less than your number and the difference is shared across the days that remain, so tomorrow goes up a
-              little. Spend more and the following days go down a little.
-            </Text>
-            <Text style={styles.para}>
-              Leftover is a planning aid. It does not connect to your bank and it does not provide financial advice.
-            </Text>
-          </ScrollView>
-        </SafeAreaView>
-      </Modal>
-
       <Modal visible={sheet === 'privacy'} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setSheet(null)}>
         <SafeAreaView style={styles.sheet}>
           <SheetHeader title="Privacy policy" onClose={() => setSheet(null)} />
@@ -331,15 +291,6 @@ export function Settings() {
         }}
       />
     </>
-  );
-}
-
-function Line({ label, value, bold }: { label: string; value: string; bold?: boolean }) {
-  return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.sm }}>
-      <Text style={[type.body, { flex: 1 }, bold && { fontWeight: '700' }]}>{label}</Text>
-      <Text style={[type.body, { fontVariant: ['tabular-nums'] }, bold && { fontWeight: '700' }]}>{value}</Text>
-    </View>
   );
 }
 

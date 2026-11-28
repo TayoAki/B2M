@@ -117,7 +117,7 @@ export function planNotifications(state: AppState, now: Date = new Date()): Plan
             id: `bill-${bill.id}-${d}`,
             date: at(day, 18, 0),
             title: `${bill.name} is due tomorrow`,
-            body: `${money(bill.amountCents)} comes out tomorrow. It's already set aside.`,
+            body: `${money(bill.amountCents)} comes out tomorrow. It's already taken care of.`,
             url: '/bills',
           });
         }

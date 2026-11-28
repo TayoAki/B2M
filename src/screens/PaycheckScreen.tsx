@@ -55,7 +55,7 @@ export function PaycheckScreen() {
         autoFocus
       />
       <Text style={[type.sub, { fontSize: 13 }]}>
-        Your {varies ? 'baseline' : 'usual paycheck'} is {money(s.incomeCents)}.
+        Your {varies ? 'usual pay' : 'usual paycheck'} is {money(s.incomeCents)}.
         {cents > 0 && cents !== s.incomeCents
           ? varies
             ? preview.toBuffer
@@ -70,7 +70,7 @@ export function PaycheckScreen() {
       <Card style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
         <View style={{ flex: 1 }}>
           <Text style={[type.body, { fontWeight: '700' }]}>My pay changes from paycheck to paycheck</Text>
-          <Text style={[type.sub, { fontSize: 13 }]}>For gig work, tips, commission or self-employment. Your usual amount becomes a baseline.</Text>
+          <Text style={[type.sub, { fontSize: 13 }]}>For gig work, tips, commission or self-employment. Your usual amount is what you budget on.</Text>
         </View>
         <Switch
           testID="paycheck-varies"
@@ -86,7 +86,7 @@ export function PaycheckScreen() {
         <Card style={{ gap: 4 }}>
           <Text style={type.label}>Income buffer</Text>
           <Text testID="paycheck-buffer" style={{ fontSize: 26, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] }}>{money(p.bufferAfter)}</Text>
-          <Text style={[type.sub, { fontSize: 13 }]}>Pick a baseline from a lean month. Aim for one or two baselines in the buffer.</Text>
+          <Text style={[type.sub, { fontSize: 13 }]}>Pick your usual pay from a lean month. Aim to keep one or two paychecks in the buffer.</Text>
         </Card>
       ) : null}
     </RouteSheet>

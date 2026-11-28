@@ -18,6 +18,7 @@ import { haptic } from '../lib/haptics';
 import { StreakPill } from '../components/Streak';
 import { QuickAdds } from '../components/QuickAdds';
 import { BankNudge } from '../components/BankNudge';
+import { SetupCard } from '../components/SetupCard';
 import { useStore } from '../store';
 import { colors, radius, space, type } from '../theme';
 
@@ -67,7 +68,7 @@ export function Today() {
   const partnerNote = hv?.notes.filter((n) => n.createdBy !== state.household!.me && !(n.list && n.done) && n.createdAt > (settings.notesSeenAt ?? 0)).sort((a, z) => z.createdAt - a.createdAt)[0] ?? null;
   const partnerName = hv?.partnerName ?? 'Your partner';
   const notes = [
-    pc.toBuffer > 0 ? `${money(pc.toBuffer)} above your baseline went to your buffer` : '',
+    pc.toBuffer > 0 ? `${money(pc.toBuffer)} above your usual pay went to your buffer` : '',
     pc.fromBuffer > 0 ? `${money(pc.fromBuffer)} from your buffer topped up a short paycheck` : '',
     pc.different && settings.incomeKind !== 'varies' ? `This paycheck was ${money(pc.actual)} instead of ${money(settings.incomeCents)}` : '',
     pc.different && settings.incomeKind === 'varies' && pc.budgeted < settings.incomeCents ? `Short paycheck: budgeting ${money(pc.budgeted)}` : '',
@@ -76,7 +77,7 @@ export function Today() {
     b.received > 0 ? `Includes ${money(b.received)} held back last paycheck for these bills` : '',
     b.holdBack > 0 ? `Holding ${money(b.holdBack)} back for next paycheck's bills` : '',
     b.plannedTotal > 0
-      ? `Setting aside ${money(b.plannedTotal)} for ${b.planned.map((x) => x.name).slice(0, 2).join(' and ')}${b.planned.length > 2 ? ` and ${b.planned.length - 2} more` : ''}`
+      ? `Putting away ${money(b.plannedTotal)} for ${b.planned.map((x) => x.name).slice(0, 2).join(' and ')}${b.planned.length > 2 ? ` and ${b.planned.length - 2} more` : ''}`
       : '',
     ...b.otherIncome.map((o) => `Includes ${money(o.amountCents)} from ${o.source.name} on ${shortDate(o.date)}`),
   ].filter(Boolean);
@@ -147,7 +148,7 @@ export function Today() {
       testID: 'nudge-adjust',
       icon: 'flag-outline',
       title: 'Payday adjustment',
-      body: `To keep your goal on track, paid to you first went from ${money(adjust.from)} to ${money(adjust.to)} a paycheck.`,
+      body: `To keep your goal on track, what is saved for you went from ${money(adjust.from)} to ${money(adjust.to)} a paycheck.`,
       onPress: () => router.push('/goal'),
     },
     settings.incomeKind === 'varies' && !pc.different && diffDays(b.start, now) <= 2 && {
@@ -155,7 +156,7 @@ export function Today() {
       testID: 'nudge-paycheck',
       icon: 'cash-outline',
       title: 'Payday: how much came in?',
-      body: `Your budget uses your ${money(settings.incomeCents)} baseline. Tell me the real amount so extra goes to your buffer.`,
+      body: `Your budget uses your ${money(settings.incomeCents)} usual pay. Tell me the real amount so extra goes to your buffer.`,
       onPress: () => router.push('/paycheck'),
     },
     !!partnerNote && {
@@ -288,9 +289,9 @@ export function Today() {
           segments={[{ value: ringValue, color: hero }]}
         >
           <Text style={[type.label, { color: hero }]} maxFontSizeMultiplier={1.3}>{short ? 'Short this paycheck' : over ? 'Over budget today' : 'Left today'}</Text>
-          <View testID="left-today">
+          <Pressable testID="left-today" accessibilityRole="button" accessibilityHint="Shows how your number is worked out" onPress={() => router.push('/how')}>
             <Money cents={shownLeft} currency={settings.currency} size={50} color={colors.onStrong} />
-          </View>
+          </Pressable>
           <Text style={styles.heroSub} maxFontSizeMultiplier={1.3}>
             {short
               ? `bills are ${money(b.billsTotal)}`
@@ -374,6 +375,8 @@ export function Today() {
 
       <BankNudge />
 
+      <SetupCard />
+
       <QuickAdds />
 
       <FadeInUp delay={90} style={{ gap: space.sm }}>
@@ -425,7 +428,7 @@ export function Today() {
         <Pressable
           testID="pay-first"
           accessibilityRole="button"
-          accessibilityLabel={`Paid to you first, ${paid.perCheck > 0 ? `${money(paid.perCheck)} this paycheck` : 'nothing yet'}`}
+          accessibilityLabel={`Saved for you, ${paid.perCheck > 0 ? `${money(paid.perCheck)} this paycheck` : 'nothing yet'}`}
           onPress={() => router.push('/plan')}
           style={({ pressed }) => [styles.tile, { backgroundColor: colors.lime }, pressed && { opacity: 0.85 }]}
         >
@@ -483,9 +486,20 @@ export function Today() {
               );
             })}
           </Card>
-          <Text style={[type.sub, { fontSize: 13 }]}>Already set aside from this paycheck. They never come out of your daily number.</Text>
+          <Text style={[type.sub, { fontSize: 13 }]}>Already taken out of this paycheck. They never come out of your daily number.</Text>
         </View>
       ) : null}
+
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm }}>
+        <Pressable testID="today-add-bill" accessibilityRole="button" onPress={() => router.push('/bills')} style={styles.quickLink}>
+          <Ionicons name="receipt-outline" size={16} color={colors.accent} />
+          <Text style={styles.quickLinkText}>Add a bill</Text>
+        </Pressable>
+        <Pressable testID="today-save-for" accessibilityRole="button" onPress={() => router.push('/funds')} style={styles.quickLink}>
+          <Ionicons name="layers-outline" size={16} color={colors.accent} />
+          <Text style={styles.quickLinkText}>Save for something</Text>
+        </Pressable>
+      </View>
 
       <Pressable testID="paycheck-different" accessibilityRole="button" onPress={() => router.push('/paycheck')} style={styles.textBtn}>
         <Text style={[type.sub, { fontSize: 14, fontWeight: '700', color: colors.accent }]}>
@@ -601,6 +615,8 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
+  quickLink: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card },
+  quickLinkText: { color: colors.ink, fontWeight: '700', fontSize: 14 },
   body: { padding: space.md, gap: space.lg, paddingBottom: 120 },
   hero: {
     backgroundColor: colors.strong,

@@ -79,7 +79,7 @@ export function TripsScreen() {
           {preview ? (
             <Text testID="trip-preview" style={[type.sub, { fontSize: 14, color: colors.accent, fontWeight: '700' }]}>
               {preview.perPaycheck > 0 && preview.paychecksLeft > 0
-                ? `Leftover sets aside about ${money(preview.perPaycheck)} from this paycheck and ${preview.paychecksLeft} more before you go. That is ${money(preview.allowanceToday)} a day while you are there.`
+                ? `Leftover puts away about ${money(preview.perPaycheck)} from this paycheck and ${preview.paychecksLeft} more before you go. That is ${money(preview.allowanceToday)} a day while you are there.`
                 : `It comes out of this paycheck, since you go before the next payday. That is ${money(preview.allowanceToday)} a day while you are there.`}
             </Text>
           ) : null}

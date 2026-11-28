@@ -48,7 +48,7 @@ export function WindfallScreen() {
   const shareCents = Math.round(left * (hasPlan ? pct.share : 0.1));
   const enjoyCents = left - investCents - saveCents - shareCents;
   const parts = [
-    { label: 'Set aside for tax', amountCents: taxCents, icon: 'document-text-outline' as const },
+    { label: 'Put away for tax', amountCents: taxCents, icon: 'document-text-outline' as const },
     { label: 'High-interest debt', amountCents: debtCents, icon: 'card-outline' as const },
     { label: 'Emergency fund to 3 months', amountCents: cushionCents, icon: 'umbrella-outline' as const },
     { label: 'Invest', amountCents: investCents, icon: 'trending-up' as const },
@@ -109,7 +109,7 @@ export function WindfallScreen() {
           <Field label="How much came in?" prefix={s.currency} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0" testID="windfall-amount" />
           <Chips options={KINDS.map((k) => ({ id: k, label: k }))} value={kind} onChange={setKind} testPrefix="windfall-kind" />
           <View style={{ gap: space.xs }}>
-            <Label>Tax to set aside</Label>
+            <Label>Tax to put away</Label>
             <Chips testPrefix="windfall-tax" options={[0, 22, 37].map((t) => ({ id: t, label: t ? `${t}%` : 'None' }))} value={tax} onChange={setTax} />
             <Text style={[type.sub, { fontSize: 13 }]}>
               Bonuses and refunds are usually taxed already. A large gift, inheritance or win may not be: ask a tax professional.

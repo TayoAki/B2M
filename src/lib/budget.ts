@@ -49,6 +49,10 @@ export type Settings = {
   hiddenCategories?: string[]; // built-in categories the user does not use
   /** The last payment the bank showed for each bill: bill id -> when and how much. */
   billsPaid?: Record<string, { at: number; cents: number }>;
+  /** Get set up items done or dismissed on Today. */
+  setupDone?: string[];
+  /** A bank was connected at least once. */
+  bankConnected?: boolean;
 };
 /** Money that comes in besides the main paycheck. */
 export type IncomeSource = { id: string; name: string; amountCents: number; pay: PaySchedule; business?: boolean };

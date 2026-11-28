@@ -5,24 +5,20 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BillsEditor } from '../components/BillsEditor';
 import { Mascot } from '../components/Mascot';
-import { ReminderAsk } from '../components/ReminderAsk';
-import { FeaturePicker } from '../components/FeaturePicker';
 import { parseBackup, pickBackup } from '../lib/backup';
 import { FadeInUp } from '../components/motion';
 import { CurrencyPicker, PaySchedulePicker } from '../components/PlanFields';
 import { Button, Card, Field, Money } from '../components/ui';
-import { centsToInput, computeBudget, Features, fmt, parseCents, shortDate } from '../lib/budget';
-import { useAccount } from '../components/Account';
-import { SignInForm } from '../components/SignInForm';
+import { centsToInput, computeBudget, fmt, parseCents, shortDate } from '../lib/budget';
 import { router } from 'expo-router';
 import { useStore } from '../store';
 import { colors, radius, space, type } from '../theme';
 
-const STEPS = 8;
+/** Welcome, pay, pay yourself first, bills, your number. Everything else is offered later, on Today. */
+const STEPS = 5;
 
 export function Onboarding() {
   const { state, updateSettings, restore } = useStore();
-  const account = useAccount();
   const [restoreError, setRestoreError] = useState('');
   const { settings } = state;
   const [step, setStep] = useState(0);
@@ -31,15 +27,13 @@ export function Onboarding() {
 
   const b = computeBudget(state);
   const next = () => setStep((s) => s + 1);
-  // Everyday budgeting is always on; the rest starts off so the app stays simple until you want more.
-  const [features, setFeatures] = useState<Features>({ business: false, investing: false, travel: false, together: false });
   const canContinue = step === 1 ? parseCents(income) > 0 : true;
 
   const onContinue = () => {
     if (step === 1) updateSettings({ incomeCents: parseCents(income) });
     if (step === 2) updateSettings({ savingsCents: parseCents(savings) });
-    if (step === 5) updateSettings({ features });
-    if (step === STEPS - 1) updateSettings({ onboarded: true, startedAt: Date.now() });
+    // Everyday budgeting is always on; the rest starts off (Today's setup card offers it), so the app stays simple.
+    if (step === STEPS - 1) updateSettings({ onboarded: true, startedAt: Date.now(), features: settings.features ?? { business: false, investing: false, travel: false, together: false } });
     else next();
   };
 
@@ -163,7 +157,7 @@ export function Onboarding() {
           )}
           {step === 2 && (
             <>
-              <Text style={type.title}>Pay yourself first.</Text>
+              <Text style={type.title}>Save some for you first.</Text>
               <Text style={styles.help}>
                 Before any bill or purchase, decide what goes to future you. It comes off the top of every paycheck, so
                 your daily number never touches it. Even a little counts.
@@ -192,7 +186,7 @@ export function Onboarding() {
                 <Text style={[styles.eylTitle, settings.investCents > 0 && { color: colors.onAccent }]}>Use the 55 / 20 / 15 / 10 plan</Text>
                 <Text style={[styles.eylBody, settings.investCents > 0 && { color: colors.onAccent, opacity: 0.8 }]}>
                   {settings.investCents > 0
-                    ? `${fmt(settings.investCents, settings.currency, { trim: true })} to invest and ${fmt(settings.shareCents, settings.currency, { trim: true })} to share are set aside too. Fine-tune it later in Settings.`
+                    ? `${fmt(settings.investCents, settings.currency, { trim: true })} to invest and ${fmt(settings.shareCents, settings.currency, { trim: true })} to share are put away too. Fine-tune it later in Settings.`
                     : '15% saved, 20% invested, 10% shared, 55% to live on. From You Deserve to Be Rich.'}
                 </Text>
               </Pressable>
@@ -226,45 +220,11 @@ export function Onboarding() {
             <>
               <Text style={type.title}>Which bills come out every month?</Text>
               <Text style={styles.help}>
-                Each bill is set aside from the paycheck it falls in, so your daily number only covers money you can
-                actually spend. Mark subscriptions so you can check them later.
+                Tap the ones you pay. Each comes out of the paycheck it falls in, so your daily number is only money you
+                can really spend.
               </Text>
               <BillsEditor />
             </>
-          )}
-          {step === 5 && (
-            <>
-              <Text style={type.title}>What else can I help with?</Text>
-              <Text style={styles.help}>Pick what fits your life. The rest stays out of your way, and you can change this any time in Settings.</Text>
-              <FeaturePicker value={features} onChange={setFeatures} />
-              <Text
-                testID="feature-all"
-                onPress={() => setFeatures({ business: true, investing: true, travel: true, together: true })}
-                style={[styles.help, { textAlign: 'center', color: colors.accent, fontWeight: '700', paddingVertical: space.sm }]}
-              >
-                Show me everything
-              </Text>
-            </>
-          )}
-          {step === 6 && (
-            <>
-              <Text style={type.title}>Save your budget</Text>
-              <Text style={styles.help}>
-                {account.status === 'signed-in'
-                  ? `You're signed in as ${account.user?.email ?? 'your email'}. Your budget is saved to your account.`
-                  : 'Sign in with your email to keep your budget safe if you lose your phone, and to ask Claude or ChatGPT about it.'}
-              </Text>
-              {account.status === 'signed-in' ? null : account.available === false ? (
-                <Card>
-                  <Text style={type.body}>Accounts are not available right now. You can sign in later from Settings.</Text>
-                </Card>
-              ) : (
-                <SignInForm cta="Email me a link" onSignedIn={(r) => r === 'pushed' && next()} />
-              )}
-            </>
-          )}
-          {step === 7 && (
-            <ReminderAsk onDone={() => updateSettings({ onboarded: true, startedAt: Date.now() })} />
           )}
           {step === 4 && (
             <>
@@ -285,13 +245,13 @@ export function Onboarding() {
               </Card>
               <Card style={{ gap: 12 }}>
                 <Line label="This paycheck" value={fmt(settings.incomeCents, settings.currency, { trim: true })} />
-                <Line label="Paid to you first" value={'-' + fmt(settings.savingsCents + settings.investCents, settings.currency, { trim: true })} />
+                <Line label="Saved for you" value={'-' + fmt(settings.savingsCents + settings.investCents, settings.currency, { trim: true })} />
                 {settings.shareCents > 0 ? (
-                  <Line label="Set aside to share" value={'-' + fmt(settings.shareCents, settings.currency, { trim: true })} />
+                  <Line label="Put away to share" value={'-' + fmt(settings.shareCents, settings.currency, { trim: true })} />
                 ) : null}
                 <Line label="Bills before next payday" value={'-' + fmt(b.billsTotal, settings.currency, { trim: true })} />
                 {b.plannedTotal > 0 ? (
-                  <Line label="Saving ahead for yearly bills" value={'-' + fmt(b.plannedTotal, settings.currency, { trim: true })} />
+                  <Line label="Saving for yearly bills" value={'-' + fmt(b.plannedTotal, settings.currency, { trim: true })} />
                 ) : null}
                 {b.otherIncome.map((o) => (
                   <Line key={o.source.id + o.date.getTime()} label={`${o.source.name}, ${shortDate(o.date)}`} value={'+' + fmt(o.amountCents, settings.currency, { trim: true })} />
@@ -309,8 +269,8 @@ export function Onboarding() {
                   </Text>
                   <Text style={[type.sub, { color: colors.ink }]}>
                     {b.spendable <= 0
-                      ? 'Your bills and money set aside add up to more than you take home.'
-                      : 'After bills and money set aside there is very little left for food and getting around.'}
+                      ? 'Your bills and money put away add up to more than you take home.'
+                      : 'After bills and money put away there is very little left for food and getting around.'}
                     {settings.investCents > 0 || settings.shareCents > 0
                       ? ' Start smaller: save 10% for now and grow it later.'
                       : ' Go back and lower your savings or check your bills.'}
@@ -332,10 +292,10 @@ export function Onboarding() {
           )}
         </ScrollView>
 
-        <View style={[styles.footer, step === 7 && { display: 'none' }]}>
+        <View style={styles.footer}>
           <Button
             testID="continue"
-            title={step === 6 ? (account.status === 'signed-in' ? 'Continue' : 'Not now') : step === 5 ? 'Almost done' : step === 4 ? 'Continue' : step === 3 && state.bills.length === 0 ? 'Skip for now' : step === 2 && parseCents(savings) === 0 ? 'Not right now' : 'Continue'}
+            title={step === 4 ? 'Start using Leftover' : step === 3 ? (state.bills.length === 0 ? 'Skip, add them later' : 'Show my number') : step === 2 && parseCents(savings) === 0 ? 'Not right now' : 'Continue'}
             onPress={onContinue}
             disabled={!canContinue}
           />
