@@ -35,6 +35,10 @@ export type Settings = {
   householdEndedAt?: number;
   /** An invite code from a link, kept until you join or dismiss it. */
   pendingInvite?: string;
+  /** One-tap buttons you saved for things you buy often. */
+  quickAdds?: { id: string; label: string; amountCents: number; category: string; note: string }[];
+  /** Learned quick adds you removed, by their key, so they do not come back. */
+  hiddenQuickAdds?: string[];
   /** The newest partner note you have seen on Today. */
   notesSeenAt?: number;
   /** What actually came in, for paychecks that were different, keyed by the start of the pay cycle. */

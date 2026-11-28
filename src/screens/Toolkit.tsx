@@ -36,6 +36,7 @@ export function Toolkit() {
   const inv = { holdings: state.portfolio.holdings.length, total: portfolioSummary(state).total };
   const subs = state.bills.filter((b) => b.kind === 'subscription');
   const tools: { href: Href; icon: IconName; title: string; status: string; id: string }[] = [
+    { id: 'shortcuts', href: '/shortcuts', icon: 'flash-outline', title: 'Faster logging', status: 'Siri, Shortcuts and the widget' },
     { id: 'funds', href: '/funds', icon: 'layers-outline', title: 'Saving ahead', status: openFunds.length ? `${openFunds.length} ${openFunds.length === 1 ? 'fund' : 'funds'} · ${money(heldFunds)} held` : 'Sinking funds for the big things' },
     { id: 'together', href: '/together', icon: 'people-outline', title: 'Budget together', status: state.household ? (householdView(state.household).partnerName ? `With ${householdView(state.household).partnerName}` : 'Waiting for your partner') : 'Share spending with a partner' },
     { id: 'trips', href: '/trips', icon: 'airplane-outline', title: 'Trips', status: nextTrip ? `${nextTrip.name} · ${shortDate(new Date(nextTrip.start))}` : 'Save up, then spend from its own budget' },

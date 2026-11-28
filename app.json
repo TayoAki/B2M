@@ -39,7 +39,30 @@
           "enableRemoteNotifications": false
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-widgets",
+        {
+          "widgets": [
+            {
+              "name": "TodayWidget",
+              "displayName": "Left today",
+              "description": "What you can spend today, and your streak. Tap to log.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "accessoryCircular",
+                  "accessoryRectangular",
+                  "accessoryInline"
+                ],
+                "initialLayout": "src/widgets/TodayWidget.tsx"
+              },
+              "android": null
+            }
+          ]
+        }
+      ]
     ],
     "scheme": "leftover"
   }

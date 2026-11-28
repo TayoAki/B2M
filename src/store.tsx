@@ -59,7 +59,8 @@ type Store = {
   /** The expense just added, for the undo bar. Not persisted. */
   lastAdded: { id: string; amountCents: number; at: number } | null;
   updateSettings: (patch: Partial<Settings>) => void;
-  addExpense: (e: Omit<Expense, 'id'>) => void;
+  /** Returns the new expense's id, so it can be undone. */
+  addExpense: (e: Omit<Expense, 'id'>) => string;
   updateExpense: (e: Expense) => void;
   deleteExpense: (id: string) => void;
   saveBill: (b: BillInput) => void;
@@ -149,6 +150,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         settings: { ...s.settings, lastCategory: e.category },
         expenses: [{ ...e, id }, ...s.expenses],
       }));
+      return id;
     },
     [],
   );

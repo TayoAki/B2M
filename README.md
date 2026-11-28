@@ -125,6 +125,13 @@ Money toolkit → Saving ahead. A fund is either "need it by a date" (a target s
 
 Math in `src/lib/budget.ts` (`fundShare`, `fundBalance`).
 
+## Faster logging
+
+- **Quick adds:** something you have logged 3 times in 60 days at the same price becomes a one-tap button on Today (with Undo); star "Save as a quick add" on the expense sheet to pin your own. Long-press to remove. `src/lib/quickadd.ts`.
+- **Ask Nia:** the chat button on Today. Plain English, understood on the phone with no AI service: it logs spending ("spent 18 on tacos with Sam"), answers ("how much can I spend today?", "can I afford a $300 ticket?", "how am I doing?") and opens the right tool ("plan a trip", "pay off my credit card"). `src/lib/ask.ts`.
+- **Siri and Shortcuts:** `leftover://expense?amount=12&category=coffee&note=Latte` opens the expense sheet filled in, and `leftover://ask?q=spent%2012%20on%20lunch` asks Nia. Settings → Faster logging walks through making "Hey Siri, log spending" in the Shortcuts app and gives a link for each quick add.
+- **Home screen and Lock Screen widget (iPhone):** `expo-widgets` with Expo UI (SwiftUI). Small and medium home screen sizes and three Lock Screen styles show what is left today and the streak; tapping opens Add expense. `src/widgets/TodayWidget.tsx`, kept current by `src/components/WidgetBridge.ios.tsx`. Needs a development or store build (not Expo Go) and a real bundle identifier; the app group is `group.<bundle id>`.
+
 ## Pay that changes
 
 Today → "Paycheck different this time?" records what really came in for one paycheck (overtime, a bonus, a short one), and that paycheck budgets the real amount. Switch on "My pay changes from paycheck to paycheck" (onboarding, the plan, or that sheet) for gig work, tips, commission or self-employment: your usual amount becomes a baseline, anything above it goes to an income buffer, and a short paycheck is topped back up from the buffer as far as it can. Today asks on payday. `paycheckIn()` in `src/lib/budget.ts`.

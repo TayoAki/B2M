@@ -16,6 +16,7 @@ import { yearProgress } from '../lib/tools';
 import { dayKey, streakInfo } from '../lib/streak';
 import { haptic } from '../lib/haptics';
 import { StreakPill } from '../components/Streak';
+import { QuickAdds } from '../components/QuickAdds';
 import { useStore } from '../store';
 import { colors, radius, space, type } from '../theme';
 
@@ -241,7 +242,12 @@ export function Today() {
           <Text style={type.sub}>{longDate(now)}</Text>
           <Text style={type.title}>Today</Text>
         </View>
-        <StreakPill />
+        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+          <Pressable testID="open-ask" accessibilityRole="button" accessibilityLabel="Ask Nia" onPress={() => router.push('/ask')} style={styles.askBtn}>
+            <Ionicons name="chatbubble-ellipses" size={20} color={colors.ink} />
+          </Pressable>
+          <StreakPill />
+        </View>
       </View>
 
       <MascotSays
@@ -364,6 +370,8 @@ export function Today() {
           </Pressable>
         </Card>
       ) : null}
+
+      <QuickAdds />
 
       <FadeInUp delay={90} style={{ gap: space.sm }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -622,6 +630,7 @@ const styles = StyleSheet.create({
   seeAll: { fontSize: 14, fontWeight: '700', color: colors.accent },
   seeAllBtn: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end', marginVertical: -10 },
   textBtn: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  askBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   trip: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.lime, borderRadius: radius.lg, padding: space.md },
   tiles: { flexDirection: 'row', gap: space.sm },
   tile: { flex: 1, backgroundColor: colors.card, borderRadius: radius.lg, padding: space.md, gap: 6, minHeight: 132 },

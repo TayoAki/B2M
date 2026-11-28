@@ -8,6 +8,7 @@ import { NATIVE, useAnimatedValue } from '../components/motion';
 import { Button, Confirm, SheetHeader, tap } from '../components/ui';
 import { CalendarPicker } from '../components/CalendarPicker';
 import { useDiscardGuard } from '../components/RouteSheet';
+import { QuickAdds } from '../components/QuickAdds';
 import { tripOn, tripSummary } from '../lib/trips';
 import { addEvent } from '../lib/household';
 import { householdView } from '../lib/householdData';
@@ -17,21 +18,36 @@ import { haptic } from '../lib/haptics';
 import { useStore } from '../store';
 import { colors, radius, space } from '../theme';
 
+/** A category from a link: its id, or its name ("Eating out", "groceries"). */
+function pickCategory(v?: string) {
+  if (!v) return null;
+  const s = v.trim().toLowerCase();
+  return activeCategories().find((c) => c.id === s || c.label.toLowerCase() === s)?.id ?? null;
+}
+
 const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
 export function ExpenseEditor() {
-  const { id, shared: sharedParam } = useLocalSearchParams<{ id?: string; shared?: string }>();
-  const { state, addExpense, updateExpense, deleteExpense, updateWishlist, updateHousehold } = useStore();
+  // Links and Shortcuts can fill the sheet: leftover://expense?amount=12&category=food&note=Lunch
+  const { id, shared: sharedParam, amount: amountParam, category: categoryParam, note: noteParam } = useLocalSearchParams<{
+    id?: string;
+    shared?: string;
+    amount?: string;
+    category?: string;
+    note?: string;
+  }>();
+  const { state, addExpense, updateExpense, deleteExpense, updateWishlist, updateHousehold, updateSettings } = useStore();
   const currency = state.settings.currency;
   const editing = useMemo(() => state.expenses.find((e) => e.id === id) ?? null, [state.expenses, id]);
   const seeded = useRef(false);
   const pop = useAnimatedValue(1);
-  const [amount, setAmount] = useState('');
-  const [category, setCategory] = useState(state.settings.lastCategory);
-  const [note, setNote] = useState('');
+  const [amount, setAmount] = useState(() => (amountParam && parseCents(amountParam) > 0 ? (parseCents(amountParam) / 100).toFixed(2).replace(/\.00$/, '') : ''));
+  const [category, setCategory] = useState(() => pickCategory(categoryParam) ?? state.settings.lastCategory);
+  const [note, setNote] = useState((noteParam ?? '').slice(0, 60));
   const [daysAgo, setDaysAgo] = useState(0);
   const [picking, setPicking] = useState(false);
   const [confirmBig, setConfirmBig] = useState(false);
+  const [saveQuick, setSaveQuick] = useState(false);
   const [first, setFirst] = useState(state.settings.lastCategory);
 
   useEffect(() => {
@@ -88,6 +104,10 @@ export function ExpenseEditor() {
           ? editing.ts
           : new Date().getTime()
         : addDays(startOfDay(new Date()), -daysAgo).getTime() + 12 * 3600000;
+    if (saveQuick && !editing) {
+      const label = note.trim() || categoryById(category).label;
+      updateSettings({ quickAdds: [...(state.settings.quickAdds ?? []), { id: uid(), label, amountCents: cents, category, note: note.trim() }].slice(-8) });
+    }
     const tripId = !fund && trip && forTrip ? trip.id : undefined;
     const fundIdToSave = fund ? fund.id : undefined;
     if (isShared && state.household) {
@@ -269,6 +289,18 @@ export function ExpenseEditor() {
               </Text>
             </Pressable>
           ) : null}
+          {!editing ? (
+            <View style={{ alignSelf: 'stretch', marginTop: space.sm }}>
+              <QuickAdds
+                title=""
+                onPick={(q) => {
+                  setAmount((q.amountCents / 100).toFixed(2).replace(/\.00$/, ''));
+                  setCategory(q.category);
+                  setNote(q.note);
+                }}
+              />
+            </View>
+          ) : null}
           <TextInput
             value={note}
             onChangeText={setNote}
@@ -279,6 +311,21 @@ export function ExpenseEditor() {
             returnKeyType="done"
             style={styles.note}
           />
+          {!editing && cents > 0 ? (
+            <Pressable
+              testID="save-quick"
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: saveQuick }}
+              onPress={() => {
+                tap();
+                setSaveQuick(!saveQuick);
+              }}
+              style={styles.quickToggle}
+            >
+              <Ionicons name={saveQuick ? 'star' : 'star-outline'} size={16} color={saveQuick ? colors.flameIcon : colors.sub} />
+              <Text style={[styles.tripText, saveQuick && { color: colors.ink }]}>{saveQuick ? 'Saved as a quick add' : 'Save as a quick add'}</Text>
+            </Pressable>
+          ) : null}
         </View>
 
         <View>
@@ -409,6 +456,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   amountCurrency: { fontSize: 36, color: colors.sub },
+  quickToggle: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36 },
   tripChip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.line, marginTop: space.sm },
   tripChipOn: { backgroundColor: colors.lime, borderColor: colors.lime },
   tripText: { fontSize: 13, fontWeight: '700', color: colors.sub },

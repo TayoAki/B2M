@@ -91,6 +91,13 @@ export function Settings() {
               onPress={() => router.push('/notifications')}
             />
             <Row
+              testID="row-shortcuts"
+              icon="flash-outline"
+              title="Faster logging"
+              subtitle="Siri, Shortcuts and the home screen widget"
+              onPress={() => router.push('/shortcuts')}
+            />
+            <Row
               testID="row-features"
               icon="options-outline"
               title="What you want help with"

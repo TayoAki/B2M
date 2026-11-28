@@ -9,6 +9,7 @@ import { NotificationBridge } from '../components/NotificationBridge';
 import { PriceBridge } from '../components/PriceBridge';
 import { HouseholdBridge } from '../components/HouseholdBridge';
 import { InviteCatcher } from '../components/InviteCatcher';
+import { WidgetBridge } from '../components/WidgetBridge';
 import { StoreProvider, useStore } from '../store';
 import { colors } from '../theme';
 
@@ -23,6 +24,7 @@ function RootStack() {
       <PriceBridge />
       <HouseholdBridge />
       <InviteCatcher />
+      <WidgetBridge />
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
       <Stack.Protected guard={!onboarded}>
         <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
@@ -63,6 +65,8 @@ function RootStack() {
         <Stack.Screen name="features" options={{ presentation: 'modal' }} />
         <Stack.Screen name="funds" options={{ presentation: 'modal' }} />
         <Stack.Screen name="paycheck" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="ask" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="shortcuts" options={{ presentation: 'modal' }} />
       </Stack.Protected>
     </Stack>
     </>
