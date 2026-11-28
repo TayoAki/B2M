@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { needsDecision, suggest } from '../lib/bank';
+import { suggest, toReview } from '../lib/bank';
 import { getBank } from '../lib/bankApi';
 import type { BankTxn } from '../lib/bank';
 import { useStore } from '../store';
@@ -28,7 +28,7 @@ export function BankNudge() {
     }, [status, bank]),
   );
 
-  const count = inbox.length ? suggest(state, inbox).filter(needsDecision).length : 0;
+  const count = inbox.length ? toReview(state, suggest(state, inbox)).count : 0;
   if (!count) return null;
   return (
     <Pressable testID="bank-nudge" accessibilityRole="button" onPress={() => router.push('/bank')} style={styles.card}>

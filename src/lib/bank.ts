@@ -106,6 +106,18 @@ export function findLogged(t: BankTxn, expenses: Expense[], taken: Set<string>):
 }
 
 /** A bill in the plan that this payment is, by amount (within 10%) and a word of the name. */
+const KIND_WORDS: [RegExp, RegExp][] = [
+  [/\brent\b/, /RENT_AND_UTILITIES_RENT/],
+  [/mortgage/, /LOAN_PAYMENTS_MORTGAGE/],
+  [/internet|wifi|wi-fi|cable/, /INTERNET_AND_CABLE/],
+  [/electric|power|gas & electric/, /GAS_AND_ELECTRICITY/],
+  [/water|sewer/, /WATER/],
+  [/phone|mobile|cell/, /TELEPHONE/],
+  [/car payment|auto loan|car loan/, /LOAN_PAYMENTS_CAR/],
+  [/student loan/, /LOAN_PAYMENTS_STUDENT/],
+  [/insurance/, /INSURANCE/],
+];
+
 export function findBill(t: BankTxn, bills: Bill[]): Bill | null {
   const words = t.name.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 4);
   let amountOnly: Bill | null = null;
@@ -114,6 +126,8 @@ export function findBill(t: BankTxn, bills: Bill[]): Bill | null {
     if (!close) continue;
     const name = b.name.toLowerCase();
     if (words.some((w) => name.includes(w)) || name.split(/[^a-z0-9]+/).some((w) => w.length >= 4 && t.name.toLowerCase().includes(w))) return b;
+    // Rent is often paid to a landlord or property name: match by the bank's category instead.
+    if (KIND_WORDS.some(([re, cat]) => re.test(name) && cat.test(t.detailed ?? ''))) return b;
     if (Math.abs(b.amountCents - t.amountCents) <= 1) amountOnly = b;
   }
   return amountOnly;
@@ -185,6 +199,18 @@ export function needsDecision(x: Suggestion) {
   if (x.kind === 'paycheck') return Math.abs(amount - (x.planned ?? 0)) > Math.max(100, (x.planned ?? 0) * 0.01);
   if (x.kind === 'bill') return !x.bill || Math.abs(x.bill.amountCents - amount) > 1;
   return false;
+}
+
+/**
+ * What is waiting for the person, the same on Today and the bank screen: new purchases and paychecks
+ * since they started with Leftover (from the start of that paycheck), and any payment that looks like a bill.
+ */
+export function toReview(state: AppState, all: Suggestion[]) {
+  const since = cycleBounds(state.settings.startedAt ? new Date(state.settings.startedAt) : new Date(), state.settings.pay).start.getTime();
+  const recent = (x: Suggestion) => new Date(x.txn.date + 'T12:00:00').getTime() >= since;
+  const fresh = all.filter((x) => !x.logged && x.kind === 'spend' && recent(x));
+  const plan = all.filter((x) => needsDecision(x) && (x.kind === 'bill' || (x.kind === 'paycheck' && recent(x))));
+  return { fresh, plan, count: fresh.length + plan.length };
 }
 
 /** A new bill from a bank payment: due on the same day each month. */

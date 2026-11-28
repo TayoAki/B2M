@@ -136,7 +136,7 @@ export function TuneScreen() {
                   }}
                   style={({ pressed }) => [styles.choice, { justifyContent: 'center' }, pressed && { opacity: 0.85 }]}
                 >
-                  <Text style={[styles.choiceText, { flex: 0, color: colors.sub }]}>{question.none}</Text>
+                  <Text style={[styles.choiceText, { textAlign: 'center', color: colors.sub }]}>{question.none}</Text>
                 </Pressable>
               ) : null}
             </View>

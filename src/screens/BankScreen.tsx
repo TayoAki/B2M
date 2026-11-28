@@ -7,7 +7,7 @@ import { MascotSays } from '../components/Mascot';
 import { RouteSheet } from '../components/RouteSheet';
 import { StepUpSheet } from '../components/StepUpSheet';
 import { Button, Card, Confirm, Label } from '../components/ui';
-import { billFrom, expenseFrom, needsDecision, suggest, txnTime, type Suggestion } from '../lib/bank';
+import { billFrom, expenseFrom, needsDecision, suggest, toReview, txnTime, type Suggestion } from '../lib/bank';
 import * as Api from '../lib/bankApi';
 import { fmt, shortDate } from '../lib/budget';
 import { activeCategories, categoryById } from '../lib/categories';
@@ -229,10 +229,10 @@ export function BankScreen() {
   }, [status, load]);
 
   const all = useMemo(() => suggest(state, bank?.inbox ?? []), [state, bank]);
-  const fresh = all.filter((x) => !x.logged && x.kind === 'spend');
+  // Only what happened since you started with Leftover: older paychecks and purchases are not yours to sort out.
+  const { fresh, plan } = toReview(state, all);
   // Several new purchases: one summary with Add all first; the list only when asked for.
   const [reviewing, setReviewing] = useState(false);
-  const plan = all.filter((x) => needsDecision(x) && (x.kind === 'paycheck' || x.kind === 'bill'));
 
   /** Done with these: drop them from the inbox here and on the server. */
   const done = (list: Suggestion[]) => {

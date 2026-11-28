@@ -29,7 +29,7 @@ export function SetupCard() {
 
   // Until it is done, one step covers questions, savings and bills; after that, whatever is still missing.
   const tuned = skipped.has('tune') || (state.bills.length > 0 && (s.savingsCents > 0 || s.investCents > 0));
-  const items: Item[] = [
+  const listed: Item[] = [
     ...(!tuned ? [{ id: 'tune', icon: 'options-outline' as const, title: 'Make your number accurate', body: 'Your bills and savings, about a minute.', done: false, go: open('tune', '/tune') }] : []),
     { id: 'bills', icon: 'receipt-outline', title: 'Add your bills', body: 'Rent, phone, subscriptions. Your number gets accurate.', done: state.bills.length > 0 || !tuned, go: open('bills', '/bills') },
     ...(s.quiz?.debts?.length
@@ -61,6 +61,8 @@ export function SetupCard() {
     },
     { id: 'features', icon: 'apps-outline', title: 'More I can help with', body: 'A side business, investing, trips.', done: false, go: open('features', '/features', true) },
   ];
+  // Until it is done, Make your number accurate stands in for bills and savings (and counts as one item).
+  const items = listed.filter((i) => tuned || (i.id !== 'bills' && i.id !== 'savings'));
   const todo = items.filter((i) => !i.done && !skipped.has(i.id));
   // After a few days it shrinks to one line, so Today stays about today.
   const settled = new Date().getTime() - (s.startedAt || 0) > 3 * 864e5;
