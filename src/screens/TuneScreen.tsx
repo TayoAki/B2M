@@ -30,6 +30,8 @@ export function TuneScreen() {
   const [answers, setAnswers] = useState<QuizAnswers>(s.quiz ?? {});
   const [savings, setSavings] = useState(centsToInput(s.savingsCents));
   const [goalCents, setGoalCents] = useState(0);
+  // While a bill from the queue is open, its own Skip and Save do the footer's job.
+  const [queueOpen, setQueueOpen] = useState(false);
   const id = FLOW[step];
   const question = QUESTIONS.find((q) => q.id === id);
   const money = (c: number) => fmt(c, s.currency, { trim: true });
@@ -78,7 +80,7 @@ export function TuneScreen() {
     next();
   };
 
-  const footer = question ? (
+  const footer = id === 'bills' && queueOpen ? undefined : question ? (
     <View style={{ gap: 4 }}>
       {question.multi && picked(question).length > 0 ? <Button testID="continue" title="Continue" onPress={onContinue} /> : null}
       <Pressable testID="quiz-skip" accessibilityRole="button" onPress={skip} style={styles.skip}>
@@ -217,9 +219,13 @@ export function TuneScreen() {
 
         {id === 'bills' ? (
           <>
-            <Text style={type.title}>Your monthly bills</Text>
-            <Text style={type.sub}>Just the amount and the day. Each comes out of the paycheck it falls in.</Text>
-            <BillsEditor queue />
+            {queueOpen ? null : (
+              <>
+                <Text style={type.title}>Your monthly bills</Text>
+                <Text style={type.sub}>Just the amount and the day. Each comes out of the paycheck it falls in.</Text>
+              </>
+            )}
+            <BillsEditor queue onQueueOpen={setQueueOpen} />
           </>
         ) : null}
 

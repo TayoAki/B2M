@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import {
   Bill,
   BILL_EVERY,
@@ -62,10 +62,14 @@ function nextOn(day: number) {
 }
 
 /** `queue`: open each bill picked in the first-run questions in turn, so only the amount is left to type. */
-export function BillsEditor({ queue = false }: { queue?: boolean } = {}) {
+export function BillsEditor({ queue = false, onQueueOpen }: { queue?: boolean; onQueueOpen?: (open: boolean) => void } = {}) {
   const { state, saveBill, deleteBill } = useStore();
   const [skipped, setSkipped] = useState<string[]>([]);
   const [more, setMore] = useState(false);
+  // Small phones (iPhone SE): leave out the running total while a queued bill is open, so Save stays on screen.
+  const short = useWindowDimensions().height < 720;
+  // Twice-a-year and yearly bills in the queue: which of the next months it is due in (0 = this month).
+  const [monthOffset, setMonthOffset] = useState(0);
   const has = (n: string) => state.bills.some((b) => b.name.toLowerCase() === n.toLowerCase());
   const queued = (except: string[] = []) =>
     queue
@@ -101,6 +105,15 @@ export function BillsEditor({ queue = false }: { queue?: boolean } = {}) {
     .sort((a, z) => rank(a.name) - rank(z.name));
   const valid = name.trim().length > 0 && parseCents(amount) > 0 && !!due;
   const monthlyQuick = !weeks && every === 1 && !pickDate;
+  /** The day grid, also for bills every few months while in the queue (with a month row), so it fits on one screen. */
+  const gridMonths = !weeks && every > 1 && !pickDate && queue && !editingId;
+  const gridMode = monthlyQuick || gridMonths;
+  const onDay = (d: number, offset = monthOffset) => {
+    if (!gridMonths) return nextOn(d);
+    const today = startOfDay(new Date());
+    const at = dayIn(today.getFullYear(), today.getMonth() + offset, d);
+    return at >= today ? at : dayIn(today.getFullYear(), today.getMonth() + offset + every, d);
+  };
   // Bank payments from about the last month and a half show as paid.
   const paidSince = new Date().getTime() - 45 * 864e5;
   const sorted = [...state.bills].sort((a, z) => nextDue(a).getTime() - nextDue(z).getTime());
@@ -117,6 +130,7 @@ export function BillsEditor({ queue = false }: { queue?: boolean } = {}) {
     setDue(preset && /^(rent|mortgage)$/i.test(preset.name) ? nextOn(1) : null);
     setPickDate(false);
     setMore(false);
+    setMonthOffset(0);
     setOpen(true);
   };
   const startEdit = (b: Bill) => {
@@ -160,10 +174,19 @@ export function BillsEditor({ queue = false }: { queue?: boolean } = {}) {
   const inQueue = queue && !editingId && pickedBills(state.settings.quiz).includes(name.trim());
   // In the queue it is just the amount and the day; the rest is one tap away.
   const simple = inQueue && !more;
+  // Tell the screen while a bill from the queue is open, so it can make room (it hides its own footer).
+  const queueOpen = open && inQueue;
+  useEffect(() => {
+    onQueueOpen?.(queueOpen);
+  }, [queueOpen, onQueueOpen]);
 
   return (
     <View style={{ gap: space.md }}>
-      {sorted.length > 0 ? (
+      {queue && open && !editingId && sorted.length > 0 && !short ? (
+        <Text testID="bills-added" style={[type.sub, { fontWeight: '700' }]}>
+          {sorted.length} added · {fmt(total, currency, { trim: true })} a month
+        </Text>
+      ) : sorted.length > 0 && !(queue && open && !editingId) ? (
         <Card style={{ paddingVertical: 4 }}>
           {sorted.map((b, i) => (
             <Pressable key={b.id} accessibilityRole="button" accessibilityLabel={`Edit ${b.name}`} onPress={() => startEdit(b)} style={[styles.bill, i < sorted.length - 1 && styles.border]}>
@@ -196,11 +219,19 @@ export function BillsEditor({ queue = false }: { queue?: boolean } = {}) {
 
       {open ? (
         <View>
-          <Card style={{ gap: space.md }}>
+          <Card style={{ gap: simple ? space.sm + 4 : space.md }}>
             {simple ? (
-              <Text testID="bill-title" style={type.h2}>
-                {name}
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
+                <View style={{ flex: 1 }}>
+                  <Text testID="bill-title" style={type.h2}>
+                    {name}
+                  </Text>
+                  {every > 1 ? <Text style={[type.sub, { fontSize: 13 }]}>{EVERY_TEXT[every]}</Text> : null}
+                </View>
+                <Pressable testID="bill-more" accessibilityRole="button" onPress={() => setMore(true)} hitSlop={8} style={{ minHeight: 32, justifyContent: 'center' }}>
+                  <Text style={{ color: colors.accent, fontWeight: '700' }}>Not monthly?</Text>
+                </Pressable>
+              </View>
             ) : (
               <Field testID="bill-name" label="Name" value={name} onChangeText={setName} placeholder="Rent" autoFocus={!name} maxLength={30} />
             )}
@@ -277,9 +308,34 @@ export function BillsEditor({ queue = false }: { queue?: boolean } = {}) {
               </View>
             )}
             <View style={{ gap: space.xs }}>
-              <Label>{monthlyQuick ? 'Which day is it due?' : 'When is it next due?'}</Label>
-              {monthlyQuick ? (
+              <Label>{monthlyQuick ? 'Which day is it due?' : gridMonths ? 'Which month and day is it next due?' : 'When is it next due?'}</Label>
+              {gridMode ? (
                 <View style={{ gap: space.xs }}>
+                  {gridMonths ? (
+                    <View style={[styles.months, every > 6 && { flexWrap: 'wrap' }]}>
+                      {Array.from({ length: every }, (_, i) => i).map((i) => {
+                        const d = new Date();
+                        const label = new Date(d.getFullYear(), d.getMonth() + i, 1).toLocaleDateString(undefined, { month: 'short' });
+                        const on = monthOffset === i;
+                        return (
+                          <Pressable
+                            key={i}
+                            testID={`bill-month-${i}`}
+                            accessibilityRole="radio"
+                            accessibilityState={{ checked: on }}
+                            onPress={() => {
+                              tap();
+                              setMonthOffset(i);
+                              if (due) setDue(onDay(due.getDate(), i));
+                            }}
+                            style={[styles.month, every > 6 && { flexBasis: '15%' }, on && styles.kindOn]}
+                          >
+                            <Text style={[styles.monthText, on && { color: colors.onStrong }]}>{label}</Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  ) : null}
                   <View style={styles.dayGrid}>
                     {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => {
                       const on = !!due && due.getDate() === Math.min(d, daysInMonth(due.getFullYear(), due.getMonth())) && (d <= 28 || due.getDate() >= 28);
@@ -292,7 +348,7 @@ export function BillsEditor({ queue = false }: { queue?: boolean } = {}) {
                           accessibilityState={{ checked: on }}
                           onPress={() => {
                             tap();
-                            setDue(nextOn(d));
+                            setDue(onDay(d));
                           }}
                           style={[styles.day, on && styles.dayOn]}
                         >
@@ -301,6 +357,7 @@ export function BillsEditor({ queue = false }: { queue?: boolean } = {}) {
                       );
                     })}
                   </View>
+                  {simple ? null : (
                   <Pressable
                     testID="bill-day-pick"
                     accessibilityRole="button"
@@ -313,17 +370,14 @@ export function BillsEditor({ queue = false }: { queue?: boolean } = {}) {
                   >
                     <Text style={{ color: colors.accent, fontWeight: '700', fontSize: 14 }}>Use a calendar</Text>
                   </Pressable>
+                  )}
                 </View>
               ) : (
                 <View style={styles.calWrap}>
                   <CalendarPicker testPrefix="bill-cal" selected={due} minDate={startOfDay(new Date())} onSelect={setDue} />
                 </View>
               )}
-              {simple ? (
-                <Pressable testID="bill-more" accessibilityRole="button" onPress={() => setMore(true)} hitSlop={8} style={{ alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center' }}>
-                  <Text style={{ color: colors.accent, fontWeight: '700' }}>Not monthly?</Text>
-                </Pressable>
-              ) : (
+              {simple ? null : (
                 <Text style={[type.sub, { fontSize: 13 }]}>
                   {due
                     ? weeks
@@ -336,7 +390,7 @@ export function BillsEditor({ queue = false }: { queue?: boolean } = {}) {
                       : `Tap the date it next comes out. It repeats ${weeks ? (weeks === 1 ? 'every week' : 'every 2 weeks') : EVERY_TEXT[every]} after that.`}
                 </Text>
               )}
-              {!weeks && every > 1 && parseCents(amount) > 0 ? (
+              {!weeks && every > 1 && parseCents(amount) > 0 && !simple ? (
                 <Text testID="bill-saving" style={[type.sub, { fontSize: 13, color: colors.accent, fontWeight: '700' }]}>
                   Leftover puts away about {fmt(perCheck(parseCents(amount), every), currency, { trim: true })} each paycheck, so it is ready when it is due.
                 </Text>
@@ -358,7 +412,7 @@ export function BillsEditor({ queue = false }: { queue?: boolean } = {}) {
               )}
               <Button title="Save" style={{ flex: 1 }} disabled={!valid} onPress={() => commit()} testID="save-bill" />
             </View>
-            {!editingId ? (
+            {!editingId && !inQueue ? (
               <Pressable testID="save-bill-another" accessibilityRole="button" disabled={!valid} onPress={() => commit(true)} style={[styles.another, !valid && { opacity: 0.4 }]}>
                 <Text style={styles.anotherText}>Save and add another</Text>
               </Pressable>
@@ -383,8 +437,12 @@ export function BillsEditor({ queue = false }: { queue?: boolean } = {}) {
 }
 
 const styles = StyleSheet.create({
-  dayGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 2 },
-  day: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.chip },
+  dayGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+  months: { flexDirection: 'row', gap: 4 },
+  month: { flex: 1, minHeight: 40, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card },
+  monthText: { fontSize: 14, fontWeight: '700', color: colors.ink },
+  // A seventh of the row each, at any width, so a month is always five even rows; the border is the gap.
+  day: { width: '14.2857%', maxWidth: 48, aspectRatio: 1, borderRadius: 24, borderWidth: 2, borderColor: colors.card, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.chip },
   dayOn: { backgroundColor: colors.accent },
   dayText: { fontSize: 15, fontWeight: '700', color: colors.ink, fontVariant: ['tabular-nums'] },
   bill: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 12 },
