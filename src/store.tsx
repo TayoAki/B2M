@@ -3,51 +3,17 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { AppState, Bill, cycleBounds, DEFAULT_STATE, Expense, Rollover, Settings, Fund, Trip, uid, WishItem } from './lib/budget';
 import type { Business } from './lib/business';
 import { rebaseGoal, type Goal } from './lib/goal';
-import { DEFAULT_TOOLS, type Tools } from './lib/toolsData';
-import { DEFAULT_NOTIFY, type NotifyPrefs } from './lib/notifyData';
+import type { Tools } from './lib/toolsData';
+import type { NotifyPrefs } from './lib/notifyData';
 import { markActive, markActiveFor, settle } from './lib/streak';
-import { DEFAULT_STREAK } from './lib/streakData';
-import { DEFAULT_PORTFOLIO, type Portfolio } from './lib/portfolioData';
+import type { Portfolio } from './lib/portfolioData';
 import { registerCategories } from './lib/categories';
+import { migrate } from './lib/migrate';
 import type { Household } from './lib/householdData';
 
 type BillInput = Pick<Bill, 'name' | 'amountCents' | 'day' | 'kind' | 'every' | 'month' | 'everyWeeks' | 'anchor'> & { id?: string };
 
-/** Brings data saved by older versions up to date. */
-export function migrate(saved: Partial<AppState> & { settings?: Partial<Settings> & { payday?: number } }): AppState {
-  const old: Partial<Settings> & { payday?: number } = saved.settings ?? {};
-  const { payday, ...rest } = old;
-  const now = Date.now();
-  return {
-    settings: {
-      ...DEFAULT_STATE.settings,
-      ...rest,
-      pay: rest.pay ?? (payday ? { kind: 'monthly', day: payday } : DEFAULT_STATE.settings.pay),
-      startedAt: rest.startedAt || (rest.onboarded ? now : 0),
-      checkins: rest.checkins ?? [],
-      otherIncome: rest.otherIncome ?? [],
-      smoothBills: rest.smoothBills ?? true,
-    },
-    bills: (saved.bills ?? []).map((b) => ({ ...b, kind: b.kind ?? 'bill', updatedAt: b.updatedAt ?? now })),
-    expenses: saved.expenses ?? [],
-    wishlist: saved.wishlist ?? [],
-    rollovers: saved.rollovers ?? {},
-    goal: saved.goal ?? null,
-    business: saved.business ?? null,
-    tools: {
-      ...DEFAULT_TOOLS,
-      ...saved.tools,
-      giving: { ...DEFAULT_TOOLS.giving, ...saved.tools?.giving },
-      credit: { ...DEFAULT_TOOLS.credit, ...saved.tools?.credit },
-    },
-    streak: { ...DEFAULT_STREAK, ...saved.streak },
-    notify: { ...DEFAULT_NOTIFY, ...saved.notify },
-    portfolio: { ...DEFAULT_PORTFOLIO, ...saved.portfolio },
-    trips: saved.trips ?? [],
-    funds: saved.funds ?? [],
-    household: saved.household ?? null,
-  };
-}
+export { migrate };
 
 const KEY = 'leftover/v1';
 
@@ -92,6 +58,8 @@ type Store = {
   reset: () => void;
   /** Replaces everything with data from a backup file. */
   restore: (data: Partial<AppState>) => void;
+  /** Adds expenses made elsewhere (an AI app), skipping any already here. */
+  importExpenses: (list: Expense[]) => void;
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -279,6 +247,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const m = migrate(data);
     setState({ ...m, streak: settle(m.streak) });
   }, []);
+  const importExpenses = useCallback((list: Expense[]) => {
+    setState((s) => {
+      const have = new Set(s.expenses.map((e) => e.id));
+      const fresh = list.filter((e) => e && typeof e.id === 'string' && !have.has(e.id) && e.amountCents > 0);
+      if (!fresh.length) return s;
+      let streak = s.streak;
+      for (const e of fresh) streak = markActiveFor(streak, e.ts);
+      return { ...s, streak, expenses: [...fresh, ...s.expenses].sort((a, z) => z.ts - a.ts) };
+    });
+  }, []);
   const reset = useCallback(() => setState(DEFAULT_STATE), []);
 
   const value = useMemo(
@@ -311,8 +289,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       updateBusiness,
       reset,
       restore,
+      importExpenses,
     }),
-    [state, ready, pulse, lastAdded, updateSettings, addExpense, updateExpense, deleteExpense, saveBill, deleteBill, reviewBill, markCheckin, setGoal, decideRollover, applyGoalPlan, updateWishlist, updateTools, updatePortfolio, updateTrips, updateFunds, updateHousehold, deleteCategory, logNoSpend, updateNotify, celebrate, updateBusiness, reset, restore],
+    [state, ready, pulse, lastAdded, updateSettings, addExpense, updateExpense, deleteExpense, saveBill, deleteBill, reviewBill, markCheckin, setGoal, decideRollover, applyGoalPlan, updateWishlist, updateTools, updatePortfolio, updateTrips, updateFunds, updateHousehold, deleteCategory, logNoSpend, updateNotify, celebrate, updateBusiness, reset, restore, importExpenses],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

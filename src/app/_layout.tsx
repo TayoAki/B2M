@@ -10,6 +10,7 @@ import { PriceBridge } from '../components/PriceBridge';
 import { HouseholdBridge } from '../components/HouseholdBridge';
 import { InviteCatcher } from '../components/InviteCatcher';
 import { WidgetBridge } from '../components/WidgetBridge';
+import { AccountProvider } from '../components/Account';
 import { StoreProvider, useStore } from '../store';
 import { colors } from '../theme';
 
@@ -26,10 +27,11 @@ function RootStack() {
       <InviteCatcher />
       <WidgetBridge />
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
-      <Stack.Protected guard={!onboarded}>
+      <Stack.Protected guard={!onboarded} redirectTo="/">
         <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
       </Stack.Protected>
-      <Stack.Protected guard={onboarded}>
+      {/* Explicit, or the sign-in screen (also open) could be picked instead of onboarding. */}
+      <Stack.Protected guard={onboarded} redirectTo="/onboarding">
         <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
         <Stack.Screen name="expense" options={{ presentation: 'modal' }} />
         <Stack.Screen name="plan" options={{ presentation: 'modal' }} />
@@ -67,7 +69,10 @@ function RootStack() {
         <Stack.Screen name="paycheck" options={{ presentation: 'modal' }} />
         <Stack.Screen name="ask" options={{ presentation: 'modal' }} />
         <Stack.Screen name="shortcuts" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="account" options={{ presentation: 'modal' }} />
       </Stack.Protected>
+      {/* Reachable before and after onboarding: the email link opens it. */}
+      <Stack.Screen name="signin" options={{ presentation: 'modal' }} />
     </Stack>
     </>
   );
@@ -77,10 +82,12 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <StoreProvider>
-        <View style={styles.frame}>
-          <RootStack />
-        </View>
-        <StatusBar style="auto" />
+        <AccountProvider>
+          <View style={styles.frame}>
+            <RootStack />
+          </View>
+          <StatusBar style="auto" />
+        </AccountProvider>
       </StoreProvider>
     </SafeAreaProvider>
   );

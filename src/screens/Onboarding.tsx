@@ -12,13 +12,17 @@ import { FadeInUp } from '../components/motion';
 import { CurrencyPicker, PaySchedulePicker } from '../components/PlanFields';
 import { Button, Card, Field, Money } from '../components/ui';
 import { centsToInput, computeBudget, Features, fmt, parseCents, shortDate } from '../lib/budget';
+import { useAccount } from '../components/Account';
+import { SignInForm } from '../components/SignInForm';
+import { router } from 'expo-router';
 import { useStore } from '../store';
 import { colors, radius, space, type } from '../theme';
 
-const STEPS = 7;
+const STEPS = 8;
 
 export function Onboarding() {
   const { state, updateSettings, restore } = useStore();
+  const account = useAccount();
   const [restoreError, setRestoreError] = useState('');
   const { settings } = state;
   const [step, setStep] = useState(0);
@@ -59,7 +63,7 @@ export function Onboarding() {
             purchase takes about three seconds.
           </Text>
           <View style={{ gap: 10, marginTop: space.lg }}>
-            {['No bank login', 'No account or sign-up', 'Your data stays on this phone'].map((t) => (
+            {['No bank login', 'No password, just your email', 'Ask Claude or ChatGPT about your budget'].map((t) => (
               <View key={t} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <Ionicons name="checkmark-circle" size={20} color={colors.lime} />
                 <Text style={{ color: colors.onStrong, fontSize: 16 }}>{t}</Text>
@@ -92,6 +96,15 @@ export function Onboarding() {
             style={{ alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: space.md, marginTop: space.xs }}
           >
             <Text style={{ color: colors.onStrong, opacity: 0.75, fontWeight: '600' }}>Restore from a backup</Text>
+          </Pressable>
+          <Pressable
+            testID="welcome-signin"
+            accessibilityRole="button"
+            accessibilityLabel="I already have an account"
+            onPress={() => router.push('/signin')}
+            style={{ alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: space.md }}
+          >
+            <Text style={{ color: colors.onStrong, opacity: 0.75, fontWeight: '600' }}>I already have an account</Text>
           </Pressable>
           {restoreError ? <Text style={{ color: colors.coralBright, textAlign: 'center' }}>{restoreError}</Text> : null}
         </View>
@@ -234,6 +247,23 @@ export function Onboarding() {
             </>
           )}
           {step === 6 && (
+            <>
+              <Text style={type.title}>Save your budget</Text>
+              <Text style={styles.help}>
+                {account.status === 'signed-in'
+                  ? `You're signed in as ${account.user?.email ?? 'your email'}. Your budget is saved to your account.`
+                  : 'Sign in with your email to keep your budget safe if you lose your phone, and to ask Claude or ChatGPT about it.'}
+              </Text>
+              {account.status === 'signed-in' ? null : account.available === false ? (
+                <Card>
+                  <Text style={type.body}>Accounts are not available right now. You can sign in later from Settings.</Text>
+                </Card>
+              ) : (
+                <SignInForm cta="Email me a link" onSignedIn={(r) => r === 'pushed' && next()} />
+              )}
+            </>
+          )}
+          {step === 7 && (
             <ReminderAsk onDone={() => updateSettings({ onboarded: true, startedAt: Date.now() })} />
           )}
           {step === 4 && (
@@ -302,10 +332,10 @@ export function Onboarding() {
           )}
         </ScrollView>
 
-        <View style={[styles.footer, step === 6 && { display: 'none' }]}>
+        <View style={[styles.footer, step === 7 && { display: 'none' }]}>
           <Button
             testID="continue"
-            title={step === 5 ? 'Almost done' : step === 4 ? 'Continue' : step === 3 && state.bills.length === 0 ? 'Skip for now' : step === 2 && parseCents(savings) === 0 ? 'Not right now' : 'Continue'}
+            title={step === 6 ? (account.status === 'signed-in' ? 'Continue' : 'Not now') : step === 5 ? 'Almost done' : step === 4 ? 'Continue' : step === 3 && state.bills.length === 0 ? 'Skip for now' : step === 2 && parseCents(savings) === 0 ? 'Not right now' : 'Continue'}
             onPress={onContinue}
             disabled={!canContinue}
           />

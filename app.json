@@ -61,7 +61,8 @@
             }
           ]
         }
-      ]
+      ],
+      "expo-secure-store"
     ],
     "scheme": "leftover",
     "runtimeVersion": {

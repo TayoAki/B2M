@@ -1,4 +1,4 @@
-// Contact and policy pages. The policy and support pages are served by server.js on Railway.
+// Contact and policy pages. The policy and support pages are served by the server (server/index.ts) on Railway.
 export const SUPPORT_EMAIL = 'tayo@ugcmediakits.com';
 export const PRIVACY_URL = 'https://web-production-20224370.up.railway.app/privacy';
 export const SUPPORT_URL = 'https://web-production-20224370.up.railway.app/support';

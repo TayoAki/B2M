@@ -99,12 +99,30 @@ The math is in `src/lib/fire.ts`.
 
 ### Price server
 
-`server.js` serves the web build and two endpoints, with no dependencies beyond Node:
+The server (`server/index.ts`, run with `tsx`) serves the web build and these price endpoints:
 
 - `GET /api/crypto/prices?ids=bitcoin,ethereum&vs=usd` returns prices and 24-hour change, cached for a minute per coin.
 - `GET /api/crypto/search?q=sol` returns matching coins, cached for an hour.
 
 Prices come from CoinGecko's public API. For more headroom set `COINGECKO_API_KEY` (a CoinGecko demo key) on the Railway service. The phone apps call the deployed server at `API_BASE` in `src/config.ts`; change it if you move the server.
+
+## Accounts and Connect your AI
+
+Signing in is optional and offered in onboarding (with "Not now"), on the welcome screen ("I already have an account") and in Settings → Account. Everyone signs in with an email link; the same email has a 6-digit code for when the email is opened on another device.
+
+- **Server:** [Better Auth](https://better-auth.com) on Postgres (`server/auth.ts`): magic link, bearer sessions for the app (the token lives in SecureStore), and its MCP plugin as the OAuth server for AI apps, with dynamic client registration and Client ID Metadata Documents.
+- **Sync** (`src/components/Account.tsx`): the phone is the source of truth and uploads a copy a few seconds after each change (`PUT /api/me/state`). A device takes the account's copy only if nothing changed on it since the last sync; if both changed, spending is merged purchase by purchase and the device's plan wins (`src/lib/syncMerge.ts`). Prices and the streak settling don't count as changes. The shared-budget key never leaves the phones: only your share of joint spending goes up, without your partner's notes.
+- **MCP** (`server/mcp.ts`, at `/mcp`): read tools (`get_today`, `can_i_afford`, `list_spending`, `spending_by_category`, `list_bills`, `get_savings`, `get_debts`, `get_net_worth`, `get_investments`, `get_business`, `list_categories`) run the app's own budget math (`server/budget.ts`) in the person's time zone. `log_spending` works only after "Let AI log spending" is turned on in the app; logged spending waits in `ai_pending` until the phone picks it up.
+- **Pages:** `/oauth/sign-in` and `/oauth/consent` are what an AI app opens; `/link` hands an email link to the app (`leftover://signin?token=…`).
+
+Server environment variables:
+
+| Variable | What |
+| --- | --- |
+| `DATABASE_URL` | Postgres. Without it, accounts, sync and MCP are off. Tables are created on start. |
+| `BETTER_AUTH_SECRET` | At least 32 random characters. |
+| `BETTER_AUTH_URL` | The public URL, e.g. `https://web-production-20224370.up.railway.app`. |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Sends the sign-in emails. Until it is set the app says accounts are unavailable and everything else works. |
 
 ## Choose what you want help with
 
@@ -152,7 +170,7 @@ Settings → Budget together. One person starts a shared budget and sends the in
 
 The invite is a tap-to-join link (`leftover://together?code=…`, with a web fallback); someone new keeps the code through onboarding and Today offers to join. Together also has a shared notes card: notes and a checklist either of you can tick off, with your partner's newest note on Today. "Delete it for both of us" removes the encrypted copy from the server and the other phone clears it on its next sync.
 
-Everything is end-to-end encrypted with AES-256-GCM (`expo-crypto`) using a key that exists only inside the invite code. The server (`/api/h/:id/events` in `server.js`) stores an ordered list of encrypted events on the Railway volume at `/data` and cannot read them. Writes need a token derived from the key. Code: `src/lib/household.ts` (crypto and sync), `src/lib/householdData.ts` (how events become balances).
+Everything is end-to-end encrypted with AES-256-GCM (`expo-crypto`) using a key that exists only inside the invite code. The server (`/api/h/:id/events` in `server/index.ts`) stores an ordered list of encrypted events on the Railway volume at `/data` and cannot read them. Writes need a token derived from the key. Code: `src/lib/household.ts` (crypto and sync), `src/lib/householdData.ts` (how events become balances).
 
 ## Also new
 
@@ -211,7 +229,7 @@ npm run build:web
 npm run serve:web
 ```
 
-This runs `server.js`, which serves the site and the crypto price endpoints on `PORT` (default 3000).
+This runs `server/index.ts` with `tsx`, which serves the site, the APIs and `/mcp` on `PORT` (default 3000). For accounts locally, set `DATABASE_URL`; `DEV_INBOX=1` keeps sign-in emails in memory at `/api/dev/inbox` instead of sending them (never in production).
 
 ## Before you submit to the App Store
 
@@ -219,7 +237,7 @@ Already set:
 
 - **Bundle ID / package:** `com.ugcmediakits.leftover` (iOS and Android). It becomes permanent once the app is on a store; change it in `app.json` before the first build if you want another.
 - **Support email:** tayo@ugcmediakits.com (`src/config.ts`, the privacy policy and the support page).
-- **Privacy Policy URL:** https://web-production-20224370.up.railway.app/privacy (served by `server.js` from `docs/privacy.html`).
+- **Privacy Policy URL:** https://web-production-20224370.up.railway.app/privacy (served from `docs/privacy.html`).
 - **Support URL:** https://web-production-20224370.up.railway.app/support (`docs/support.html`).
 
 Things only you can do: check that the name "Leftover" is free on the App Store (or rename it in `app.json` and `src/config.ts`), and have an Apple Developer account (and a Google Play developer account for Android).

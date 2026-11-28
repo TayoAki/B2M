@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Linking, Modal, Platform, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useAccount } from '../components/Account';
 import { Button, Card, Confirm, Label, Row, SheetHeader } from '../components/ui';
 import { APP_NAME, APP_VERSION, PRIVACY_URL, SUPPORT_EMAIL, SUPPORT_URL } from '../config';
 import { computeBudget, describePay, FEATURE_LIST, featuresOf, fmt, monthlyCost, shortDate, toCsv } from '../lib/budget';
@@ -13,6 +14,7 @@ type Sheet = null | 'privacy' | 'how';
 
 export function Settings() {
   const { state, reset, restore } = useStore();
+  const account = useAccount();
   const { settings } = state;
   const b = computeBudget(state);
   const [sheet, setSheet] = useState<Sheet>(null);
@@ -51,6 +53,27 @@ export function Settings() {
     <>
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <Text style={type.title}>Settings</Text>
+
+        <View style={{ gap: space.sm }}>
+          <Label>Account</Label>
+          <Card style={{ paddingVertical: 4 }}>
+            <Row
+              testID="row-account"
+              icon={account.status === 'signed-in' ? 'person-circle-outline' : 'log-in-outline'}
+              title={account.status === 'signed-in' ? (account.user?.email ?? 'Your account') : 'Sign in'}
+              subtitle={account.status === 'signed-in' ? 'Synced to your account' : 'Save your budget to an account'}
+              onPress={() => router.push('/account')}
+            />
+            <Row
+              testID="row-connect-ai"
+              icon="sparkles-outline"
+              title="Connect your AI"
+              subtitle="Use your budget from Claude or ChatGPT"
+              onPress={() => router.push('/account')}
+              last
+            />
+          </Card>
+        </View>
 
         <View style={{ gap: space.sm }}>
           <Label>Your plan</Label>
@@ -228,11 +251,17 @@ export function Settings() {
         <SafeAreaView style={styles.sheet}>
           <SheetHeader title="Privacy policy" onClose={() => setSheet(null)} />
           <ScrollView contentContainerStyle={styles.sheetBody}>
-            <Text style={type.h2}>We do not collect your data.</Text>
+            <Text style={type.h2}>Your data, your choice.</Text>
             <Text style={styles.para}>
-              {APP_NAME} stores your income, bills, expenses and investments on your device only. There is no account, no
-              bank connection, no advertising and no analytics or tracking. The amounts you enter are never sent to us or
-              to anyone else. Ask Nia understands what you type on your phone; it is not sent anywhere.
+              Without an account, your income, bills, expenses and investments stay on your phone. If you sign in, a copy of
+              your budget is saved to your account so it is safe and works on your other devices. There is no advertising,
+              no analytics or tracking, and we never sell your data. Ask Nia understands what you type on your phone.
+            </Text>
+            <Text style={type.h2}>AI apps you connect</Text>
+            <Text style={styles.para}>
+              AI apps such as Claude or ChatGPT can read your budget only after you sign in there and tap Allow. They can log
+              spending only if you turn that on. You can disconnect them any time under Connect your AI, and {'"Delete my account"'}
+              removes the account, its copy of your budget and every connection.
             </Text>
             <Text style={type.h2}>Live crypto prices</Text>
             <Text style={styles.para}>

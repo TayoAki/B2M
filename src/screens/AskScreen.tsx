@@ -128,7 +128,7 @@ export function AskScreen() {
             <Ionicons name="arrow-up" size={22} color={colors.onStrong} />
           </Pressable>
         </View>
-        <Text style={styles.fine}>Understood on your phone. Nothing you type is sent anywhere.</Text>
+        <Text style={styles.fine}>Understood on your phone, not by an AI service.</Text>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
