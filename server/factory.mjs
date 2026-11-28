@@ -23,7 +23,8 @@ async function login() {
   const res = await fetchImpl(`${BASE()}/api/Oauth/token`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ appId: process.env.MX_APP_ID, appSecret: process.env.MX_APP_SECRET }),
+    // The field really is "appld" (lower-case L), as the API's own schema spells it.
+    body: JSON.stringify({ appld: process.env.MX_APP_ID, appSecret: process.env.MX_APP_SECRET }),
     signal: AbortSignal.timeout(30_000),
   });
   const d = await res.json().catch(() => ({}));

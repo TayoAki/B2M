@@ -17,7 +17,7 @@ factory.useFetch(async (url, opts) => {
   const reply = (d, status = 200) => ({ ok: status < 400, status, json: async () => d });
   if (u.pathname === '/v3/api/Oauth/token') {
     const b = JSON.parse(opts.body);
-    if (b.appSecret !== 'secret') return reply({ isError: true, code: '-1', message: 'bad' });
+    if (b.appSecret !== 'secret' || b.appld !== 'app') return reply({ isError: true, code: '-1', message: 'bad' });
     logins++;
     return reply({ token: `Bearer t${logins}`, expired: 1380, isError: false, code: '1', message: 'OK' });
   }
