@@ -67,6 +67,37 @@
     "scheme": "leftover",
     "runtimeVersion": {
       "policy": "appVersion"
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "build": {
+          "experimental": {
+            "ios": {
+              "appExtensions": [
+                {
+                  "targetName": "ExpoWidgetsTarget",
+                  "bundleIdentifier": "com.ugcmediakits.leftover.ExpoWidgetsTarget",
+                  "entitlements": {
+                    "com.apple.security.application-groups": [
+                      "group.com.ugcmediakits.leftover"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "projectId": "526b192e-bd7d-49fe-9343-2feb3a2bd790"
+      }
+    },
+    "owner": "tayom",
+    "updates": {
+      "url": "https://u.expo.dev/526b192e-bd7d-49fe-9343-2feb3a2bd790"
     }
   }
 }
