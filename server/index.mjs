@@ -19,6 +19,7 @@
 //   POST /v1/bookings              book a fitting in Square          GET /v1/bookings, POST /v1/bookings/cancel
 //   GET  /v1/inbox                 notifications sent to this phone
 //   GET  /v1/catalog/fabrics       custom-suit fabrics with photos   GET /v1/catalog/image
+//   GET  /v1/catalog/look          a fabric in one jacket look (made once if missing)
 import crypto from 'node:crypto';
 import http from 'node:http';
 import { scan, scanConfigured } from './scan.mjs';
@@ -36,6 +37,7 @@ import * as auth from './auth.mjs';
 import * as sheets from './designs.mjs';
 import * as factory from './factory.mjs';
 import * as catalog from './catalog.mjs';
+import * as looks from './looks.mjs';
 
 const PORT = Number(process.env.PORT || 8787);
 const MAX_BODY = 6 * 1024 * 1024;
@@ -71,6 +73,7 @@ const LIMITS = {
   'GET /v1/designs/sheet': 600,
   'GET /v1/catalog/fabrics': 600,
   'GET /v1/catalog/image': 3000,
+  'GET /v1/catalog/look': 600,
   'GET /v1/designs/photo': 600,
 };
 
@@ -159,6 +162,15 @@ async function sendCampaign({ title, body, url, filter, segmentName }) {
   db.saveCampaign({ id: campaign.id, sent: result.sent, failed: result.failed });
   log('campaign', `sent=${result.sent} failed=${result.failed}`);
   return { campaignId: campaign.id, sent: result.sent, failed: result.failed };
+}
+
+// New look photos cost money to make, so the server makes at most this many an hour.
+let lookWindow = { start: 0, count: 0 };
+function lookBudget() {
+  if (Date.now() - lookWindow.start > 3600e3) lookWindow = { start: Date.now(), count: 0 };
+  if (lookWindow.count >= Number(process.env.LOOKS_PER_HOUR || 120)) return false;
+  lookWindow.count++;
+  return true;
 }
 
 const DEPOSIT_MINUTES = Number(process.env.DEPOSIT_MINUTES || 60);
@@ -599,6 +611,32 @@ const routes = {
     res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=604800', 'access-control-allow-origin': '*' });
     res.end(img);
     return null;
+  },
+
+  // A fabric in one jacket look. Made once by the image API if nobody has made it yet.
+  'GET /v1/catalog/look': async (req, res) => {
+    const q = new URL(req.url, 'http://x').searchParams;
+    const fabric = catalog.fabricById(q.get('fabric'));
+    const key = q.get('look') || '';
+    if (!fabric || !looks.allowed(fabric.look, key)) return [404, { ok: false, reason: 'not_found' }];
+    let img = looks.existingLook(fabric.id, key);
+    if (!img) {
+      if (!looks.canMakeLooks()) return [404, { ok: false, reason: 'not_made' }];
+      if (!lookBudget()) return [429, { ok: false, reason: 'busy' }];
+      img = await looks.makeLook(fabric.id, key).catch(() => null);
+      if (!img) return [502, { ok: false, reason: 'not_made' }];
+      log('look made', `${fabric.id}/${key}`);
+    }
+    res.writeHead(200, { 'content-type': img[0] === 0x89 ? 'image/png' : 'image/jpeg', 'cache-control': 'public, max-age=604800', 'access-control-allow-origin': '*' });
+    res.end(img);
+    return null;
+  },
+
+  // Staff: how many looks have photos, and the next ones to make by hand.
+  'GET /v1/admin/looks': async (req) => {
+    if (!adminOk(req)) return [401, { ok: false, reason: 'unauthorized' }];
+    const list = catalog.fabrics();
+    return [200, { ok: true, ...looks.coverage(list), canMake: looks.canMakeLooks() }];
   },
 
   'GET /v1/designs/sheet': async (req, res) => {

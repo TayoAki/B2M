@@ -1,0 +1,38 @@
+{
+  "about": "Which jacket choices each garment allows, and the words for each in the photo-edit prompt. Only these four choices change a front photo; the rest is in the spec sheet. The first combination of each look is the cut shown in its fabric's house photo.",
+  "looks": {
+    "suit": {
+      "house": "two-notch-flap-novest",
+      "closure": { "two": ["notch", "peak"], "one": ["notch", "peak", "shawl"], "double": ["peak"], "three": ["notch"] },
+      "pockets": ["flap", "jetted", "patch"],
+      "vest": [false, true]
+    },
+    "tuxedo": {
+      "house": "one-peak-jetted-novest",
+      "closure": { "one": ["peak", "shawl"], "two": ["peak"], "double": ["peak"] },
+      "pockets": ["jetted"],
+      "vest": [false, true]
+    },
+    "dinner": {
+      "house": "one-shawl-jetted-novest",
+      "closure": { "one": ["shawl", "peak"], "double": ["peak"] },
+      "pockets": ["jetted"],
+      "vest": [false]
+    }
+  },
+  "words": {
+    "closure": {
+      "one": "single-breasted with exactly one front button, fastened",
+      "two": "single-breasted with exactly two front buttons, the top one fastened",
+      "three": "single-breasted with exactly three front buttons, the middle one fastened",
+      "double": "double-breasted with six buttons in two columns of three, fastened"
+    },
+    "buttons": { "one": 1, "two": 2, "three": 3, "double": 6 },
+    "lapel": { "notch": "notch lapels", "peak": "peak lapels", "shawl": "a shawl lapel (one smooth curved lapel with no notch)" },
+    "pockets": { "flap": "flap hip pockets", "jetted": "jetted hip pockets with no flaps", "patch": "patch hip pockets sewn on the outside" },
+    "vest": {
+      "true": "Add a matching waistcoat in exactly the same cloth under the jacket; its V-neck and top buttons show above the jacket's fastened button.",
+      "false": "No waistcoat."
+    }
+  }
+}

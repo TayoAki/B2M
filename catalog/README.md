@@ -1,6 +1,6 @@
 # Fabric shortlist and suit photos
 
-**Status:** all 33 photos made (Nov 28, 2026) and in `server/catalog/photos/`, with 400 × 600 versions in `photos/sm/`.
+**Status:** all 33 photos made (Nov 28, 2026) and in `server/catalog/photos/`, with 400 × 600 versions in `photos/sm/`. These are each fabric's *house look*. Every other jacket look (buttons, lapel, pockets, waistcoat) has its own photo: see [LOOKS.md](LOOKS.md) for the ones still to make, and `server/catalog/looks.json` for which looks each garment allows.
 
 33 fabrics picked from the factory catalog (Matthew A Perry), all in stock with enough cloth for a suit (3.5 m or more): 8 solids, 4 textures, 3 pinstripes, 4 checks, 3 flannels, 4 stretch-and-washable, 4 tuxedo cloths and 3 velvets. See `shortlist-sheet.jpg` for all the swatches, and `server/catalog/fabrics.json` for the data the app reads.
 

@@ -6,7 +6,8 @@ import { cachedPhoto, renderKey, renderPhoto, seedPhoto } from '../lib/api';
 import { config } from '../lib/config';
 import { Button, H2, Segmented, Small } from '../components/ui';
 import { designSpec, designTitle, FABRICS, newDesign } from '../lib/designs';
-import { inHouseLook, KIND_LABEL, KINDS, loadFabrics, withFabric, type Fabric } from '../lib/fabrics';
+import { KIND_LABEL, KINDS, loadFabrics, withFabric, type Fabric } from '../lib/fabrics';
+import { choices, housePhoto, isHouseLook, lookPhoto, normalize } from '../lib/looks';
 import { fmtLen, suitSize } from '../lib/sizing';
 import { cancel as cancelReminder, remindFinishDesign } from '../lib/notifications';
 import { dropPhoto, keepPhoto, photoSource } from '../lib/photos';
@@ -17,17 +18,69 @@ import { c, radius, space } from '../theme';
 const STEPS = ['Cloth', 'Jacket', 'Trousers', 'Finish', 'Summary'] as const;
 type Shown = { key: string; uri: string };
 
-const fabricPhoto = (id: string) => `${config.apiUrl}/v1/catalog/image?f=photos/${id}.jpg`;
+type PhotoState = {
+  shown: Shown | null;
+  fresh: boolean;
+  failed: boolean;
+  houseCutOnly: boolean;
+  retry: () => void;
+  /** A look photo loading in the background; it replaces the shown one when it arrives. */
+  pending?: string | null;
+  onPendingLoad?: () => void;
+  onPendingError?: () => void;
+};
 
 /**
- * The photo of the design. A factory fabric in its house cut uses the ready-made photo of
- * that fabric, straight away. Any other cut gets an AI photo a moment after the last change,
- * so quick taps through the options make one photo, not one each; looks already seen are
- * cached. If the AI photo can't be made, the fabric's own photo stays up.
+ * Photo of a design in a factory fabric. Every allowed look has its own photo on the server
+ * (made by hand, or made once by the image API the first time someone picks it). The current
+ * photo stays up while the next one loads, a moment after the last change, so quick taps
+ * through the options fetch one photo, not one each. If a look can't be had, the fabric's
+ * house photo is shown and the choices are in the spec sheet.
  */
-function useSuitPhoto(d: SuitDesign) {
+function useLookPhoto(d: SuitDesign): PhotoState {
+  const target = d.fabric ? (isHouseLook(d) ? housePhoto(d) : lookPhoto(d)) : null;
+  const house = housePhoto(d);
+  const [shownUri, setShownUri] = useState<string | null>(house);
+  const [pending, setPending] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string[]>([]);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!target || target === shownUri || failed.includes(target)) return;
+    // House photos exist already; a new look waits for the taps to settle first.
+    const t = setTimeout(() => setPending(target), target === house ? 0 : 700);
+    return () => clearTimeout(t);
+  }, [target, shownUri, failed, attempt, house]);
+
+  const isFailed = !!target && failed.includes(target);
+  return {
+    shown: isFailed && house ? { key: 'fabric', uri: house } : shownUri ? { key: shownUri, uri: shownUri } : null,
+    fresh: !!target && shownUri === target,
+    failed: isFailed,
+    houseCutOnly: isFailed,
+    retry: () => {
+      setFailed((f) => f.filter((x) => x !== target));
+      setAttempt((n) => n + 1);
+    },
+    pending: pending && pending === target ? pending : null,
+    onPendingLoad: () => {
+      if (pending) setShownUri(pending);
+      setPending(null);
+    },
+    onPendingError: () => {
+      if (pending) setFailed((f) => [...f, pending]);
+      setPending(null);
+    },
+  };
+}
+
+/**
+ * AI photo of an older design that has only a colour, not a factory fabric. It updates a
+ * moment after the last change; looks already seen are cached.
+ */
+function useSuitPhoto(d: SuitDesign): PhotoState {
   const key = renderKey(d);
-  const house = d.fabric && inHouseLook(d) ? fabricPhoto(d.fabric.id) : null;
+  const off = !!d.fabric;
   const [shown, setShown] = useState<Shown | null>(() => {
     const saved = photoSource(d.photo);
     if (saved && d.photoKey) {
@@ -38,10 +91,10 @@ function useSuitPhoto(d: SuitDesign) {
   });
   const [failedKey, setFailedKey] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const fresh = !!house || shown?.key === key;
+  const fresh = shown?.key === key;
 
   useEffect(() => {
-    if (fresh || !config.apiUrl) return;
+    if (off || fresh || !config.apiUrl) return;
     let live = true;
     const hit = cachedPhoto(d);
     const t = setTimeout(async () => {
@@ -58,16 +111,13 @@ function useSuitPhoto(d: SuitDesign) {
     };
     // The key captures every option that changes how the suit looks.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, fresh, attempt]);
+  }, [key, fresh, attempt, off]);
 
-  const failed = failedKey === key;
-  // While a new cut's photo is being made (or if it can't be), show the fabric's own photo.
-  const fallback = d.fabric && !fresh && (!shown || failed) ? { key: 'fabric', uri: fabricPhoto(d.fabric.id) } : null;
   return {
-    shown: house ? { key, uri: house } : fallback ?? shown,
+    shown,
     fresh,
-    failed,
-    houseCutOnly: !!fallback && failed,
+    failed: failedKey === key,
+    houseCutOnly: false,
     retry: () => {
       setFailedKey(null);
       setAttempt((n) => n + 1);
@@ -75,7 +125,7 @@ function useSuitPhoto(d: SuitDesign) {
   };
 }
 
-function SuitPhoto({ photo, height }: { photo: ReturnType<typeof useSuitPhoto>; height: number }) {
+function SuitPhoto({ photo, height }: { photo: PhotoState; height: number }) {
   const { shown, fresh, failed, retry } = photo;
   const width = Math.round(height * 0.75);
   if (!config.apiUrl) {
@@ -90,12 +140,15 @@ function SuitPhoto({ photo, height }: { photo: ReturnType<typeof useSuitPhoto>; 
       {shown ? (
         <Image
           source={{ uri: shown.uri }}
-          accessibilityLabel={fresh && photo.shown?.key !== 'fabric' ? 'Photo of your suit' : 'Photo of the fabric made up as a suit'}
+          accessibilityLabel={photo.houseCutOnly ? 'Photo of the fabric in our house cut' : 'Photo of your suit'}
           style={{ height, width, borderRadius: 8, opacity: fresh || photo.houseCutOnly ? 1 : 0.45 }}
         />
       ) : (
         <View style={[s.photoBox, { height, width }]} />
       )}
+      {photo.pending ? (
+        <Image source={{ uri: photo.pending }} onLoad={photo.onPendingLoad} onError={photo.onPendingError} style={s.preload} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+      ) : null}
       {!fresh && (
         <View style={s.photoStatus} pointerEvents={failed ? 'auto' : 'none'}>
           {photo.houseCutOnly ? (
@@ -144,8 +197,11 @@ export default function Builder() {
   const existing = useMemo(() => designs.find((x) => x.id === id), [designs, id]);
   const [d, setD] = useState<SuitDesign>(() => existing ?? newDesign());
   const [step, setStep] = useState(existing ? STEPS.length - 1 : 0);
-  const set = <K extends keyof SuitDesign>(k: K, v: SuitDesign[K]) => setD((x) => ({ ...x, [k]: v }));
-  const photo = useSuitPhoto(d);
+  const set = <K extends keyof SuitDesign>(k: K, v: SuitDesign[K]) => setD((x) => normalize({ ...x, [k]: v }));
+  const lookPhotoState = useLookPhoto(d);
+  const aiPhotoState = useSuitPhoto(d);
+  const photo = d.fabric ? lookPhotoState : aiPhotoState;
+  const allowed = choices(d);
   const [saving, setSaving] = useState(false);
   const [fabrics, setFabrics] = useState<Fabric[] | null>(null);
   const [kind, setKind] = useState<string>(d.fabric?.kind ?? 'Solid');
@@ -155,7 +211,7 @@ export default function Builder() {
       if (!live || !list) return;
       setFabrics(list);
       // A new design starts on the first fabric in stock, in its house cut.
-      if (!existing) setD((x) => (x.fabric ? x : withFabric(x, list.find((f) => f.available) ?? list[0])));
+      if (!existing) setD((x) => (x.fabric ? x : normalize(withFabric(x, list.find((f) => f.available) ?? list[0]))));
     });
     return () => {
       live = false;
@@ -240,10 +296,12 @@ export default function Builder() {
       <View style={s.preview}>
         <SuitPhoto photo={photo} height={last ? 210 : 270} />
         <Small style={s.photoNote}>
-          {photo.fresh && d.fabric && inHouseLook(d)
+          {photo.fresh && d.fabric && isHouseLook(d)
             ? 'Your fabric, made up in our house cut. The spec sheet is what gets made.'
+            : photo.fresh && d.fabric
+              ? 'Your fabric in your cut. Small details can differ; the spec sheet is what gets made.'
             : photo.houseCutOnly
-              ? 'Your fabric in our house cut. Your own choices are in the spec sheet below.'
+              ? 'This look\'s photo isn\'t ready yet.'
               : 'AI photo. Small details can differ from your choices; the spec sheet is what gets made.'}
         </Small>
       </View>
@@ -283,7 +341,7 @@ export default function Builder() {
                       accessibilityLabel={`${f.name}${f.available ? '' : ', out of stock'}`}
                       accessibilityState={{ selected: on, disabled: !f.available }}
                       disabled={!f.available}
-                      onPress={() => setD((x) => withFabric(x, f))}
+                      onPress={() => setD((x) => normalize(withFabric(x, f)))}
                       style={[s.fabric, !f.available && { opacity: 0.4 }]}>
                       <View style={[s.fabricImgWrap, on && s.fabricOn]}>
                         <Image source={{ uri: f.photoSmall }} style={s.fabricImg} resizeMode="cover" />
@@ -336,11 +394,11 @@ export default function Builder() {
         {step === 1 && (
           <>
             <Option label="Front" value={d.closure} onChange={(v) => set('closure', v)}
-              options={[['one', '1 button'], ['two', '2 button'], ['three', '3 button'], ['double', 'Double']]} />
+              options={([['one', '1 button'], ['two', '2 button'], ['three', '3 button'], ['double', 'Double']] as [SuitDesign['closure'], string][]).filter(([v]) => !d.fabric || allowed.closure.includes(v))} />
             <Option label="Lapel" value={d.lapel} onChange={(v) => set('lapel', v)}
-              options={[['notch', 'Notch'], ['peak', 'Peak'], ['shawl', 'Shawl']]} />
+              options={([['notch', 'Notch'], ['peak', 'Peak'], ['shawl', 'Shawl']] as [SuitDesign['lapel'], string][]).filter(([v]) => !d.fabric || allowed.lapel.includes(v))} />
             <Option label="Pockets" value={d.pockets} onChange={(v) => set('pockets', v)}
-              options={[['flap', 'Flap'], ['jetted', 'Jetted'], ['patch', 'Patch']]} />
+              options={([['flap', 'Flap'], ['jetted', 'Jetted'], ['patch', 'Patch']] as [SuitDesign['pockets'], string][]).filter(([v]) => !d.fabric || allowed.pockets.includes(v))} />
             <Option label="Back vents" value={d.vents} onChange={(v) => set('vents', v)}
               options={[['center', 'Centre'], ['side', 'Side'], ['none', 'None']]} />
           </>
@@ -359,8 +417,8 @@ export default function Builder() {
         )}
         {step === 3 && (
           <>
-            <Option label="Waistcoat" value={d.vest ? 'yes' : 'no'} onChange={(v) => set('vest', v === 'yes')}
-              options={[['no', 'Two-piece'], ['yes', 'Three-piece']]} />
+            {allowed.vest.length > 1 || !d.fabric ? <Option label="Waistcoat" value={d.vest ? 'yes' : 'no'} onChange={(v) => set('vest', v === 'yes')}
+              options={[['no', 'Two-piece'], ['yes', 'Three-piece']]} /> : null}
             <Option label="Lining" value={d.lining} onChange={(v) => set('lining', v)}
               options={[['full', 'Full'], ['half', 'Half'], ['unlined', 'Unlined']]} />
             <Option label="Buttons" value={d.buttons} onChange={(v) => set('buttons', v)}
@@ -439,6 +497,7 @@ const s = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.md, height: 44 },
   close: { minWidth: 60, minHeight: 44, justifyContent: 'center' },
   preview: { alignItems: 'center', paddingTop: space.sm, paddingBottom: 6, backgroundColor: c.stage },
+  preload: { position: 'absolute', width: 1, height: 1, opacity: 0 },
   photoNote: { fontSize: 11, lineHeight: 15, marginTop: 6, paddingHorizontal: space.lg, textAlign: 'center' },
   photoBox: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#E3DCCD', borderRadius: 8, padding: space.md },
   photoStatus: { position: 'absolute', left: 0, right: 0, bottom: 12, alignItems: 'center' },
