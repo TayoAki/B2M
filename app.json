@@ -64,6 +64,9 @@
         }
       ]
     ],
-    "scheme": "leftover"
+    "scheme": "leftover",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    }
   }
 }
