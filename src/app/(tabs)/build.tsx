@@ -28,7 +28,6 @@ export default function Build() {
             style={s.sample}
             resizeMode="contain"
           />
-          <Small style={{ marginTop: 6 }}>Example AI photo</Small>
         </View>
       </Screen>
     );
