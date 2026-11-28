@@ -71,3 +71,17 @@ test('lengths fall back to height when the scan did not measure them, and say so
   const { notes } = buildOrder({ design: { ...design, vest: false }, profile: { ...profile, lengths: null } });
   assert.ok(notes.some((n) => /estimated from height/.test(n)));
 });
+
+test('choices from "All factory options" go into the order by id; unknown ids are dropped', () => {
+  const all = JSON.parse(fs.readFileSync(new URL('./catalog/factory-options.json', import.meta.url), 'utf8'));
+  const shoulder = all.garments.jacket.groups.flatMap((g) => g.items).find((i) => /^Shoulder$/i.test(i.name));
+  const roped = shoulder.choices.find((c) => /roped/i.test(c.name));
+  const sidePocket = all.garments.trousers.groups.flatMap((g) => g.items).find((i) => /side pocket/i.test(i.name));
+  const slanted = sidePocket.choices.find((c) => /^slanted pocket$/i.test(c.name));
+  const { order } = buildOrder({ design: { ...design, extras: { jacket: { [shoulder.id]: roped.id, 99999: 1 }, trousers: { [sidePocket.id]: slanted.id, [sidePocket.id + 1]: 424242 } } }, profile });
+  const [jacket, trousers] = order.orderDetail.productDetails;
+  assert.equal(jacket.orderOptions.find((o) => o.id === shoulder.id)?.optionID, roped.id);
+  assert.equal(trousers.orderOptions.find((o) => o.id === sidePocket.id)?.optionID, slanted.id);
+  assert.equal(jacket.orderOptions.some((o) => o.id === 99999), false);
+  assert.equal(trousers.orderOptions.some((o) => o.optionID === 424242), false);
+});

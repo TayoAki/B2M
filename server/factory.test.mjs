@@ -109,3 +109,10 @@ test('buttons, linings and thread colours are served from the trims catalog', as
   assert.ok(trims.buttons.every((b) => b.factory.typeValue === 3) && trims.linings.every((l) => l.factory.typeValue === 2));
   assert.equal(catalog.image('trims/buttons/../../fabrics.json'), null);
 });
+
+test('factory pictures come through our server, factory addresses only', async () => {
+  const catalog = await import('./catalog.mjs');
+  assert.equal(await catalog.remoteImage('https://evil.example/x.png'), null);
+  assert.equal(await catalog.remoteImage('https://www.mx-mtm.com/../etc/passwd'), null);
+  assert.equal(await catalog.remoteImage('https://www.mx-mtm.com/API_Upload/Images/2024/x.svg'), null);
+});

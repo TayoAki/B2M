@@ -1,6 +1,7 @@
 // The custom-suit fabric shortlist: 33 factory fabrics with a photo of each made up as a suit.
 // The list and photos ship with the server (server/catalog/); stock comes from the latest
 // factory sync, so a fabric that runs low drops out of the app by itself.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -71,4 +72,31 @@ export function image(rel) {
 /** For tests: forget the cached list. */
 export function reset() {
   cache = null;
+}
+
+// ---- Factory images (option drawings, embroidery samples) ----
+// Fetched from the factory once, kept on the volume, served from here: faster for phones, and the
+// builder keeps its pictures if the factory's site is slow or down. Factory upload paths only.
+const REMOTE = /^https:\/\/www\.mx-mtm\.com\/API_Upload\/Images\/[\w%./-]{1,200}\.(png|jpe?g)$/i;
+const REMOTE_DIR = () => process.env.FACTORY_IMAGES_DIR || path.join(path.dirname(process.env.STATE_FILE || '/data/app-state.json'), 'factory-images');
+const fetching = new Map();
+
+export async function remoteImage(url) {
+  if (!REMOTE.test(url || '')) return null;
+  const file = path.join(REMOTE_DIR(), crypto.createHash('sha256').update(url).digest('hex').slice(0, 32));
+  try {
+    return fs.readFileSync(file);
+  } catch {}
+  if (!fetching.has(url)) {
+    fetching.set(url, (async () => {
+      const res = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+      if (!res.ok) return null;
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (buf.length > 2_000_000 || !((buf[0] === 0xff && buf[1] === 0xd8) || (buf[0] === 0x89 && buf[1] === 0x50))) return null;
+      fs.mkdirSync(REMOTE_DIR(), { recursive: true });
+      fs.writeFileSync(file, buf);
+      return buf;
+    })().catch(() => null).finally(() => fetching.delete(url)));
+  }
+  return fetching.get(url);
 }

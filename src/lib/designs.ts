@@ -1,3 +1,4 @@
+import factoryOptions from '../../server/catalog/factory-options.json';
 import { detailLines } from './trims';
 import type { SuitDesign } from './types';
 
@@ -59,6 +60,21 @@ export function designTitle(d: SuitDesign) {
   return `${fabricName(d.color)} ${d.pattern === 'solid' ? '' : L.pattern[d.pattern].toLowerCase() + ' '}${cut}`.replace(/\s+/g, ' ');
 }
 
+type FactoryItem = { id: number; name: string; choices: { id: number; name: string }[] };
+const ITEMS: Record<string, FactoryItem[]> = Object.fromEntries(
+  Object.entries((factoryOptions as unknown as { garments: Record<string, { groups: { items: FactoryItem[] }[] }> }).garments).map(([g, v]) => [g, v.groups.flatMap((x) => x.items)]),
+);
+const clean = (t: string) => t.replace(/\s+/g, ' ').replace(/Handamade/gi, 'Handmade').replace(/Neapolian/gi, 'Neapolitan').trim();
+
+/** The "All factory options" choices of a design, as "Item: choice" lines per garment. */
+export function extraLines(d: SuitDesign, garment: 'jacket' | 'trousers' | 'waistcoat') {
+  return Object.entries(d.extras?.[garment] ?? {}).flatMap(([itemId, choiceId]) => {
+    const item = ITEMS[garment]?.find((i) => i.id === Number(itemId));
+    const choice = item?.choices.find((c) => c.id === choiceId);
+    return item && choice ? [`${clean(item.name)}: ${clean(choice.name)}`] : [];
+  });
+}
+
 /** The spec a tailor or made-to-measure shop needs, grouped the way they ask for it. */
 export function designSpec(d: SuitDesign): { group: string; lines: string[] }[] {
   return [
@@ -72,17 +88,17 @@ export function designSpec(d: SuitDesign): { group: string; lines: string[] }[] 
       group: 'Jacket',
       lines: (() => {
         const x = detailLines(d);
-        return [L.closure[d.closure], L.lapel[d.lapel], x.lapelWidth, L.pockets[d.pockets], x.ticket, L.vents[d.vents], x.buttons, x.sleeve, x.thread].filter(Boolean);
+        return [L.closure[d.closure], L.lapel[d.lapel], x.lapelWidth, L.pockets[d.pockets], x.ticket, L.vents[d.vents], x.buttons, x.sleeve, x.thread, ...extraLines(d, 'jacket')].filter(Boolean);
       })(),
     },
     {
       group: 'Lining',
       lines: d.lining === 'unlined' ? ['Unlined'] : [L.lining[d.lining], detailLines(d).lining],
     },
-    { group: 'Trousers', lines: [L.front[d.front], L.leg[d.leg], L.hem[d.hem], L.waistband[d.waistband]] },
+    { group: 'Trousers', lines: [L.front[d.front], L.leg[d.leg], L.hem[d.hem], L.waistband[d.waistband], ...extraLines(d, 'trousers')] },
     {
       group: 'Extras',
-      lines: [d.vest ? 'Matching waistcoat' : 'No waistcoat', d.monogram ? `Monogram: ${d.monogram}` : 'No monogram'],
+      lines: [d.vest ? ['Matching waistcoat', ...extraLines(d, 'waistcoat')].join(', ') : 'No waistcoat', d.monogram ? `Monogram: ${d.monogram}` : 'No monogram'],
     },
   ];
 }

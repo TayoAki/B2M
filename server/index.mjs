@@ -75,6 +75,7 @@ const LIMITS = {
   'GET /v1/catalog/fabrics': 600,
   'GET /v1/catalog/image': 3000,
   'GET /v1/catalog/look': 600,
+  'GET /v1/catalog/remote': 6000,
   'GET /v1/designs/photo': 600,
 };
 
@@ -621,6 +622,14 @@ const routes = {
   },
 
   // A fabric in one jacket look. Made once by the image API if nobody has made it yet.
+  'GET /v1/catalog/remote': async (req, res) => {
+    const img = await catalog.remoteImage(new URL(req.url, 'http://x').searchParams.get('u'));
+    if (!img) return [404, { ok: false, reason: 'not_found' }];
+    res.writeHead(200, { 'content-type': img[0] === 0x89 ? 'image/png' : 'image/jpeg', 'cache-control': 'public, max-age=2592000', 'access-control-allow-origin': '*' });
+    res.end(img);
+    return null;
+  },
+
   'GET /v1/catalog/look': async (req, res) => {
     const q = new URL(req.url, 'http://x').searchParams;
     const fabric = catalog.fabricById(q.get('fabric'));

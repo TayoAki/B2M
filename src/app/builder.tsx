@@ -4,6 +4,7 @@ import { ActivityIndicator, Alert, Image, Platform, Pressable, ScrollView, Share
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cachedPhoto, renderKey, renderPhoto, seedPhoto } from '../lib/api';
 import { config } from '../lib/config';
+import { AllOptions, countChoices, EMBROIDERY, tidy, viaServer } from '../components/all-options';
 import { FitChip, FitSheet, MadeForYouSheet, OptionTiles, PriceSummary, ReviewSection, TrimGrid } from '../components/builder-parts';
 import { BUTTON_KINDS, BUTTONS, details, LININGS, THREADS, trimImage } from '../lib/trims';
 import { Button, H2, Segmented, Small } from '../components/ui';
@@ -170,6 +171,24 @@ function SuitPhoto({ photo, height }: { photo: PhotoState; height: number }) {
           )}
         </View>
       )}
+    </View>
+  );
+}
+
+function MoreOptions({ title, children }: { title: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={{ marginTop: space.lg }}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((v) => !v)} style={s.more}>
+        <Text style={s.moreText}>{title}</Text>
+        <Text style={s.moreText}>{open ? '−' : '+'}</Text>
+      </Pressable>
+      {open ? (
+        <>
+          <Small style={{ marginTop: 6 }}>Everything the factory can make. Leave any item on Factory standard and your tailor will set it.</Small>
+          {children}
+        </>
+      ) : null}
     </View>
   );
 }
@@ -424,6 +443,9 @@ export default function Builder() {
               options={[['none', 'None'], ['flap', 'With flap'], ['besom', 'Besom']]} />
             <OptionTiles label="Back vents" group="vents" value={d.vents} onChange={(v) => set('vents', v)}
               options={[['side', 'Side vents'], ['center', 'Centre vent'], ['none', 'No vent']]} />
+            <MoreOptions title={`All jacket options (${countChoices('jacket')})`}>
+              <AllOptions garment="jacket" design={d} onChange={(extras) => set('extras', extras)} />
+            </MoreOptions>
           </>
         )}
         {step === 2 && (
@@ -436,12 +458,20 @@ export default function Builder() {
               options={[['plain', 'Plain'], ['cuffed', 'Cuffed']]} />
             <OptionTiles label="Waistband" group="waistband" value={d.waistband} onChange={(v) => set('waistband', v)}
               options={[['loops', 'Belt loops'], ['adjusters', 'Side adjusters']]} />
+            <MoreOptions title={`All trouser options (${countChoices('trousers')})`}>
+              <AllOptions garment="trousers" design={d} onChange={(extras) => set('extras', extras)} />
+            </MoreOptions>
           </>
         )}
         {step === 3 && (
           <>
             {allowed.vest.length > 1 || !d.fabric ? <Option label="Waistcoat" value={d.vest ? 'yes' : 'no'} onChange={(v) => set('vest', v === 'yes')}
               options={[['no', 'Two-piece'], ['yes', `Three-piece ${plus(deltaFor({ ...d, vest: false }, { vest: true }))}`]]} /> : null}
+            {d.vest ? (
+              <MoreOptions title={`Waistcoat options (${countChoices('waistcoat')})`}>
+                <AllOptions garment="waistcoat" design={d} onChange={(extras) => set('extras', extras)} />
+              </MoreOptions>
+            ) : null}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: space.lg }} style={{ marginHorizontal: -space.lg, paddingLeft: space.lg, marginTop: space.md }}>
               {BUTTON_KINDS.map(([k, name]) => (
                 <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: k === buttonKind }} onPress={() => setButtonKind(k)} style={[s.kind, k === buttonKind && s.kindOn]}>
@@ -475,6 +505,13 @@ export default function Builder() {
               autoCapitalize="characters"
               style={s.text}
             />
+            {d.monogram.trim() ? (
+              <>
+                <TrimGrid label="Monogram position" items={EMBROIDERY.positions.map((p) => ({ id: String(p.id), name: tidy(p.name), image: p.image ?? '' }))} value={String(d.monogramPosition ?? EMBROIDERY.positions[0]?.id)} onChange={(id) => set('monogramPosition', Number(id))} shape="square" size={64} imageOf={(t) => viaServer(t.image) ?? ''} />
+                <TrimGrid label="Monogram thread" items={EMBROIDERY.colors.map((p) => ({ id: String(p.id), name: `Colour ${p.name}`, image: p.image ?? '' }))} value={String(d.monogramColor ?? EMBROIDERY.colors[0]?.id)} onChange={(id) => set('monogramColor', Number(id))} shape="square" size={30} imageOf={(t) => viaServer(t.image) ?? ''} />
+                <TrimGrid label="Monogram letters" items={EMBROIDERY.fonts.map((p) => ({ id: String(p.id), name: `Style ${p.name}`, image: p.image ?? '' }))} value={String(d.monogramFont ?? EMBROIDERY.fonts[0]?.id)} onChange={(id) => set('monogramFont', Number(id))} shape="square" size={56} imageOf={(t) => viaServer(t.image) ?? ''} />
+              </>
+            ) : null}
           </>
         )}
         {last && (
@@ -546,6 +583,8 @@ const s = StyleSheet.create({
   close: { minWidth: 60, minHeight: 44, justifyContent: 'center' },
   preview: { alignItems: 'center', paddingTop: space.sm, paddingBottom: 6, backgroundColor: c.stage },
   preload: { position: 'absolute', width: 1, height: 1, opacity: 0 },
+  more: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 48, paddingHorizontal: 14, borderRadius: radius.sm, borderWidth: 1, borderColor: c.line, backgroundColor: c.card },
+  moreText: { fontSize: 15, fontWeight: '700', color: c.ink },
   underPhoto: { position: 'absolute', left: 0, right: 0, bottom: 30, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, flexWrap: 'wrap', paddingHorizontal: space.md },
   pricePill: { minHeight: 32, paddingHorizontal: 12, borderRadius: 999, backgroundColor: c.ink, justifyContent: 'center', marginTop: 6 },
   pricePillText: { color: c.paper, fontSize: 13, fontWeight: '700' },
