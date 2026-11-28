@@ -8,7 +8,7 @@ import { BillsEditor } from '../components/BillsEditor';
 import { Mascot, MascotSays } from '../components/Mascot';
 import { ChooseBudget, SignInForm } from '../components/SignInForm';
 import { parseBackup, pickBackup } from '../lib/backup';
-import { FadeInUp } from '../components/motion';
+import { WelcomeSlides } from '../components/WelcomeSlides';
 import { CurrencyPicker, PaySchedulePicker } from '../components/PlanFields';
 import { Button, Card, Field, Money } from '../components/ui';
 import { addDays, centsToInput, computeBudget, fmt, parseCents, paychecksPerMonth, shortDate, startOfDay } from '../lib/budget';
@@ -110,30 +110,7 @@ export function Onboarding() {
     return (
       <SafeAreaView style={[styles.wrap, { backgroundColor: colors.strong }]}>
         <StatusBar style="light" />
-        <View style={styles.welcome}>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginBottom: space.xl }}>
-            <FadeInUp style={styles.badge}>
-              <Text style={styles.badgeText}>Left today</Text>
-              <Money cents={4250} currency="$" size={56} color={colors.onLime} />
-            </FadeInUp>
-            <View style={styles.halo}>
-              <Mascot size={150} mood="wave" onPress={() => {}} />
-            </View>
-          </View>
-          <Text style={styles.welcomeTitle}>One number.{'\n'}Every day.</Text>
-          <Text style={styles.welcomeBody}>
-            Meet Nia. Together you will always know what you can spend today and still make it to payday. Logging a
-            purchase takes about three seconds.
-          </Text>
-          <View style={{ gap: 10, marginTop: space.lg }}>
-            {['No bank login', 'No password, just your email', 'Ask Claude or ChatGPT about your budget'].map((t) => (
-              <View key={t} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <Ionicons name="checkmark-circle" size={20} color={colors.lime} />
-                <Text style={{ color: colors.onStrong, fontSize: 16 }}>{t}</Text>
-              </View>
-            ))}
-          </View>
-        </View>
+        <WelcomeSlides />
         <View style={styles.footer}>
           <Pressable
             testID="get-started"
