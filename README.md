@@ -44,6 +44,17 @@ The camera needs a development build or a real device (`npx expo run:ios`, or `e
 
 Photos are never stored by either service.
 
+## Accounts
+
+Signing in is optional. An app account is the customer's WooCommerce account on nyonicouture.com:
+- **Email code:** the API makes a 6-digit code (10 minutes, 5 tries) and the WordPress plugin emails it through the site's mail set-up (`/nyoni/v1/app-mail`).
+- **Sign in with Apple** (iPhone): the API checks Apple's signed token.
+- A new email creates a WooCommerce customer; an existing one signs in to it. Square customers with the same email are linked, so store purchases and invoices reach the phone.
+- Measurements, sizes and design choices are backed up to the customer's WordPress account (`nyoni_app_profile` meta) and merged on sign-in (newer sizes win; designs from both phones are kept).
+- Settings → Delete account deletes the WordPress customer (never a staff account) and the server's records.
+
+To turn accounts on: in WooCommerce → Settings → Advanced → REST API, add a key with **Read/Write** access, put the key and secret in Railway as `WOO_KEY` and `WOO_SECRET`, and install plugin version 1.1 (`wordpress/`).
+
 ## Shop, orders and notifications
 
 - **Shop** (`src/app/(tabs)/shop.tsx`, `product/[id].tsx`): products marked visible online in Square, with stock per active store, refreshed every few minutes. Jacket sizes are read from variation names such as `40us - 50eu`, so the shop can show what is in stock in the customer's scanned size.

@@ -6,7 +6,7 @@ export const privacy: Section[] = [
   {
     title: 'The short version',
     body: [
-      `${config.appName} works without an account. Your measurements, sizes and suit designs are stored only on your phone. If you use the camera scan, two photos are sent to our measuring service and deleted as soon as your measurements are worked out.`,
+      `${config.appName} works without an account; then your measurements, sizes and suit designs stay on your phone. You can choose to sign in, which saves them to your Nyoni Couture account. If you use the camera scan, two photos are sent to our measuring service and deleted as soon as your measurements are worked out.`,
     ],
   },
   {
@@ -27,6 +27,16 @@ export const privacy: Section[] = [
       'Only the resulting measurements are sent back to your phone. Our server keeps no copy of them. To limit abuse, it briefly holds the network address of the request in memory.',
       'You can use the app without the camera by typing your measurements or by using the height and weight estimate.',
       'If you ask for an AI photo of a suit design, only the design choices (colour, cloth, cut) are sent to the AI provider to make the picture. No photos of you and no measurements are sent.',
+    ],
+  },
+  {
+    title: 'Your account',
+    body: [
+      'Signing in is optional. Your app account is your Nyoni Couture customer account on nyonicouture.com: signing in with a new email creates one, and signing in with an existing email uses the account you already have.',
+      'You sign in with a 6-digit code we email you, or with Sign in with Apple. If you use Apple and choose to hide your email, we use the private relay address Apple gives us.',
+      'While you are signed in, your measurements, sizes, fit preference and suit design choices are saved to your account so they come back on other phones. Photos of you are never saved; AI suit photos stay on the phone that made them.',
+      'We look for Square customer records with the same email, so purchases and invoices from our stores can reach your phone.',
+      'You can delete your account in Settings at any time. This deletes your account on nyonicouture.com and the sizes and designs saved to it. Orders and invoices stay in our sales records, as the law requires.',
     ],
   },
   {
@@ -79,6 +89,12 @@ export const terms: Section[] = [
     title: 'Using the app',
     body: [
       `The ${config.appName} app is provided by ${config.company} free of charge for personal use. By using it you agree to these terms.`,
+    ],
+  },
+  {
+    title: 'Accounts',
+    body: [
+      'Your app account is your Nyoni Couture customer account and is covered by the website terms as well. Keep access to your email or Apple ID secure, since sign-in codes are sent there.',
     ],
   },
   {

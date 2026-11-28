@@ -1,5 +1,6 @@
 // The Nyoni Couture shop: Square catalog and stock through the app's API, and Square checkout.
 import { Platform } from 'react-native';
+import { authHeaders } from './account';
 import { config } from './config';
 
 export type Location = { id: string; name: string; address: string };
@@ -69,7 +70,7 @@ export async function startCheckout(body: { installId: string; variationId: stri
   try {
     const res = await fetch(`${config.apiUrl}/v1/shop/checkout`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...(await authHeaders()) },
       body: JSON.stringify({ ...body, quantity: 1 }),
     });
     const data = await res.json();
@@ -87,7 +88,7 @@ export async function startCheckout(body: { installId: string; variationId: stri
 export async function loadOrders(installId: string): Promise<Order[] | null> {
   if (!config.apiUrl) return null;
   try {
-    const res = await fetch(`${config.apiUrl}/v1/shop/orders`, { headers: { 'x-install-id': installId } });
+    const res = await fetch(`${config.apiUrl}/v1/shop/orders`, { headers: { 'x-install-id': installId, ...(await authHeaders()) } });
     const data = await res.json();
     return res.ok && data.ok ? data.orders : null;
   } catch {

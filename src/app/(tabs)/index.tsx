@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import React from 'react';
-import { Share, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { BodyFigure } from '../../components/figures';
 import { NotifyPrompt } from '../../components/notify';
 import { Body, Button, Card, Display, Eyebrow, H2, Screen, Small } from '../../components/ui';
@@ -23,7 +23,7 @@ const SOURCE: Record<Source, { label: string; note: string }> = {
 };
 
 export default function Sizes() {
-  const { profile, units } = useStore();
+  const { profile, units, account } = useStore();
   const m = profile.measurements;
 
   if (!m || !profile.source) {
@@ -87,6 +87,15 @@ export default function Sizes() {
       </Small>
 
       <NotifyPrompt />
+      {!account && (
+        <Pressable accessibilityRole="button" onPress={() => router.push('/sign-in')} style={s.backup}>
+          <View style={{ flex: 1 }}>
+            <Text style={s.backupTitle}>Save your sizes to your account</Text>
+            <Small>Sign in to keep them on every phone and in store.</Small>
+          </View>
+          <Text style={s.backupGo}>Sign in ›</Text>
+        </Pressable>
+      )}
 
       <View style={[s.advice, { backgroundColor: advice.tone === 'good' ? c.goodBg : c.warnBg }]}>
         <H2 style={{ color: advice.tone === 'good' ? c.good : c.warn }}>{advice.title}</H2>
@@ -140,6 +149,9 @@ export default function Sizes() {
 }
 
 const s = StyleSheet.create({
+  backup: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: c.card, borderRadius: 16, padding: space.md, marginTop: space.md, borderWidth: StyleSheet.hairlineWidth, borderColor: c.line },
+  backupTitle: { fontSize: 15, fontWeight: '600', color: c.ink },
+  backupGo: { fontSize: 15, fontWeight: '600', color: c.chalk },
   heroRow: { flexDirection: 'row', alignItems: 'flex-end', marginTop: space.sm },
   hero: { fontFamily: serif, fontSize: 96, lineHeight: 104, color: c.ink, letterSpacing: -2 },
   pair: { flexDirection: 'row', gap: space.sm, marginTop: space.sm },

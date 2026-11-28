@@ -120,8 +120,8 @@ export async function handleSquareEvent(event) {
 }
 
 /** Orders placed from this phone, with live status from Square. */
-export async function ordersForInstall(installId) {
-  const mine = db.ordersFor(installId);
+export async function ordersForInstall(installId, accountId = null) {
+  const mine = db.ordersFor(installId, accountId);
   if (!mine.length) return [];
   let live = [];
   try {

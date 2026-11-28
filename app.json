@@ -14,7 +14,8 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSCameraUsageDescription": "Nyoni Couture uses the camera to take a front and a side photo of you so it can estimate your suit measurements."
-      }
+      },
+      "usesAppleSignIn": true
     },
     "android": {
       "package": "com.nyonicouture.fit",
@@ -59,7 +60,9 @@
           "icon": "./assets/notification-icon.png",
           "color": "#C4A46A"
         }
-      ]
+      ],
+      "expo-secure-store",
+      "expo-apple-authentication"
     ]
   }
 }

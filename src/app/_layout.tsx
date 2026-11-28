@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AccountSync } from '../components/sync';
 import { listenForTaps, permission, pushToken } from '../lib/notifications';
 import { registerDevice } from '../lib/shop';
 import { StoreProvider, useStore } from '../lib/store';
@@ -41,6 +42,7 @@ function Gate() {
   return (
     <>
     <NotificationSync />
+    <AccountSync />
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.paper } }}>
       <Stack.Screen name="scan/capture" options={{ animation: 'fade', gestureEnabled: false }} />
       <Stack.Screen name="scan/analyzing" options={{ animation: 'fade', gestureEnabled: false }} />

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const FILE = () => process.env.STATE_FILE || '/data/app-state.json';
-const EMPTY = () => ({ devices: {}, orders: {}, seenEvents: [] });
+const EMPTY = () => ({ devices: {}, orders: {}, seenEvents: [], accounts: {}, identities: {}, sessions: {} });
 let state = load();
 let timer = null;
 
@@ -70,7 +70,9 @@ export function linkCustomer(installId, customerId) {
   persist();
 }
 
-export const devicesForCustomer = (customerId) => allDevices().filter((d) => d.customerIds?.includes(customerId));
+/** Phones to tell about something for this Square customer: linked by a purchase, or by a signed-in account. */
+export const devicesForCustomer = (customerId) =>
+  allDevices().filter((d) => d.customerIds?.includes(customerId) || state.accounts[d.accountId]?.squareCustomerIds?.includes(customerId));
 
 export function addOrder(orderId, fields) {
   state.orders[orderId] = { notified: [], createdAt: new Date().toISOString(), ...fields };
@@ -78,9 +80,10 @@ export function addOrder(orderId, fields) {
 }
 
 export const getOrder = (orderId) => state.orders[orderId] ?? null;
-export const ordersFor = (installId) =>
+/** Orders placed from this phone, plus any placed while signed in to this account on other phones. */
+export const ordersFor = (installId, accountId = null) =>
   Object.entries(state.orders)
-    .filter(([, o]) => o.installId === installId)
+    .filter(([, o]) => o.installId === installId || (accountId && o.accountId === accountId))
     .map(([id, o]) => ({ id, ...o }))
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 
@@ -101,4 +104,54 @@ export function firstTime(eventId) {
   if (state.seenEvents.length > 5000) state.seenEvents = state.seenEvents.slice(-4000);
   persist();
   return true;
+}
+
+// --- Accounts -------------------------------------------------------------------------------
+// An account is one customer, linked to their WordPress (WooCommerce) customer and any Square
+// customers with the same email. Identities are the ways they can sign in (email code, Apple).
+
+export const getAccount = (id) => (id && state.accounts[id]) || null;
+export const accountByWpCustomer = (wpCustomerId) => Object.values(state.accounts).find((a) => a.wpCustomerId === wpCustomerId) || null;
+export const accountByIdentity = (identity) => getAccount(state.identities[identity]);
+
+export function saveAccount(id, fields) {
+  state.accounts[id] = { squareCustomerIds: [], createdAt: new Date().toISOString(), ...state.accounts[id], ...fields, id };
+  persist();
+  return state.accounts[id];
+}
+
+export function addIdentity(identity, accountId) {
+  state.identities[identity] = accountId;
+  persist();
+}
+
+/** Sessions are stored by the hash of their token, so a copy of this file cannot sign anyone in. */
+export function addSession(hash, accountId) {
+  state.sessions[hash] = { accountId, createdAt: new Date().toISOString() };
+  persist();
+}
+export const sessionAccount = (hash) => getAccount(state.sessions[hash]?.accountId);
+export function removeSession(hash) {
+  delete state.sessions[hash];
+  persist();
+}
+
+/** Links a phone to an account, creating the phone's record if it has not registered yet. */
+export function linkDeviceToAccount(installId, accountId) {
+  if (!state.devices[installId]) {
+    upsertDevice(installId, { token: null, prefs: { reminders: false, orders: false, offers: false }, accountId });
+    return;
+  }
+  state.devices[installId].accountId = accountId;
+  persist();
+}
+
+/** Removes an account, its sign-in methods and sessions, and unlinks its phones and orders. */
+export function removeAccount(accountId) {
+  delete state.accounts[accountId];
+  for (const [k, v] of Object.entries(state.identities)) if (v === accountId) delete state.identities[k];
+  for (const [k, v] of Object.entries(state.sessions)) if (v.accountId === accountId) delete state.sessions[k];
+  for (const d of Object.values(state.devices)) if (d.accountId === accountId) delete d.accountId;
+  for (const o of Object.values(state.orders)) if (o.accountId === accountId) delete o.accountId;
+  persist();
 }

@@ -5,6 +5,7 @@ import { Alert, Linking, Platform, Pressable, StyleSheet, Switch, Text, View } f
 import { Button, Card, Display, Eyebrow, H2, Screen, Segmented, Small } from '../../components/ui';
 import { config } from '../../lib/config';
 import { askPermission, cancel, cancelAll, notificationsSupported, permission, remindRemeasure } from '../../lib/notifications';
+import { deleteAccount, signOut } from '../../lib/account';
 import { forgetDevice, type NotifyPrefs } from '../../lib/shop';
 import { fmtHeight, fmtWeight } from '../../lib/sizing';
 import { useStore } from '../../lib/store';
@@ -35,7 +36,10 @@ function Toggle({ label, help, value, onChange, first }: { label: string; help: 
 }
 
 export default function Settings() {
-  const { units, setUnits, profile, eraseEverything, notify, setNotify, installId } = useStore();
+  const { units, setUnits, profile, eraseEverything, notify, setNotify, installId, account, setAccount } = useStore();
+  const [accountBusy, setAccountBusy] = useState(false);
+  const [accountError, setAccountError] = useState<string | null>(null);
+  const [confirmingAccount, setConfirmingAccount] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [blocked, setBlocked] = useState(false);
 
@@ -55,8 +59,36 @@ export default function Settings() {
     }
   };
 
+  const leave = async () => {
+    setAccountBusy(true);
+    await signOut();
+    setAccount(null);
+    setAccountBusy(false);
+  };
+  const removeAccount = async () => {
+    setAccountBusy(true);
+    setAccountError(null);
+    const r = await deleteAccount();
+    setAccountBusy(false);
+    setConfirmingAccount(false);
+    if (r.ok) setAccount(null);
+    else setAccountError(r.reason === 'staff_account' ? 'This is a Nyoni Couture staff account, so it can only be changed on the website.' : 'Your account could not be deleted just now. Check your connection and try again.');
+  };
+  const askRemoveAccount = () => {
+    if (Platform.OS === 'web') return setConfirmingAccount(true);
+    Alert.alert(
+      'Delete your account?',
+      `This permanently deletes ${account?.email}, your Nyoni Couture account, including on nyonicouture.com, and the sizes and designs saved to it. Past orders stay in the shop's records. It cannot be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Delete account', style: 'destructive', onPress: removeAccount },
+      ],
+    );
+  };
+
   const erase = async () => {
     // Remove this phone from the server (push token, order links) and cancel reminders too.
+    if (account) await signOut();
     await forgetDevice(installId);
     await cancelAll();
     await eraseEverything();
@@ -65,7 +97,7 @@ export default function Settings() {
   const askErase = () => {
     if (Platform.OS === 'web') return setConfirming(true);
     Alert.alert(
-      'Delete all my data?',
+      'Delete all data on this phone?',
       'This removes your measurements, sizes and suit designs from this phone, and your notification settings and order links from our server. Orders you paid for stay with Nyoni Couture. It cannot be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
@@ -88,6 +120,39 @@ export default function Settings() {
           { value: 'metric', label: 'Centimetres and kilos' },
         ]}
       />
+
+      <H2 style={s.head}>Account</H2>
+      {account ? (
+        <Card style={s.card}>
+          <View style={[s.toggle, { minHeight: 56 }]}>
+            <View style={{ flex: 1 }}>
+              <Text style={s.rowLabel}>{account.firstName ? `${account.firstName}` : 'Signed in'}</Text>
+              <Small style={{ marginTop: 2 }}>{account.email}</Small>
+            </View>
+          </View>
+          <Row label={accountBusy ? 'Signing out…' : 'Sign out'} onPress={leave} />
+          {account.canDelete && <Row label="Delete account" onPress={askRemoveAccount} />}
+        </Card>
+      ) : (
+        <Card style={s.card}>
+          <Row first label="Sign in or create an account" onPress={() => router.push('/sign-in')} />
+        </Card>
+      )}
+      {account && (
+        <Small style={{ marginTop: space.sm, fontSize: 14, lineHeight: 20 }}>
+          Your sizes and designs are saved to this account and come back on any phone you sign in on.
+        </Small>
+      )}
+      {confirmingAccount && (
+        <View style={{ gap: space.sm, marginTop: space.sm }}>
+          <Small style={{ color: c.warn, fontSize: 14 }}>
+            This permanently deletes {account?.email}, including on nyonicouture.com, and the sizes and designs saved to it. It cannot be undone.
+          </Small>
+          <Button kind="danger" label="Yes, delete my account" onPress={removeAccount} disabled={accountBusy} />
+          <Button kind="ghost" label="Cancel" onPress={() => setConfirmingAccount(false)} />
+        </View>
+      )}
+      {accountError && <Small style={{ color: c.warn, marginTop: space.sm, fontSize: 14 }}>{accountError}</Small>}
 
       <H2 style={s.head}>Shopping</H2>
       <Card style={s.card}>
@@ -136,9 +201,9 @@ export default function Settings() {
 
       <H2 style={s.head}>Your data</H2>
       <Small style={{ marginBottom: space.sm, fontSize: 14, lineHeight: 20 }}>
-        {config.appName} has no accounts. Your measurements and designs stay on this phone and
-        photos are never kept. If you turn on notifications or buy something, our server keeps this
-        phone&apos;s notification settings and which orders it placed, so we can send updates.
+        Without an account, your measurements and designs stay on this phone only. Photos are never
+        kept. If you turn on notifications or buy something, our server keeps this phone&apos;s
+        notification settings and which orders it placed, so we can send updates.
       </Small>
       {confirming ? (
         <View style={{ gap: space.sm }}>
@@ -149,7 +214,7 @@ export default function Settings() {
           <Button kind="ghost" label="Cancel" onPress={() => setConfirming(false)} />
         </View>
       ) : (
-        <Button kind="danger" label="Delete all my data" onPress={askErase} />
+        <Button kind="danger" label="Delete all data on this phone" onPress={askErase} />
       )}
 
       <Small style={{ textAlign: 'center', marginTop: space.lg }}>

@@ -178,7 +178,7 @@ export async function shop() {
  * Creates a Square-hosted checkout for one item. Pickup orders go to the chosen store;
  * delivery asks for a shipping address at checkout. Tipping is off (Square's US default is 15%).
  */
-export async function createCheckout({ variationId, quantity, locationId, delivery, redirectUrl, note, idempotencyKey }) {
+export async function createCheckout({ variationId, quantity, locationId, delivery, redirectUrl, note, idempotencyKey, buyerEmail }) {
   const d = await sq('/v2/online-checkout/payment-links', {
     idempotency_key: idempotencyKey,
     order: {
@@ -192,10 +192,20 @@ export async function createCheckout({ variationId, quantity, locationId, delive
       redirect_url: redirectUrl,
     },
     payment_note: note.slice(0, 500),
+    ...(buyerEmail ? { pre_populated_data: { buyer_email: buyerEmail } } : {}),
   });
   const link = d.payment_link || {};
   if (!link.url || !link.order_id) throw new Error('no_link');
   return { url: link.url, orderId: link.order_id, linkId: link.id };
+}
+
+/** Square customers with this email, e.g. from in-store purchases or invoices. */
+export async function customersByEmail(email) {
+  const { customers = [] } = await sq('/v2/customers/search', {
+    query: { filter: { email_address: { exact: email } } },
+    limit: 10,
+  });
+  return customers.map((c) => c.id);
 }
 
 /** Current state of orders, for the My orders screen. */

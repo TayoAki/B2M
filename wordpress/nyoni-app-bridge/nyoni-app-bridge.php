@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Nyoni Couture App Bridge
- * Description: Receives Square webhooks at /wp-json/nyoni/v1/square-webhook, checks Square's signature, and forwards order, payment and invoice events to the Nyoni Couture app so customers get push notifications.
- * Version: 1.0.0
+ * Description: Connects the Nyoni Couture app. Receives Square webhooks at /wp-json/nyoni/v1/square-webhook and forwards them to the app so customers get order updates, and emails app sign-in codes through this site's mail set-up (/wp-json/nyoni/v1/app-mail).
+ * Version: 1.1.0
  * Requires PHP: 7.4
  *
  * Settings go in wp-config.php (never in the database or this file):
@@ -78,7 +78,80 @@ function nyoni_app_bridge_handle(WP_REST_Request $request) {
     return new WP_REST_Response(array('ok' => false, 'reason' => 'forward_failed'), 502);
 }
 
+/** The app API's check, used in reverse: a request from the app must carry this signature. */
+function nyoni_app_bridge_signature_ok($raw, $signature, $secret) {
+    if (!$secret || !$signature) {
+        return false;
+    }
+    return hash_equals(nyoni_app_bridge_sign($raw, $secret), $signature);
+}
+
+/**
+ * Emails a sign-in code for the app. The email is written here from a fixed template, so even
+ * someone holding the bridge secret could only send sign-in codes, not arbitrary emails.
+ * Returns true, or an error string.
+ */
+function nyoni_app_bridge_validate_mail_request($payload, $now) {
+    if (!is_array($payload)) {
+        return 'bad_request';
+    }
+    $to = isset($payload['to']) ? sanitize_email($payload['to']) : '';
+    if (!$to || !is_email($to) || $to !== $payload['to']) {
+        return 'bad_email';
+    }
+    if (!isset($payload['code']) || !preg_match('/^\d{6}$/', (string) $payload['code'])) {
+        return 'bad_code';
+    }
+    // Refuse old or replayed requests.
+    $at = isset($payload['at']) ? (int) floor($payload['at'] / 1000) : 0;
+    if (abs($now - $at) > 300) {
+        return 'stale';
+    }
+    return true;
+}
+
+function nyoni_app_bridge_mail(WP_REST_Request $request) {
+    $raw = $request->get_body();
+    $secret = defined('NYONI_APP_BRIDGE_SECRET') ? NYONI_APP_BRIDGE_SECRET : '';
+    if (!nyoni_app_bridge_signature_ok($raw, $request->get_header('x-nyoni-signature'), $secret)) {
+        return new WP_REST_Response(array('ok' => false, 'reason' => 'bad_signature'), 403);
+    }
+    $payload = json_decode($raw, true);
+    $valid = nyoni_app_bridge_validate_mail_request($payload, time());
+    if ($valid !== true) {
+        return new WP_REST_Response(array('ok' => false, 'reason' => $valid), 400);
+    }
+    $to = $payload['to'];
+    $code = $payload['code'];
+
+    // At most 5 codes an hour to one address, whatever the app asks for.
+    $key = 'nyoni_app_mail_' . md5(strtolower($to));
+    $count = (int) get_transient($key);
+    if ($count >= 5) {
+        return new WP_REST_Response(array('ok' => false, 'reason' => 'too_many'), 429);
+    }
+    set_transient($key, $count + 1, HOUR_IN_SECONDS);
+
+    $site = get_bloginfo('name') ?: 'Nyoni Couture';
+    $subject = sprintf('%s is your %s sign-in code', $code, $site);
+    $body = implode("\n\n", array(
+        sprintf('Your %s app sign-in code is:', $site),
+        $code,
+        'It works for 10 minutes. If you did not ask for it, you can ignore this email; nobody can sign in without the code.',
+        $site,
+    ));
+    $sent = wp_mail($to, $subject, $body, array('Content-Type: text/plain; charset=UTF-8'));
+    return new WP_REST_Response(array('ok' => (bool) $sent), $sent ? 200 : 502);
+}
+
 add_action('rest_api_init', function () {
+    register_rest_route('nyoni/v1', '/app-mail', array(
+        'methods' => 'POST',
+        'callback' => 'nyoni_app_bridge_mail',
+        // Called by the app's server, not a logged-in user; the signature is the protection.
+        'permission_callback' => '__return_true',
+    ));
+
     register_rest_route('nyoni/v1', '/square-webhook', array(
         'methods' => 'POST',
         'callback' => 'nyoni_app_bridge_handle',

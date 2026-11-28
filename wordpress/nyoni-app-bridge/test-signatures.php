@@ -16,5 +16,18 @@ check('rejects a changed body', !nyoni_app_bridge_square_signature_ok($url, $raw
 check('rejects the staging URL signature on production', !nyoni_app_bridge_square_signature_ok(str_replace('nyonicouture', 'staging4.nyonicouture', $url), $raw, $good, $key));
 check('rejects a missing key', !nyoni_app_bridge_square_signature_ok($url, $raw, $good, ''));
 check('rejects a missing signature', !nyoni_app_bridge_square_signature_ok($url, $raw, '', $key));
+// Sign-in code emails
+function sanitize_email($e) { return filter_var($e, FILTER_SANITIZE_EMAIL); }
+function is_email($e) { return (bool) filter_var($e, FILTER_VALIDATE_EMAIL); }
+$now = 1800000000;
+$req = array('to' => 'a@example.com', 'code' => '123456', 'at' => $now * 1000);
+check('accepts a fresh code request', nyoni_app_bridge_validate_mail_request($req, $now) === true);
+check('rejects a code that is not 6 digits', nyoni_app_bridge_validate_mail_request(array_merge($req, array('code' => '12ab56')), $now) === 'bad_code');
+check('rejects a bad address', nyoni_app_bridge_validate_mail_request(array_merge($req, array('to' => 'not an email')), $now) === 'bad_email');
+check('rejects a header-injection address', nyoni_app_bridge_validate_mail_request(array_merge($req, array('to' => "a@example.com\nBcc: x@y.z")), $now) === 'bad_email');
+check('rejects a replayed old request', nyoni_app_bridge_validate_mail_request($req, $now + 600) === 'stale');
+$mailRaw = json_encode($req);
+check('accepts a correctly signed app request', nyoni_app_bridge_signature_ok($mailRaw, nyoni_app_bridge_sign($mailRaw, 'bridge-secret'), 'bridge-secret'));
+check('rejects a wrongly signed app request', !nyoni_app_bridge_signature_ok($mailRaw, nyoni_app_bridge_sign($mailRaw, 'other'), 'bridge-secret'));
 echo nyoni_app_bridge_sign($raw, 'bridge-secret') . "\n";
 exit($fail ? 1 : 0);

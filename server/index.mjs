@@ -11,6 +11,10 @@
 //   POST /v1/devices               register a phone for notifications DELETE /v1/devices
 //   POST /v1/square/events         Square events forwarded by the WordPress plugin (signed)
 //   POST /v1/push/broadcast        send an announcement to phones that opted in (token)
+//   POST /v1/auth/email/start      email a sign-in code              POST /v1/auth/email/verify
+//   POST /v1/auth/apple            Sign in with Apple                POST /v1/auth/sign-out
+//   GET  /v1/account               the signed-in account and its backup
+//   POST /v1/account/profile       save the backup (measurements, designs) DELETE /v1/account
 import crypto from 'node:crypto';
 import http from 'node:http';
 import { scan, scanConfigured } from './scan.mjs';
@@ -22,6 +26,7 @@ import * as square from './square.mjs';
 import * as db from './state.mjs';
 import { handleSquareEvent, notify, ordersForInstall } from './notify.mjs';
 import { isExpoToken } from './push.mjs';
+import * as auth from './auth.mjs';
 
 const PORT = Number(process.env.PORT || 8787);
 const MAX_BODY = 6 * 1024 * 1024;
@@ -40,6 +45,11 @@ const LIMITS = {
   'GET /v1/shop/orders': 240,
   'POST /v1/devices': 60,
   'DELETE /v1/devices': 60,
+  'POST /v1/auth/email/start': 20,
+  'POST /v1/auth/email/verify': 40,
+  'POST /v1/auth/apple': 40,
+  'POST /v1/account/profile': 240,
+  'DELETE /v1/account': 20,
 };
 
 const hits = new Map();
@@ -62,7 +72,7 @@ setInterval(() => {
 
 const CORS = {
   'access-control-allow-origin': '*',
-  'access-control-allow-headers': 'content-type, x-tailor-code, x-install-id',
+  'access-control-allow-headers': 'content-type, authorization, x-tailor-code, x-install-id',
   'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS',
 };
 
@@ -105,7 +115,7 @@ export function bridgeSignatureOk(raw, signature, secret = process.env.BRIDGE_SE
 }
 
 const routes = {
-  'GET /health': async () => [200, { ok: true, scan: scanConfigured(), shop: square.squareConfigured() }],
+  'GET /health': async () => [200, { ok: true, scan: scanConfigured(), shop: square.squareConfigured(), accounts: auth.accountsConfigured() }],
 
   'GET /v1/calibration/export': async (req, res) => {
     if (!exportTokenOk(req.headers.authorization || '')) return [401, { ok: false, reason: 'unauthorized' }];
@@ -196,6 +206,7 @@ const routes = {
     if (have < quantity) return [409, { ok: false, reason: 'out_of_stock' }];
 
     if (!db.getDevice(installId)) db.upsertDevice(installId, { token: null, prefs: { reminders: false, orders: false, offers: false } });
+    const account = auth.accountFromRequest(req);
     const note = `Ordered in the Nyoni Couture app. ${delivery ? 'Ship to the customer.' : `Pickup at ${loc.name}.`} Size: ${v.name}.`;
     const link = await square.createCheckout({
       variationId,
@@ -205,6 +216,7 @@ const routes = {
       redirectUrl: `${PUBLIC_URL()}/v1/shop/thanks`,
       note,
       idempotencyKey: crypto.randomUUID(),
+      buyerEmail: account?.email,
     });
     db.addOrder(link.orderId, {
       installId,
@@ -217,6 +229,7 @@ const routes = {
       locationName: loc.name,
       delivery,
       checkoutUrl: link.url,
+      accountId: account?.id ?? null,
     });
     log('checkout', delivery ? 'delivery' : 'pickup');
     return [200, { ok: true, url: link.url, orderId: link.orderId }];
@@ -225,7 +238,7 @@ const routes = {
   'GET /v1/shop/orders': async (req) => {
     const installId = req.headers['x-install-id'];
     if (!isInstallId(installId)) return [400, { ok: false, reason: 'bad_request' }];
-    return [200, { ok: true, orders: await ordersForInstall(installId) }];
+    return [200, { ok: true, orders: await ordersForInstall(installId, auth.accountFromRequest(req)?.id) }];
   },
 
   'GET /v1/shop/thanks': async (req, res) => {
@@ -266,6 +279,55 @@ const routes = {
     const did = await handleSquareEvent(input);
     log('square event', input?.type, did);
     return [200, { ok: true, result: did }];
+  },
+
+  'POST /v1/auth/email/start': async (req, input) => {
+    if (!auth.accountsConfigured()) return [503, { ok: false, reason: 'accounts_off' }];
+    const r = await auth.startEmail(input.email);
+    log('auth code', r.ok ? 'sent' : r.reason);
+    return [r.ok ? 200 : r.reason === 'bad_email' ? 400 : r.reason === 'too_many_codes' ? 429 : 502, r];
+  },
+
+  'POST /v1/auth/email/verify': async (req, input) => {
+    if (!auth.accountsConfigured()) return [503, { ok: false, reason: 'accounts_off' }];
+    const r = await auth.verifyEmail(input.email, input.code, isInstallId(input.installId) ? input.installId : null);
+    log('auth verify', r.ok ? (r.isNew ? 'new account' : 'signed in') : r.reason);
+    return [r.ok ? 200 : 400, r];
+  },
+
+  'POST /v1/auth/apple': async (req, input) => {
+    if (!auth.accountsConfigured()) return [503, { ok: false, reason: 'accounts_off' }];
+    const name = { firstName: String(input.firstName || '').slice(0, 60), lastName: String(input.lastName || '').slice(0, 60) };
+    const r = await auth.appleSignIn(input.identityToken, name, isInstallId(input.installId) ? input.installId : null);
+    log('auth apple', r.ok ? (r.isNew ? 'new account' : 'signed in') : r.reason);
+    return [r.ok ? 200 : 400, r];
+  },
+
+  'POST /v1/auth/sign-out': async (req) => {
+    const account = auth.accountFromRequest(req);
+    if (!account) return [401, { ok: false, reason: 'signed_out' }];
+    return [200, auth.signOut(account)];
+  },
+
+  'GET /v1/account': async (req) => {
+    const account = auth.accountFromRequest(req);
+    if (!account) return [401, { ok: false, reason: 'signed_out' }];
+    return [200, await auth.me(account)];
+  },
+
+  'POST /v1/account/profile': async (req, input) => {
+    const account = auth.accountFromRequest(req);
+    if (!account) return [401, { ok: false, reason: 'signed_out' }];
+    const r = await auth.saveProfile(account, input.profile);
+    return [r.ok ? 200 : 400, r];
+  },
+
+  'DELETE /v1/account': async (req) => {
+    const account = auth.accountFromRequest(req);
+    if (!account) return [401, { ok: false, reason: 'signed_out' }];
+    const r = await auth.deleteAccount(account);
+    log('account delete', r.ok ? 'deleted' : r.reason);
+    return [r.ok ? 200 : 403, r];
   },
 
   'POST /v1/push/broadcast': async (req, input) => {

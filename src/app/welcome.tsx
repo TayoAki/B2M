@@ -37,6 +37,9 @@ export default function Welcome() {
       </ScrollView>
       <View style={[s.footer, { paddingBottom: Math.max(insets.bottom, space.md) }]}>
         <Button label="Get my size" onPress={() => router.push('/basics')} />
+        <Text style={s.signIn} accessibilityRole="link" onPress={() => router.push('/sign-in')}>
+          I already have an account – sign in
+        </Text>
         <Text style={s.fine}>
           Free. No account. By continuing you agree to the{' '}
           <Link href="/legal/terms" style={s.link}>Terms</Link> and{' '}
@@ -66,6 +69,7 @@ const s = StyleSheet.create({
   tagLabel: { fontSize: 11, color: 'rgba(244,240,232,0.6)' },
   tagValue: { fontFamily: serif, fontSize: 22, lineHeight: 28, color: c.gold },
   footer: { paddingHorizontal: space.lg, paddingTop: space.md, gap: space.sm, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  signIn: { color: c.paper, fontSize: 15, fontWeight: '600', textAlign: 'center', paddingVertical: 8 },
   fine: { fontSize: 13, lineHeight: 18, color: 'rgba(244,240,232,0.6)', textAlign: 'center', paddingVertical: 4 },
   link: { textDecorationLine: 'underline', color: c.paper },
 });

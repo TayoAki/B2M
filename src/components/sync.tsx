@@ -1,0 +1,43 @@
+import { useEffect, useRef } from 'react';
+import { fetchAccount, makeBackup, mergeBackup, uploadBackup } from '../lib/account';
+import { useStore } from '../lib/store';
+
+/**
+ * Keeps the signed-in account and this phone in step: checks the session at launch, merges
+ * the account's backup into what is on the phone, and uploads changes a few seconds after
+ * sizes or designs change.
+ */
+export function AccountSync() {
+  const { ready, account, setAccount, applySynced, units, profile, designs } = useStore();
+  const checked = useRef(false);
+  const latest = useRef({ units, profile, designs });
+  useEffect(() => {
+    latest.current = { units, profile, designs };
+  }, [units, profile, designs]);
+
+  useEffect(() => {
+    if (!ready || checked.current) return;
+    checked.current = true;
+    fetchAccount().then((r) => {
+      if (r === 'signed-out') return setAccount(null);
+      if (!r) return; // offline: keep the account shown and try again next launch
+      setAccount(r.account);
+      const merged = mergeBackup(latest.current, r.backup);
+      applySynced(merged);
+      uploadBackup(makeBackup(merged.units, merged.profile, merged.designs));
+    });
+  }, [ready, setAccount, applySynced]);
+
+  const signedIn = !!account;
+  const key = JSON.stringify(makeBackup(units, profile, designs));
+  useEffect(() => {
+    if (!ready || !signedIn) return;
+    const t = setTimeout(() => {
+      const { units: u, profile: p, designs: d } = latest.current;
+      uploadBackup(makeBackup(u, p, d));
+    }, 3000);
+    return () => clearTimeout(t);
+  }, [ready, signedIn, key]);
+
+  return null;
+}

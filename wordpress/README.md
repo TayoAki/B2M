@@ -5,7 +5,7 @@ Receives Square webhooks at `https://nyonicouture.com/wp-json/nyoni/v1/square-we
 ## Install
 
 1. Copy the `nyoni-app-bridge` folder into `wp-content/plugins/` (staging first: staging4.nyonicouture.com).
-2. Add to `wp-config.php`, above "That's all, stop editing":
+2. Add to `wp-config.php`, above "That's all, stop editing" (version 1.1 also emails app sign-in codes, using the same bridge secret):
 
    ```php
    define('NYONI_SQUARE_SIGNATURE_KEY', '<from step 4>');

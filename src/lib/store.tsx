@@ -3,6 +3,7 @@ import { randomUUID } from 'expo-crypto';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { setRequestTailorCode } from './api';
 import { dropPhoto } from './photos';
+import type { Account } from './account';
 import type { NotifyPrefs } from './shop';
 import type { Fit, Measurements, Profile, ScanRecord, Source, SuitDesign, Units } from './types';
 
@@ -20,6 +21,8 @@ type State = {
   notify: NotifyPrefs;
   /** Whether the app has offered notifications yet, so it only asks once. */
   notifyAsked: boolean;
+  /** The signed-in Nyoni Couture account, if any. The session token itself is in secure storage. */
+  account: Account | null;
 };
 
 const initial: State = {
@@ -39,6 +42,7 @@ const initial: State = {
   installId: '',
   notify: { reminders: false, orders: false, offers: false },
   notifyAsked: false,
+  account: null,
 };
 
 type Store = State & {
@@ -48,6 +52,9 @@ type Store = State & {
   setMeasurements: (m: Measurements, source: Source, observations?: string[], scan?: ScanRecord | null) => void;
   setTailorCode: (code: string) => void;
   setNotify: (prefs: NotifyPrefs, asked?: boolean) => void;
+  setAccount: (account: Account | null) => void;
+  /** Replaces sizes, units and designs with a merged set from the account backup. */
+  applySynced: (synced: { units: Units; profile: Profile; designs: SuitDesign[] }) => void;
   saveDesign: (d: SuitDesign) => void;
   deleteDesign: (id: string) => void;
   eraseEverything: () => Promise<void>;
@@ -102,6 +109,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     (notify: NotifyPrefs, asked = true) => setState((s) => ({ ...s, notify, notifyAsked: s.notifyAsked || asked })),
     [],
   );
+  const setAccount = useCallback((account: Account | null) => setState((s) => ({ ...s, account })), []);
+  const applySynced = useCallback(
+    (synced: { units: Units; profile: Profile; designs: SuitDesign[] }) =>
+      setState((s) => ({ ...s, ...synced, onboarded: s.onboarded || !!synced.profile.measurements })),
+    [],
+  );
   const saveDesign = useCallback(
     (d: SuitDesign) =>
       setState((s) => ({ ...s, designs: [d, ...s.designs.filter((x) => x.id !== d.id)] })),
@@ -123,8 +136,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [state.designs]);
 
   const value = useMemo(
-    () => ({ ...state, ready, setUnits, setBasics, setMeasurements, setTailorCode, setNotify, saveDesign, deleteDesign, eraseEverything }),
-    [state, ready, setUnits, setBasics, setMeasurements, setTailorCode, setNotify, saveDesign, deleteDesign, eraseEverything],
+    () => ({ ...state, ready, setUnits, setBasics, setMeasurements, setTailorCode, setNotify, setAccount, applySynced, saveDesign, deleteDesign, eraseEverything }),
+    [state, ready, setUnits, setBasics, setMeasurements, setTailorCode, setNotify, setAccount, applySynced, saveDesign, deleteDesign, eraseEverything],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
