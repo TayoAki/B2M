@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { closeRoute, RouteSheet, useDirty } from '../components/RouteSheet';
@@ -39,7 +39,8 @@ export function LeadScreen() {
   if (!b) {
     return (
       <RouteSheet title="Lead">
-        <Text style={type.body}>Turn on business mode first.</Text>
+        <Text style={type.body}>This works once your business is set up: its name, what you sell and a typical price.</Text>
+        <Button testID="setup-business" title="Set up my business" onPress={() => router.replace('/business')} />
       </RouteSheet>
     );
   }

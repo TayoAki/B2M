@@ -6,7 +6,7 @@ import path from 'node:path';
 import { oauthProviderAuthServerMetadata, oauthProviderOpenIdConfigMetadata } from '@better-auth/oauth-provider';
 import { requireMcpAuth } from '@better-auth/mcp';
 import { fromNodeHeaders, toNodeHandler } from 'better-auth/node';
-import { auth, BASE, MCP_URL, migrate, PORT, redeemCode, sessionOf, userOf } from './auth';
+import { APPLE_BUNDLE, auth, BASE, MCP_URL, migrate, PORT, redeemCode, sessionOf, userOf } from './auth';
 import * as Mfa from './mfa';
 import * as Insights from './insights';
 import { validTz } from './budget';
@@ -579,6 +579,15 @@ async function route(req: Req, res: Res) {
   if (p === '/oauth/sign-in') return html(res, signInPage(await resumeUrl(url.search, (await auth.$context).secret)));
   if (p === '/oauth/consent') return html(res, consentPage());
   if (p === '/link') return html(res, linkPage(url.searchParams.get('token') || ''));
+
+  // Plaid OAuth on iPhone: big banks (Chase, Bank of America...) send people back here, a universal
+  // link that opens Leftover. Apple reads which app may open it from this file (set APPLE_TEAM_ID).
+  if (p === '/.well-known/apple-app-site-association' || p === '/apple-app-site-association') {
+    const team = process.env.APPLE_TEAM_ID;
+    if (!team) return send(res, 404, { error: 'not configured' });
+    return send(res, 200, { applinks: { details: [{ appIDs: [`${team}.${APPLE_BUNDLE}`], components: [{ '/': '/plaid-oauth*', comment: 'Back from the bank during Plaid sign-in' }] }] } });
+  }
+  if (p === '/plaid-oauth') return html(res, '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Leftover</title><body style="font-family:-apple-system,system-ui,sans-serif;padding:40px 24px;text-align:center"><h2>Back to Leftover</h2><p>If Leftover does not open by itself, open the app to finish connecting your bank.</p></body>');
 
   // The privacy policy and support pages, for the App Store listing and the app's Settings.
   const page = ({ '/privacy': 'privacy.html', '/privacy.html': 'privacy.html', '/support': 'support.html', '/support.html': 'support.html' } as Record<string, string>)[p.replace(/\/$/, '')];

@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MascotSays } from '../components/Mascot';
 import { Ring } from '../components/Ring';
 import { RouteSheet } from '../components/RouteSheet';
-import { Card, Label } from '../components/ui';
+import { Button, Card, Label } from '../components/ui';
 import { fmt, runway } from '../lib/budget';
 import { readiness } from '../lib/business';
 import { haptic } from '../lib/haptics';
@@ -18,7 +19,8 @@ export function Readiness() {
   if (!state.business) {
     return (
       <RouteSheet title="Ready to go full-time?">
-        <Text style={type.body}>Turn on business mode first.</Text>
+        <Text style={type.body}>This works once your business is set up: its name, what you sell and a typical price.</Text>
+        <Button testID="setup-business" title="Set up my business" onPress={() => router.replace('/business')} />
       </RouteSheet>
     );
   }

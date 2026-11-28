@@ -13,7 +13,10 @@
       "config": {
         "usesNonExemptEncryption": false
       },
-      "usesAppleSignIn": true
+      "usesAppleSignIn": true,
+      "associatedDomains": [
+        "applinks:web-production-20224370.up.railway.app"
+      ]
     },
     "android": {
       "package": "com.ugcmediakits.leftover",

@@ -111,7 +111,8 @@ export async function linkToken(userId: string, platform: string, webhook: strin
     transactions: { days_requested: 90 },
     // Android apps are allowed by package name; OAuth banks on iPhone and the web need a redirect.
     ...(platform === 'android' ? { android_package_name: process.env.PLAID_ANDROID_PACKAGE || 'com.ugcmediakits.leftover' } : {}),
-    ...(platform !== 'android' && process.env.PLAID_REDIRECT_URI ? { redirect_uri: process.env.PLAID_REDIRECT_URI } : {}),
+    // iPhone only: big banks send people back through this universal link (registered in the Plaid Dashboard). The web uses Plaid's pop-up instead.
+    ...(platform === 'ios' && process.env.PLAID_REDIRECT_URI ? { redirect_uri: process.env.PLAID_REDIRECT_URI } : {}),
   } as Parameters<PlaidClient['link']['createToken']>[0]);
   return r.link_token;
 }

@@ -81,7 +81,8 @@ export const auth = betterAuth({
     max: 120,
     customRules: { '/sign-in/magic-link': { window: 600, max: Number(process.env.MAGIC_LINK_MAX) || 6 } },
   },
-  advanced: { ipAddress: { ipAddressHeaders: ['x-forwarded-for'] } },
+  // Railway's edge sets x-real-ip to the person's address (x-forwarded-for holds a chain, which Better Auth will not trust on its own).
+  advanced: { ipAddress: { ipAddressHeaders: ['x-real-ip', 'x-forwarded-for'] } },
   plugins: [
     magicLink({
       expiresIn: 600,
