@@ -8,6 +8,7 @@ import { requireMcpAuth } from '@better-auth/mcp';
 import { fromNodeHeaders, toNodeHandler } from 'better-auth/node';
 import { auth, BASE, MCP_URL, migrate, PORT, redeemCode, sessionOf, userOf } from './auth';
 import * as Mfa from './mfa';
+import * as Insights from './insights';
 import { validTz } from './budget';
 import { ackPending, ensureTables, getPending, getRow, pool, putState, setAiWrite } from './db';
 import { DEV_INBOX, emailReady, inbox } from './email';
@@ -332,6 +333,21 @@ async function meApi(req: Req, res: Res, url: URL, rest: string) {
     if (on === null) return send(res, 409, { error: 'sync your budget first' }, c);
     return send(res, 200, { aiWrite: on }, c);
   }
+  // Personalised insights from Claude, only for people who turned them on.
+  if (rest === '/insights') {
+    if (!Insights.insightsReady()) return send(res, 200, { available: false, on: false, insights: null }, c);
+    if (req.method === 'PUT') {
+      const body = await readBody(req);
+      const on = await Insights.setInsightsOn(user.id, body.on === true);
+      if (on === null) return send(res, 409, { error: 'sync your budget first' }, c);
+      return send(res, 200, { available: true, on }, c);
+    }
+    const on = await Insights.insightsOn(user.id);
+    if (!on) return send(res, 200, { available: true, on: false, insights: null }, c);
+    if (req.method === 'POST' && limited(req, 'insights', 10)) return send(res, 429, { error: 'slow down' }, c);
+    const r = await Insights.insightsFor(user.id, req.method === 'POST');
+    return send(res, 200, { available: true, on: true, ...r }, c);
+  }
   // AI apps this person connected, and disconnecting one.
   const headers = fromNodeHeaders(req.headers);
   if (rest === '/connections' && req.method === 'GET') {
@@ -542,7 +558,7 @@ async function route(req: Req, res: Res) {
   const meMatch = p.match(/^\/api\/me(\/.*)?$/);
   if (meMatch) return meApi(req, res, url, meMatch[1] ?? '');
 
-  if (p === '/api/account') return send(res, 200, { accounts: !!pool, email: emailReady(), bank: Bank.plaidReady(), mcpUrl: MCP_URL }, { ...cors(req), 'access-control-allow-origin': cors(req)['access-control-allow-origin'] || '*' });
+  if (p === '/api/account') return send(res, 200, { accounts: !!pool, email: emailReady(), bank: Bank.plaidReady(), insights: Insights.insightsReady(), mcpUrl: MCP_URL }, { ...cors(req), 'access-control-allow-origin': cors(req)['access-control-allow-origin'] || '*' });
   if (p === '/api/signin/code' && req.method === 'POST') {
     if (limited(req, 'code', 20)) return send(res, 429, { error: 'Too many tries. Wait a minute.' });
     const body = await readBody(req, 2000);
@@ -587,6 +603,7 @@ const server = http.createServer((req, res) => {
     await ensureTables();
     await Bank.ensurePlaidTables();
     await Mfa.ensureMfaTables();
+    await Insights.ensureInsightsTable();
   } else console.log('[db] no DATABASE_URL: accounts, sync and MCP are off');
   server.listen(PORT, () => console.log(`Leftover on :${PORT} (${BASE})`));
 })().catch((e) => {

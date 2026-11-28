@@ -80,7 +80,13 @@ export async function call<T>(path: string, init: RequestInit = {}, auth = true)
   return body as T;
 }
 
-export type AccountInfo = { accounts: boolean; email: boolean; bank?: boolean; mcpUrl: string };
+export type AccountInfo = { accounts: boolean; email: boolean; bank?: boolean; insights?: boolean; mcpUrl: string };
+
+export type Insight = { kind: 'win' | 'watch' | 'tip'; title: string; body: string; action: { label: string; href: string } | null };
+export type InsightsState = { available: boolean; on: boolean; insights: { headline: string; insights: Insight[]; generatedAt: string } | null; error?: string };
+export const getInsights = () => call<InsightsState>('/api/me/insights');
+export const refreshInsights = () => call<InsightsState>('/api/me/insights', { method: 'POST', body: '{}' });
+export const setInsightsOn = (on: boolean) => call<{ on: boolean }>('/api/me/insights', { method: 'PUT', body: JSON.stringify({ on }) });
 export const accountInfo = () => call<AccountInfo>('/api/account', {}, false);
 
 /** Sends the email. The link opens the app (or the web app); the code works anywhere. */

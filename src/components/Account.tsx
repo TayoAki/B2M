@@ -26,6 +26,8 @@ type Ctx = {
   available: boolean | null;
   /** Bank connections (Plaid) are switched on on the server. */
   bank: boolean;
+  /** Personalised insights (Claude) are switched on on the server. */
+  insights: boolean;
   mcpUrl: string;
   /** Just signed in: decide what to do if both this phone and the account have a budget. */
   signedIn: (user: A.User) => Promise<'pushed' | 'pulled' | 'choose'>;
@@ -60,6 +62,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   const [available, setAvailable] = useState<boolean | null>(null);
   const [mcpUrl, setMcpUrl] = useState('');
   const [bank, setBank] = useState(false);
+  const [insights, setInsights] = useState(false);
   const [syncedAt, setSyncedAt] = useState<number | null>(null);
 
   const latest = useRef(state);
@@ -160,6 +163,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
           if (!live) return;
           setAvailable(i.accounts && i.email);
           setBank(!!i.bank);
+          setInsights(!!i.insights);
           setMcpUrl(i.mcpUrl);
         })
         .catch(() => live && setAvailable(false));
@@ -274,8 +278,8 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   }, [saveMeta, signedOutHere]);
 
   const value = useMemo(
-    () => ({ status, user, aiWrite, syncedAt, syncing, error, available, bank, mcpUrl, signedIn, choose, sync, setAiWrite, signOut, deleteAccount }),
-    [status, user, aiWrite, syncedAt, syncing, error, available, bank, mcpUrl, signedIn, choose, sync, setAiWrite, signOut, deleteAccount],
+    () => ({ status, user, aiWrite, syncedAt, syncing, error, available, bank, insights, mcpUrl, signedIn, choose, sync, setAiWrite, signOut, deleteAccount }),
+    [status, user, aiWrite, syncedAt, syncing, error, available, bank, insights, mcpUrl, signedIn, choose, sync, setAiWrite, signOut, deleteAccount],
   );
   return <AccountContext.Provider value={value}>{children}</AccountContext.Provider>;
 }

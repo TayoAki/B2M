@@ -136,6 +136,10 @@ Everything from the bank is matched against the plan (`src/lib/bank.ts`, `needsD
 | `PLAID_ENV` | `production` (default) or `sandbox`. |
 | `PLAID_REDIRECT_URI` | Only for OAuth banks on iPhone and the web, once Plaid grants full production access (a universal link). |
 
+## Personal insights (Claude)
+
+Opt-in card on the Insights tab ("Nia's take"). `server/insights.ts` sends a summary of the synced budget (the same numbers the MCP tools use, no email or bank data) to Claude Opus 5.5 at low effort with a Zod-checked JSON schema and server-side refusal fallbacks, and caches the result for 6 hours (at most 6 runs a day per person). Needs `ANTHROPIC_API_KEY` on the server; without it the card does not appear. Each insight can link to one of a fixed list of screens.
+
 ## Two-step verification
 
 Required before Plaid Link: `/api/bank/link-token`, `/exchange` and removing a bank return 403 unless the session passed a second factor in the last 10 minutes (`server/mfa.ts`). Factors: **this phone** (a random 32-byte key in `expo-secure-store` with `requireAuthentication`, so reading it needs Face ID, Touch ID or the passcode; it signs a one-time server challenge with HMAC-SHA256), an **authenticator app** (RFC 6238, each code works once), or one of ten **backup codes** (stored hashed). The first factor can be added right after signing in by email; adding or removing one afterwards needs a fresh verification, so an email alone cannot swap it. Eight wrong answers lock that session. App side: `src/lib/mfa.ts`, `src/components/StepUpSheet.tsx`, Settings → Account → Two-step verification.
