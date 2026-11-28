@@ -280,6 +280,12 @@ const routes = {
     return [200, { ok: true, url: link.url, orderId: link.orderId }];
   },
 
+  'GET /v1/bookings/setup': async () => {
+    if (!square.squareConfigured()) return [503, { ok: false, reason: 'shop_off' }];
+    const b = await square.bookingSetup();
+    return [200, { ok: true, enabled: b.enabled, locations: b.locations.length, services: b.services.map((x) => ({ name: x.name, minutes: x.minutes, teamMembers: x.teamMembers })), teamMembers: b.teamMembers, reason: b.reason }];
+  },
+
   'GET /v1/shop/orders': async (req) => {
     const installId = req.headers['x-install-id'];
     if (!isInstallId(installId)) return [400, { ok: false, reason: 'bad_request' }];

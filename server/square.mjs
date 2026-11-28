@@ -216,3 +216,40 @@ export async function getOrders(ids) {
 }
 
 export const getOrder = async (id) => (await getOrders([id]))[0] ?? null;
+
+// ---- Fittings (Square Appointments) ----
+
+/** Is online booking set up in Square, and what can be booked where. */
+export const bookingSetup = () =>
+  cached('bookingSetup', 10 * 60 * 1000, async () => {
+    const out = { enabled: false, locations: [], services: [], teamMembers: 0, reason: null };
+    try {
+      const biz = (await sq('/v2/bookings/business-booking-profile')).business_booking_profile || {};
+      out.enabled = !!biz.booking_enabled;
+      out.allowCancel = !!biz.allow_user_cancel;
+      out.policy = biz.booking_policy || null;
+      out.settings = biz.business_appointment_settings || null;
+      const lp = (await sq('/v2/bookings/location-booking-profiles?limit=100')).location_booking_profiles || [];
+      out.locations = lp.filter((l) => l.online_booking_enabled).map((l) => l.location_id);
+      const tm = (await sq('/v2/bookings/team-member-booking-profiles?bookable_only=true&limit=100')).team_member_booking_profiles || [];
+      out.teamMembers = tm.length;
+      const { items = [] } = await sq('/v2/catalog/search-catalog-items', { product_types: ['APPOINTMENTS_SERVICE'], limit: 100 });
+      out.services = items.flatMap((i) =>
+        (i.item_data?.variations || [])
+          .filter((v) => v.item_variation_data?.available_for_booking)
+          .map((v) => ({
+            id: v.id,
+            version: v.version,
+            name: i.item_data.name + (i.item_data.variations.length > 1 ? ` · ${v.item_variation_data.name}` : ''),
+            description: i.item_data.description_plaintext || '',
+            minutes: Math.round((v.item_variation_data.service_duration || 0) / 60000),
+            price: v.item_variation_data.price_money?.amount ?? null,
+            teamMembers: (v.item_variation_data.team_member_ids || []).length,
+            locations: i.present_at_all_locations ? null : i.present_at_location_ids || [],
+          })),
+      );
+    } catch (e) {
+      out.reason = e.message;
+    }
+    return out;
+  });
