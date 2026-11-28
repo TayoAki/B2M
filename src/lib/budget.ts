@@ -313,23 +313,52 @@ export function tripShare(state: AppState, t: Trip, cycleStart: Date): number {
   return idx < 0 ? 0 : Math.round((t.budgetCents * (idx + 1)) / n) - Math.round((t.budgetCents * idx) / n);
 }
 
-/** The pay cycles a fund saves in, oldest first (the cycle it was made in counts). */
-function fundCycles(state: AppState, f: Fund): number[] {
+/**
+ * A fund's saving schedule: the cycles it saves in (oldest first) and what each one puts in, with
+ * running totals. It depends only on the fund's settings and the pay schedule, so it is worked
+ * out once and reused; the budget asks for it many times per screen.
+ */
+type FundPlan = { starts: number[]; shares: number[]; running: number[]; index: Map<number, number> };
+const fundPlans = new Map<string, FundPlan>();
+
+function fundPlan(state: AppState, f: Fund): FundPlan {
   const pay = state.settings.pay;
+  const key = [f.id, f.createdAt, f.mode, f.targetCents, f.dueDate, f.perPaycheckCents, f.paused, f.closedAt, JSON.stringify(pay), state.settings.startedAt].join('|');
+  const hit = fundPlans.get(key);
+  if (hit) return hit;
   const from = cycleBounds(startOfDay(Math.max(f.createdAt, state.settings.startedAt || f.createdAt)), pay).start;
-  const out: number[] = [];
-  let c = from;
   const due = f.mode === 'date' && f.dueDate ? startOfDay(f.dueDate).getTime() : Infinity;
   const closed = f.closedAt ? cycleBounds(new Date(f.closedAt), pay).end.getTime() : Infinity;
   const end = Math.min(due, closed);
-  const stop = Number.isFinite(end) ? new Date(end) : null;
-  // Date funds save in the cycles that start before the due date; steady funds have no end.
-  const horizon = startOfDay(Math.max(Date.now(), f.createdAt)).getTime() + 400 * 86400000;
-  for (let i = 0; i < 400 && (stop ? c < stop : c.getTime() < horizon); i++) {
-    out.push(c.getTime());
+  // Date funds save in the cycles that start before the due date; steady funds run about a year past today.
+  const horizon = Number.isFinite(end) ? end : startOfDay(Math.max(Date.now(), f.createdAt)).getTime() + 400 * 86400000;
+  const starts: number[] = [];
+  for (let c = from, i = 0; c.getTime() < horizon && i < 400; i++) {
+    starts.push(c.getTime());
     c = cycleBounds(c, pay).end;
   }
-  return out;
+  const n = starts.length;
+  const shares = starts.map((_, idx) => {
+    if (f.paused) return 0;
+    if (f.mode === 'date') {
+      if (!f.targetCents || !f.dueDate) return 0;
+      return Math.round((f.targetCents * (idx + 1)) / n) - Math.round((f.targetCents * idx) / n);
+    }
+    if (!f.targetCents) return f.perPaycheckCents;
+    // Steady with a cap: the usual amount until the cap is reached, then nothing.
+    return Math.max(0, Math.min(f.perPaycheckCents, f.targetCents - idx * f.perPaycheckCents));
+  });
+  // A dated fund made in the same paycheck it is due in: that paycheck covers it all.
+  if (n === 0 && f.mode === 'date' && f.dueDate && f.targetCents && !f.paused) {
+    starts.push(cycleBounds(startOfDay(f.dueDate), pay).start.getTime());
+    shares.push(f.targetCents);
+  }
+  const running: number[] = [];
+  shares.reduce((t, x, i) => (running[i] = t + x), 0);
+  const plan = { starts, shares, running, index: new Map(starts.map((t, i) => [t, i])) };
+  if (fundPlans.size > 500) fundPlans.clear();
+  fundPlans.set(key, plan);
+  return plan;
 }
 
 /**
@@ -337,21 +366,24 @@ function fundCycles(state: AppState, f: Fund): number[] {
  * spent or moved later, so a paycheck that has already happened never changes after the fact.
  */
 export function fundShare(state: AppState, f: Fund, cycleStart: Date): number {
-  if (f.paused) return 0;
-  const starts = fundCycles(state, f);
-  const idx = starts.indexOf(cycleStart.getTime());
-  if (f.mode === 'date') {
-    if (!f.targetCents || !f.dueDate) return 0;
-    const n = starts.length;
-    // Made in the same paycheck it is due: that paycheck covers it all.
-    if (n === 0) return cycleBounds(startOfDay(f.dueDate), state.settings.pay).start.getTime() === cycleStart.getTime() ? f.targetCents : 0;
-    if (idx < 0) return 0;
-    return Math.round((f.targetCents * (idx + 1)) / n) - Math.round((f.targetCents * idx) / n);
+  const plan = fundPlan(state, f);
+  const i = plan.index.get(cycleStart.getTime());
+  return i === undefined ? 0 : plan.shares[i];
+}
+
+/** Everything a fund has saved from paychecks in cycles that start on or before `t`. */
+function savedThrough(plan: FundPlan, t: number): number {
+  let lo = 0;
+  let hi = plan.starts.length - 1;
+  let at = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (plan.starts[mid] <= t) {
+      at = mid;
+      lo = mid + 1;
+    } else hi = mid - 1;
   }
-  if (idx < 0) return 0;
-  if (!f.targetCents) return f.perPaycheckCents;
-  // Steady with a cap: put in the usual amount until the cap is reached, then stop.
-  return Math.max(0, Math.min(f.perPaycheckCents, f.targetCents - idx * f.perPaycheckCents));
+  return at < 0 ? 0 : plan.running[at];
 }
 
 const fundMoves = (f: Fund, since = 0) => f.moves.filter((m) => m.ts >= since).reduce((t, m) => t + m.amountCents, 0);
@@ -360,12 +392,8 @@ const fundSpent = (state: AppState, id: string) => state.expenses.filter((e) => 
 /** What a fund has built up so far: paycheck contributions through this one, plus moves, minus spending. */
 export function fundBalance(state: AppState, f: Fund, now: Date = new Date()) {
   const current = cycleBounds(now, state.settings.pay).start.getTime();
-  const pay = state.settings.pay;
-  let fromPay = 0;
-  for (const c of fundCycles(state, f)) if (c <= current) fromPay += fundShare(state, f, new Date(c));
-  if (f.mode === 'date' && f.dueDate && !fundCycles(state, f).length && cycleBounds(startOfDay(f.dueDate), pay).start.getTime() <= current) {
-    fromPay += fundShare(state, f, cycleBounds(startOfDay(f.dueDate), pay).start);
-  }
+  const plan = fundPlan(state, f);
+  const fromPay = savedThrough(plan, current);
   const moves = fundMoves(f);
   const spent = fundSpent(state, f.id);
   return { fromPay, moves, spent, balance: fromPay + moves - spent, thisPaycheck: fundShare(state, f, new Date(current)) };
@@ -390,12 +418,11 @@ export function tripOverflow(state: AppState): Map<string, number> {
   for (const f of state.funds ?? []) {
     const list = state.expenses.filter((e) => e.fundId === f.id).sort((a, z) => a.ts - z.ts);
     if (!list.length) continue;
-    const starts = fundCycles(state, f);
+    const plan = fundPlan(state, f);
     let used = 0;
     for (const e of list) {
       const cycle = cycleBounds(new Date(e.ts), state.settings.pay).start.getTime();
-      let held = f.moves.filter((m) => m.ts <= e.ts).reduce((t, m) => t + m.amountCents, 0);
-      for (const c of starts) if (c <= cycle) held += fundShare(state, f, new Date(c));
+      const held = f.moves.filter((m) => m.ts <= e.ts).reduce((t, m) => t + m.amountCents, 0) + savedThrough(plan, cycle);
       const room = Math.max(0, held - used);
       out.set(e.id, Math.max(0, e.amountCents - room));
       used += e.amountCents;
