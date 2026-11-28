@@ -144,7 +144,8 @@ export default function Builder() {
     if (!existing && notify.reminders && JSON.stringify({ ...d, id: '', updatedAt: 0 }) !== JSON.stringify({ ...newDesign(), id: '', updatedAt: 0 })) remindFinishDesign();
     leave();
   };
-  const save = async () => {
+  // Saves the design with its newest photo; leaving is up to the caller.
+  const persist = async () => {
     setSaving(true);
     let { photo: ref, photoKey } = d;
     // Keep the newest photo with the design, replacing the old file if the look changed.
@@ -159,7 +160,15 @@ export default function Builder() {
     saveDesign({ ...d, photo: ref, photoKey, updatedAt: Date.now() });
     cancelReminder('finish-design');
     setSaving(false);
+  };
+  const save = async () => {
+    await persist();
     leave();
+  };
+  // Order it: book a bespoke appointment at a store with this design attached.
+  const order = async () => {
+    await persist();
+    router.replace({ pathname: '/fittings/book', params: { design: d.id } });
   };
   const remove = () => {
     const go = () => {
@@ -322,8 +331,8 @@ export default function Builder() {
               )}
             </View>
             <Small style={{ marginTop: space.md }}>
-              Share this sheet with a tailor or a made-to-measure shop. It has every choice and
-              measurement they ask for.
+              Order this suit to book a bespoke appointment at a Nyoni store: your tailor gets this
+              design, its photo and your sizes before you arrive. Or share the sheet with any tailor.
             </Small>
             {existing ? (
               <Button kind="danger" label="Delete design" onPress={remove} style={{ marginTop: space.md }} />
@@ -336,7 +345,8 @@ export default function Builder() {
         {last ? (
           <>
             <Button kind="secondary" label="Share" onPress={share} style={{ flex: 1 }} />
-            <Button label={saving ? 'Saving…' : 'Save design'} onPress={save} disabled={saving} style={{ flex: 1.4 }} />
+            <Button kind="secondary" label={saving ? 'Saving…' : 'Save'} onPress={save} disabled={saving} style={{ flex: 1 }} />
+            <Button label="Order this suit" onPress={order} disabled={saving} style={{ flex: 1.6 }} />
           </>
         ) : (
           <>

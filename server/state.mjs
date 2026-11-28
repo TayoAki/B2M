@@ -50,6 +50,10 @@ export function upsertDevice(id, fields) {
   return state.devices[id];
 }
 
+/** Design sheet links to delete along with a phone's or account's bookings. */
+export const sheetTokensFor = ({ installId, accountId }) =>
+  Object.values(state.bookings).filter((b) => b.sheetToken && ((installId && b.installId === installId) || (accountId && b.accountId === accountId))).map((b) => b.sheetToken);
+
 /** Forget a phone and everything linked to it. */
 export function removeDevice(id) {
   delete state.devices[id];

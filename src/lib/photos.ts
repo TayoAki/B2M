@@ -36,3 +36,16 @@ export function dropPhoto(ref?: string | null) {
     if (f.exists) f.delete();
   } catch {}
 }
+
+/** A smaller JPEG of a saved photo, as base64, to send with a bespoke booking. */
+export async function photoForUpload(ref?: string | null): Promise<string | null> {
+  const src = photoSource(ref);
+  if (!src) return null;
+  try {
+    const { manipulateAsync, SaveFormat } = await import('expo-image-manipulator');
+    const out = await manipulateAsync(src, [{ resize: { height: 900 } }], { compress: 0.8, format: SaveFormat.JPEG, base64: true });
+    return out.base64 ?? null;
+  } catch {
+    return null;
+  }
+}

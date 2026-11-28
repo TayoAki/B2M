@@ -1,10 +1,14 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton, Body, Button, Display, H2, Small } from '../../components/ui';
-import { bookFitting, fittingTime, loadFittingOptions, loadSlots, slotsByDay, type Fitting, type FittingOptions, type Slot } from '../../lib/fittings';
+import { designSpec, designTitle } from '../../lib/designs';
+import { bespokeService, bookFitting, fittingTime, loadFittingOptions, loadFittings, loadSlots, slotsByDay, type DesignSheet, type Fitting, type FittingOptions, type Slot } from '../../lib/fittings';
+import { photoForUpload, photoSource } from '../../lib/photos';
+import { fmtLen, suitSize } from '../../lib/sizing';
+import { MEASUREMENT_KEYS, MEASUREMENT_LABELS } from '../../lib/types';
 import { askPermission, notificationsSupported, permission } from '../../lib/notifications';
 import { formatPrice } from '../../lib/shop';
 import { useStore } from '../../lib/store';
@@ -12,7 +16,10 @@ import { c, radius, space } from '../../theme';
 
 export default function BookFitting() {
   const insets = useSafeAreaInsets();
-  const { installId, account, contact, setContact, preferredStore, notify, setNotify } = useStore();
+  const { installId, account, contact, setContact, preferredStore, notify, setNotify, designs, profile, units } = useStore();
+  // Opened from the suit builder: book the bespoke appointment with this design attached.
+  const { design: designId } = useLocalSearchParams<{ design?: string }>();
+  const design = designs.find((d) => d.id === designId) ?? null;
   const [options, setOptions] = useState<FittingOptions | null>(null);
   const [failed, setFailed] = useState(false);
   const [serviceId, setServiceId] = useState<string | null>(null);
@@ -34,11 +41,12 @@ export default function BookFitting() {
       if (!live) return;
       setOptions(o);
       setFailed(!o);
+      if (designId) setServiceId((cur) => cur ?? bespokeService(o)?.id ?? null);
     });
     return () => {
       live = false;
     };
-  }, []);
+  }, [designId]);
 
   const service = options?.services.find((x) => x.id === serviceId) ?? null;
   const stores = useMemo(() => (service ? options!.stores.filter((l) => service.stores.includes(l.id)) : []), [service, options]);
@@ -78,6 +86,29 @@ export default function BookFitting() {
   const emailOk = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(details.email.trim());
   const ready = !!service && !!store && !!slot && details.givenName.trim().length > 0 && emailOk;
 
+  const sheet = async (): Promise<DesignSheet | null> => {
+    if (!design) return null;
+    const m = profile.measurements;
+    const size = m ? suitSize(m, profile.heightCm, profile.fit) : null;
+    return {
+      title: designTitle(design),
+      spec: designSpec(design),
+      sizes: size ? [`Jacket ${size.jacketLabel} (EU ${size.eu})`, `Trousers ${size.trouserWaist}W ${size.trouserInseam}L`, `Shirt ${size.shirtNeck}" neck, ${size.shirtSleeve}" sleeve`, `${profile.fit} fit`] : [],
+      measurements: m ? MEASUREMENT_KEYS.map((k) => [MEASUREMENT_LABELS[k], fmtLen(m[k], units)] as [string, string]) : [],
+      source: profile.source === 'scan' ? 'photo scan' : profile.source === 'manual' ? 'entered by the customer' : profile.source === 'estimate' ? 'estimate from height and weight' : null,
+      photo: await photoForUpload(design.photo),
+    };
+  };
+
+  const payDeposit = async (url: string | null, bookingId: string) => {
+    if (!url) return;
+    await WebBrowser.openBrowserAsync(url).catch(() => {});
+    // Back from Square: see whether the deposit went through.
+    const list = await loadFittings(installId);
+    const now = list?.find((f) => f.id === bookingId);
+    if (now) setBooked(now);
+  };
+
   const book = async () => {
     if (!service || !store || !slot) return;
     setBusy(true);
@@ -94,11 +125,13 @@ export default function BookFitting() {
       email: details.email.trim(),
       phone: details.phone.trim(),
       note: note.trim(),
+      design: await sheet(),
     });
     setBusy(false);
     if (r.ok) {
       setBooked(r.fitting);
       if (notificationsSupported && (await permission()) === 'granted' && notify.orders) setReminders('on');
+      if (r.checkoutUrl) await payDeposit(r.checkoutUrl, r.fitting.id);
       return;
     }
     if (r.reason === 'slot_taken') {
@@ -133,6 +166,17 @@ export default function BookFitting() {
             {booked.store ? `\n${booked.store.name}${booked.store.address ? `, ${booked.store.address}` : ''}` : ''}
             {booked.staffName ? `\nWith ${booked.staffName}` : ''}
           </Body>
+          {booked.deposit && !booked.deposit.paid ? (
+            <View style={[s.deposit, { alignSelf: 'stretch' }]}>
+              <Body style={{ fontSize: 15, lineHeight: 21 }}>
+                Pay the {formatPrice(booked.deposit.amount)} deposit within the hour to hold this time. If it isn&apos;t paid, the time is released for someone else.
+              </Body>
+              <Button label={`Pay ${formatPrice(booked.deposit.amount)} deposit`} onPress={() => payDeposit(booked.deposit!.payUrl, booked.id)} />
+            </View>
+          ) : booked.deposit?.paid ? (
+            <Small style={{ textAlign: 'center', color: c.good }}>Deposit paid. Cancel 24 hours or more ahead and it&apos;s refunded.</Small>
+          ) : null}
+          {booked.designTitle ? <Small style={{ textAlign: 'center' }}>Your tailor gets &ldquo;{booked.designTitle}&rdquo;, with its photo, every choice and your sizes.</Small> : null}
           <Small style={{ textAlign: 'center' }}>Square emails your confirmation. Wear the shoes you plan to wear with the suit.</Small>
           {notificationsSupported && reminders === 'ask' ? (
             <Button label="Remind me before" onPress={turnOnReminders} style={{ alignSelf: 'stretch' }} />
@@ -151,15 +195,25 @@ export default function BookFitting() {
         <BackButton />
       </View>
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-        <Display>Book a fitting</Display>
+        <Display>{design ? 'Order your suit' : 'Book a fitting'}</Display>
+        {design ? (
+          <View style={s.designCard}>
+            <View style={s.designThumb}>{photoSource(design.photo) ? <Image source={{ uri: photoSource(design.photo)! }} style={{ width: '100%', height: '100%' }} /> : null}</View>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={s.optionName}>{designTitle(design)}</Text>
+              <Small>Book a bespoke appointment. A Nyoni tailor measures you, goes through this design with you, cloth in hand, and gives you the price.</Small>
+            </View>
+          </View>
+        ) : null}
         {!options && !failed && <ActivityIndicator color={c.ink} style={{ marginTop: space.xl }} />}
         {failed && <Body>Booking isn&apos;t available right now. Check your connection and try again, or call your store.</Body>}
         {options && !options.enabled && <Body>Online booking is closed right now. Please call your nearest store.</Body>}
 
         {options?.enabled && (
           <>
-            <H2 style={s.head}>What for</H2>
-            {options.services.map((x) => {
+            {design && !bespokeService(options) ? <Body>Bespoke appointments aren&apos;t open for online booking right now. Call your nearest store.</Body> : null}
+            {!design && <H2 style={s.head}>What for</H2>}
+            {!design && options.services.map((x) => {
               const on = x.id === serviceId;
               return (
                 <Pressable key={x.id} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => pickService(x.id)} style={[s.option, on && s.optionOn]}>
@@ -189,20 +243,7 @@ export default function BookFitting() {
               </>
             )}
 
-            {service?.deposit && store && (
-              <View style={s.deposit}>
-                <Body style={{ fontSize: 15, lineHeight: 21 }}>
-                  {service.name} needs a {service.price ? formatPrice(service.price) : ''} deposit to hold the time. You choose the time and pay it on our Square booking page.
-                </Body>
-                {store.bookingSite ? (
-                  <Button label="Continue to the booking page" onPress={() => WebBrowser.openBrowserAsync(store.bookingSite!).catch(() => {})} />
-                ) : (
-                  <Small>Call {store.name} to book this one.</Small>
-                )}
-              </View>
-            )}
-
-            {service && store && !service.deposit && (
+            {service && store && (
               <>
                 <H2 style={s.head}>When</H2>
                 {!slots && !slotsFailed && <ActivityIndicator color={c.ink} />}
@@ -259,7 +300,15 @@ export default function BookFitting() {
                 />
                 <TextInput style={s.input} placeholder="Phone (optional)" placeholderTextColor={c.muted} accessibilityLabel="Phone, optional" value={details.phone} onChangeText={(t) => setDetails({ ...details, phone: t })} autoComplete="tel" keyboardType="phone-pad" textContentType="telephoneNumber" />
                 <TextInput style={[s.input, { minHeight: 80, paddingTop: 14, textAlignVertical: 'top' }]} placeholder="Anything we should know? A wedding date, the look you want…" placeholderTextColor={c.muted} accessibilityLabel="Note for the store" value={note} onChangeText={setNote} multiline maxLength={400} />
-                {service?.price ? <Small>{formatPrice(service.price)}, paid in store at your appointment.</Small> : null}
+                {service?.deposit && service.price ? (
+                  <View style={s.deposit}>
+                    <Body style={{ fontSize: 15, lineHeight: 21 }}>
+                      A {formatPrice(service.price)} deposit holds this time. You pay it on Square&apos;s secure page next. Cancel 24 hours or more ahead and it&apos;s refunded automatically; later than that, it&apos;s kept.
+                    </Body>
+                  </View>
+                ) : service?.price ? (
+                  <Small>{formatPrice(service.price)}, paid in store at your appointment.</Small>
+                ) : null}
                 <Small>Your name, email and phone go to Nyoni Couture&apos;s booking system (Square) so the store can confirm and reach you.</Small>
                 {options.cancellationPolicy ? <Small>{options.cancellationPolicy}</Small> : null}
               </>
@@ -270,7 +319,11 @@ export default function BookFitting() {
       {slot && store ? (
         <View style={[s.footer, { paddingBottom: Math.max(insets.bottom, space.md) }]}>
           {error ? <Small style={{ color: c.warn, textAlign: 'center' }}>{error}</Small> : null}
-          <Button label={busy ? 'Booking…' : `Book ${fittingTime(slot.startAt, store.timezone).both}`} onPress={book} disabled={!ready || busy} />
+          <Button
+            label={busy ? 'Booking…' : service?.deposit && service.price ? `Book and pay ${formatPrice(service.price)} deposit` : `Book ${fittingTime(slot.startAt, store.timezone).both}`}
+            onPress={book}
+            disabled={!ready || busy}
+          />
         </View>
       ) : null}
     </KeyboardAvoidingView>
@@ -298,6 +351,8 @@ const s = StyleSheet.create({
   half: { flex: 1, minWidth: 0, width: '100%' },
   footer: { paddingHorizontal: space.lg, paddingTop: space.md, gap: space.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line, backgroundColor: c.paper, width: '100%', maxWidth: 560, alignSelf: 'center' },
   deposit: { backgroundColor: c.warnBg, borderRadius: radius.md, padding: space.md, gap: space.sm, marginTop: space.md },
+  designCard: { flexDirection: 'row', gap: space.md, backgroundColor: c.card, borderRadius: radius.md, padding: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: c.line, marginTop: space.sm },
+  designThumb: { width: 72, height: 96, borderRadius: radius.sm, overflow: 'hidden', backgroundColor: c.stage },
   done: { width: '100%', maxWidth: 420, alignItems: 'center', gap: space.md },
   tick: { fontSize: 34, color: c.ink, backgroundColor: c.gold, width: 64, height: 64, borderRadius: 32, textAlign: 'center', lineHeight: 64, overflow: 'hidden' },
 });

@@ -68,6 +68,7 @@ export async function handleSquareEvent(event) {
       const mine = db.getOrder(p.order_id);
       if (!mine) return 'not_ours';
       if (p.customer_id) db.linkCustomer(mine.installId, p.customer_id);
+      if (mine.kind === 'deposit') return depositPaid(p.order_id, mine, p);
       const store = mine.delivery ? null : mine.locationName;
       const sent = await tellOwner(p.order_id, 'paid', {
         title: 'Order confirmed',
@@ -195,12 +196,56 @@ export async function handleBookingEvent(booking, type) {
   return 'ignored';
 }
 
+// --- Deposits -------------------------------------------------------------------------------
+
+async function depositPaid(orderId, order, payment) {
+  const b = db.getBooking(order.bookingId);
+  if (!b) return 'not_ours';
+  if (!b.deposit?.paid) db.saveBooking(order.bookingId, { deposit: { ...b.deposit, paid: true, paymentId: payment.id, paidAt: new Date().toISOString() } });
+  const loc = (await square.locations().catch(() => [])).find((l) => l.id === b.locationId);
+  const sent = await tellOwner(orderId, 'paid', {
+    title: 'Deposit received',
+    body: `Your ${b.serviceName} on ${whenText(b.startAt, loc?.timezone)}${loc ? ` at ${loc.name}` : ''} is held. Cancel 24 hours ahead and we refund it.`,
+  });
+  return sent ? 'deposit:paid' : 'already';
+}
+
+/**
+ * A time held for a deposit that was never paid is released after the hour, so the slot is
+ * free for someone else. Checks Square first, in case the payment event was missed.
+ */
+export async function expireDeposits(now = Date.now()) {
+  const released = [];
+  for (const b of db.allBookings()) {
+    const d = b.deposit;
+    if (!d || d.paid || CANCELLED.includes(b.status) || Date.parse(d.dueBy) > now) continue;
+    try {
+      const paid = await square.paymentForOrder(d.orderId);
+      if (paid?.paymentId) {
+        db.saveBooking(b.id, { deposit: { ...d, paid: true, paymentId: paid.paymentId, paidAt: new Date().toISOString() } });
+        continue;
+      }
+      const live = await square.getBooking(b.id);
+      const done = await square.cancelBooking(b.id, live.version);
+      db.saveBooking(b.id, { status: done.status, version: done.version, cancelledInApp: true });
+      await tellBooker(b.id, 'released', {
+        title: 'Appointment released',
+        body: `We didn't receive the deposit for your ${b.serviceName}, so we released the time. Book again whenever you're ready.`,
+      });
+      released.push(b.id);
+    } catch (e) {
+      console.error('deposit expiry failed', e?.message);
+    }
+  }
+  return released;
+}
+
 /** Reminders the day before and two hours before. Runs with the catalog refresh. */
 export async function remindFittings(now = Date.now()) {
   const sent = [];
   const locs = await square.locations().catch(() => []);
   for (const b of db.allBookings()) {
-    if (CANCELLED.includes(b.status)) continue;
+    if (CANCELLED.includes(b.status) || (b.deposit && !b.deposit.paid)) continue;
     const t = Date.parse(b.startAt);
     const left = t - now;
     if (left <= 0) continue;

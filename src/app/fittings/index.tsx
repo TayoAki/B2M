@@ -3,7 +3,9 @@ import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton, Body, Button, Display, H2, Small } from '../../components/ui';
+import * as WebBrowser from 'expo-web-browser';
 import { cancelFitting, fittingTime, loadFittings, type Fitting } from '../../lib/fittings';
+import { formatPrice } from '../../lib/shop';
 import { useStore } from '../../lib/store';
 import { c, radius, space } from '../../theme';
 
@@ -33,16 +35,29 @@ export default function Fittings() {
   const upcoming = list?.filter((f) => f.status !== 'cancelled' && Date.parse(f.startAt) + (f.minutes ?? 30) * 60e3 > now) ?? [];
   const past = list?.filter((f) => !upcoming.includes(f)).reverse() ?? [];
 
+  const [notice, setNotice] = useState<string | null>(null);
   const doCancel = async (f: Fitting) => {
     setBusy(f.id);
     setError(null);
-    const r = await cancelFitting(installId, f.id);
+    setNotice(null);
+    const keep = !!f.deposit?.paid && !f.deposit.refunded && !f.deposit.refundable;
+    const r = await cancelFitting(installId, f.id, keep);
     setBusy(null);
-    if (r === 'ok') load();
-    else setError(r === 'call_store' ? `This can't be cancelled in the app. Please call ${f.store?.name ?? 'the store'}.` : 'That did not go through. Check your connection and try again.');
+    if (r.result === 'ok') {
+      if (r.refunded) setNotice(`Cancelled. Your ${formatPrice(f.deposit!.amount)} deposit is on its way back to your card (usually 5 to 10 business days).`);
+      else if (r.refundPending) setNotice('Cancelled. We will refund your deposit shortly.');
+      load();
+    } else if (r.result === 'deposit_kept') setError('This is now within 24 hours, so the deposit is kept. Tap Cancel again to confirm.');
+    else setError(r.result === 'call_store' ? `This can't be cancelled in the app. Please call ${f.store?.name ?? 'the store'}.` : 'That did not go through. Check your connection and try again.');
   };
   const askCancel = (f: Fitting) => {
-    const msg = `Cancel your ${f.serviceName} on ${fittingTime(f.startAt, f.store?.timezone).both}?`;
+    const when = fittingTime(f.startAt, f.store?.timezone).both;
+    const dep = f.deposit?.paid && !f.deposit.refunded ? f.deposit : null;
+    const msg = dep
+      ? dep.refundable
+        ? `Cancel your ${f.serviceName} on ${when}? Your ${formatPrice(dep.amount)} deposit will be refunded.`
+        : `Cancel your ${f.serviceName} on ${when}? It's less than 24 hours away, so the ${formatPrice(dep.amount)} deposit is kept.`
+      : `Cancel your ${f.serviceName} on ${when}?`;
     if (Platform.OS === 'web') {
       if (globalThis.confirm?.(msg)) doCancel(f);
       return;
@@ -65,6 +80,7 @@ export default function Fittings() {
         <Small style={{ marginTop: 4 }}>Appointments at a Nyoni Couture store. We remind you the day before and two hours before.</Small>
         <Button label="Book a fitting" onPress={() => router.push('/fittings/book')} style={{ marginTop: space.sm }} />
         {error ? <Small style={{ color: c.warn }}>{error}</Small> : null}
+        {notice ? <Small style={{ color: c.good }}>{notice}</Small> : null}
 
         {list === null && !failed && <ActivityIndicator color={c.ink} style={{ marginTop: space.lg }} />}
         {failed && list === null && <Body>We couldn&apos;t load your fittings. Pull down to try again.</Body>}
@@ -106,6 +122,18 @@ function FittingCard({ f, muted, children }: { f: Fitting; muted?: boolean; chil
         </Small>
         {f.store ? <Small>{f.store.name}{f.store.address ? `, ${f.store.address}` : ''}</Small> : null}
         {f.staffName ? <Small>With {f.staffName}</Small> : null}
+        {f.designTitle ? <Small>Design: {f.designTitle}</Small> : null}
+        {f.deposit && f.status !== 'cancelled' ? (
+          f.deposit.paid ? (
+            <Small style={{ color: c.good }}>{f.deposit.refunded ? 'Deposit refunded' : `${formatPrice(f.deposit.amount)} deposit paid`}</Small>
+          ) : f.deposit.payUrl ? (
+            <Text accessibilityRole="button" style={s.payLink} onPress={() => WebBrowser.openBrowserAsync(f.deposit!.payUrl!).catch(() => {})}>
+              Pay the {formatPrice(f.deposit.amount)} deposit to hold this time ›
+            </Text>
+          ) : null
+        ) : f.deposit?.refunded ? (
+          <Small>Deposit refunded</Small>
+        ) : null}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 }}>
           <View style={[s.pill, f.status === 'cancelled' ? { backgroundColor: c.warnBg } : f.status === 'pending' ? { backgroundColor: '#EAE6F2' } : { backgroundColor: c.goodBg }]}>
             <Text style={[s.pillText, { color: f.status === 'cancelled' ? c.warn : f.status === 'pending' ? '#3E3A6B' : c.good }]}>
@@ -132,4 +160,5 @@ const s = StyleSheet.create({
   pill: { borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
   pillText: { fontSize: 13, fontWeight: '700' },
   link: { color: c.chalk, fontWeight: '700', fontSize: 14, padding: 6 },
+  payLink: { color: c.warn, fontWeight: '700', fontSize: 14, marginTop: 4 },
 });

@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { verifyAppleToken } from './apple.mjs';
 import * as square from './square.mjs';
 import * as db from './state.mjs';
+import { removeSheet } from './designs.mjs';
 import * as woo from './woo.mjs';
 import { sendSignInCode } from './wpmail.mjs';
 
@@ -168,6 +169,7 @@ export async function deleteAccount(account) {
   } catch (e) {
     if (e.status !== 404) throw e; // already gone is fine
   }
+  for (const t of db.sheetTokensFor({ accountId: account.id })) removeSheet(t);
   db.removeAccount(account.id);
   return { ok: true };
 }

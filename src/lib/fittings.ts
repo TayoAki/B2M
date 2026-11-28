@@ -4,6 +4,7 @@ import { config } from './config';
 
 export type FittingStore = { id: string; name: string; address: string; timezone: string; bookingSite: string | null };
 export type FittingService = { id: string; name: string; description: string; minutes: number; price: number | null; deposit: boolean; stores: string[] };
+export type Deposit = { amount: number; paid: boolean; refunded: boolean; payUrl: string | null; dueBy: string; refundable: boolean };
 export type FittingOptions = { enabled: boolean; services: FittingService[]; stores: FittingStore[]; allowCancel: boolean; cancellationPolicy: string | null };
 export type Slot = { startAt: string; teamMemberId: string | null; staffName: string | null };
 export type Fitting = {
@@ -15,6 +16,18 @@ export type Fitting = {
   store: { id: string; name: string; address: string; timezone: string } | null;
   status: 'confirmed' | 'pending' | 'cancelled';
   canCancel: boolean;
+  designTitle: string | null;
+  deposit: Deposit | null;
+};
+
+/** What staff see for a bespoke appointment: the design, the customer's sizes and measurements. */
+export type DesignSheet = {
+  title: string;
+  spec: { group: string; lines: string[] }[];
+  sizes: string[];
+  measurements: [string, string][];
+  source: string | null;
+  photo: string | null;
 };
 export type InboxMessage = { id: string; at: string; title: string; body: string; url: string | null; kind: string };
 
@@ -57,7 +70,7 @@ export async function loadSlots(serviceId: string, locationId: string): Promise<
 }
 
 export type BookResult =
-  | { ok: true; fitting: Fitting }
+  | { ok: true; fitting: Fitting; checkoutUrl: string | null }
   | { ok: false; reason: 'slot_taken' | 'need_contact' | 'book_online' | 'failed'; bookingSite?: string | null };
 
 export async function bookFitting(body: {
@@ -71,19 +84,31 @@ export async function bookFitting(body: {
   email: string;
   phone: string;
   note: string;
+  design?: DesignSheet | null;
 }): Promise<BookResult> {
   const r = await post('/v1/bookings', body);
-  if (r.data?.ok) return { ok: true, fitting: r.data.booking };
+  if (r.data?.ok) return { ok: true, fitting: r.data.booking, checkoutUrl: r.data.checkoutUrl ?? null };
   const reason = r.data?.reason;
   return { ok: false, reason: ['slot_taken', 'need_contact', 'book_online'].includes(reason) ? reason : 'failed', bookingSite: r.data?.bookingSite };
 }
 
 export const loadFittings = async (installId: string) => (await get<{ bookings: Fitting[] }>('/v1/bookings', { 'x-install-id': installId }))?.bookings ?? null;
 
-export async function cancelFitting(installId: string, bookingId: string) {
-  const r = await post('/v1/bookings/cancel', { installId, bookingId });
-  return r.data?.ok ? 'ok' : r.data?.reason === 'call_store' ? 'call_store' : 'failed';
+export type CancelResult =
+  | { result: 'ok'; refunded: boolean; refundPending: boolean }
+  | { result: 'deposit_kept'; amount: number }
+  | { result: 'call_store' | 'failed' };
+
+export async function cancelFitting(installId: string, bookingId: string, keepDeposit = false): Promise<CancelResult> {
+  const r = await post('/v1/bookings/cancel', { installId, bookingId, keepDeposit });
+  if (r.data?.ok) return { result: 'ok', refunded: !!r.data.refunded, refundPending: !!r.data.refundPending };
+  if (r.data?.reason === 'deposit_kept') return { result: 'deposit_kept', amount: r.data.amount };
+  return { result: r.data?.reason === 'call_store' ? 'call_store' : 'failed' };
 }
+
+/** The bespoke service: one that takes a deposit and is for a custom or bespoke suit. */
+export const bespokeService = (o: FittingOptions | null) =>
+  o?.services.find((x) => /bespoke|custom|made.to.measure/i.test(x.name)) ?? null;
 
 export const loadInbox = async (installId: string) => (await get<{ messages: InboxMessage[] }>('/v1/inbox', { 'x-install-id': installId }))?.messages ?? null;
 

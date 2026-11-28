@@ -28,10 +28,11 @@ import { checkPhoto } from './check.mjs';
 import * as square from './square.mjs';
 import * as db from './state.mjs';
 import fs from 'node:fs';
-import { checkBackInStock, remindFittings, handleSquareEvent, handleWooEvent, notify, ordersForInstall } from './notify.mjs';
+import { checkBackInStock, remindFittings, expireDeposits, whenText, handleSquareEvent, handleWooEvent, notify, ordersForInstall } from './notify.mjs';
 import * as segments from './segments.mjs';
 import { isExpoToken } from './push.mjs';
 import * as auth from './auth.mjs';
+import * as sheets from './designs.mjs';
 
 const PORT = Number(process.env.PORT || 8787);
 const MAX_BODY = 6 * 1024 * 1024;
@@ -64,6 +65,8 @@ const LIMITS = {
   'GET /v1/bookings': 240,
   'POST /v1/bookings/cancel': 20,
   'GET /v1/inbox': 240,
+  'GET /v1/designs/sheet': 600,
+  'GET /v1/designs/photo': 600,
 };
 
 const hits = new Map();
@@ -153,6 +156,9 @@ async function sendCampaign({ title, body, url, filter, segmentName }) {
   return { campaignId: campaign.id, sent: result.sent, failed: result.failed };
 }
 
+const DEPOSIT_MINUTES = Number(process.env.DEPOSIT_MINUTES || 60);
+const formatUsd = (cents) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
+
 function bookingView(x, id, loc, allowCancel) {
   const cancelled = /CANCELLED|DECLINED|NO_SHOW/.test(x.status || '');
   return {
@@ -164,6 +170,17 @@ function bookingView(x, id, loc, allowCancel) {
     store: loc ? { id: loc.id, name: loc.name, address: loc.address, timezone: loc.timezone } : null,
     status: cancelled ? 'cancelled' : x.status === 'PENDING' ? 'pending' : 'confirmed',
     canCancel: !!allowCancel && !cancelled && Date.parse(x.startAt) > Date.now(),
+    designTitle: x.designTitle || null,
+    deposit: x.deposit
+      ? {
+          amount: x.deposit.amount,
+          paid: !!x.deposit.paid,
+          refunded: !!x.deposit.refunded,
+          payUrl: !x.deposit.paid && !cancelled ? x.deposit.url : null,
+          dueBy: x.deposit.dueBy,
+          refundable: Date.parse(x.startAt) - Date.now() >= 24 * 3600e3,
+        }
+      : null,
   };
 }
 
@@ -388,8 +405,10 @@ const routes = {
     const b = await square.bookingSetup();
     const service = b.services.find((x) => x.id === serviceId);
     if (!service || !b.locations.includes(locationId)) return [404, { ok: false, reason: 'not_found' }];
-    // Bookings made through the API can't take a card, so deposit services are booked on Square's page.
-    if (/deposit/i.test(service.description)) return [409, { ok: false, reason: 'book_online', bookingSite: b.bookingSites?.[locationId] || null }];
+    // Services that say they take a deposit (a no-show deposit at Nyoni) are paid for in the app.
+    const deposit = /deposit/i.test(service.description) ? service.price || Number(process.env.DEFAULT_DEPOSIT_CENTS || 15000) : 0;
+    const design = input.design ? sheets.cleanSheet(input.design) : null;
+    if (input.design && !design) return [400, { ok: false, reason: 'bad_design' }];
     // Square checks the time is still free when the booking is made.
     const t = Date.parse(startAt);
     const locs = await square.locations();
@@ -401,17 +420,33 @@ const routes = {
       segments: [{ duration_minutes: service.minutes, service_variation_id: service.id, service_variation_version: service.version, team_member_id: teamMemberId }],
     };
     let customerId, booking;
+    let sheetToken = null;
+    if (design) {
+      sheetToken = sheets.saveSheet(design, input.design.photo, {
+        customer: [givenName, familyName].filter(Boolean).join(' '),
+        when: whenText(slot.startAt, loc?.timezone),
+        store: loc?.name,
+        source: String(input.design.source || '').slice(0, 40) || null,
+      });
+    }
+    const sheetUrl = sheetToken ? `${PUBLIC_URL()}/v1/designs/sheet?t=${sheetToken}` : null;
     try {
       customerId = await square.findOrCreateCustomer({ email, givenName, familyName, phone });
       booking = await square.createBooking({
         startAt: slot.startAt,
         locationId,
         customerId,
-        note: ['Booked in the Nyoni Couture app.', note].filter(Boolean).join(' '),
+        note: [
+          'Booked in the Nyoni Couture app.',
+          design ? `Design: ${design.title}. Sheet with photo, choices and sizes: ${sheetUrl}` : '',
+          deposit ? `Deposit ${formatUsd(deposit)} paid in the app (Square order in My orders); if unpaid after an hour the app releases this time.` : '',
+          note,
+        ].filter(Boolean).join(' '),
         segments: slot.segments,
         idempotencyKey: crypto.randomUUID(),
       });
     } catch (e) {
+      if (sheetToken) sheets.removeSheet(sheetToken);
       log('booking failed', e.message);
       // Without Appointments Plus, Square may refuse bookings made through the API: send them to the booking page.
       const site = b.bookingSites?.[locationId] || null;
@@ -422,6 +457,42 @@ const routes = {
     if (!db.getDevice(installId)) db.upsertDevice(installId, { token: null, prefs: { reminders: false, orders: false, offers: false } });
     db.linkCustomer(installId, customerId);
     const seg = slot.segments[0] || {};
+    let depositInfo = null;
+    if (deposit) {
+      try {
+        const link = await square.createDepositLink({
+          locationId,
+          amount: deposit,
+          name: `Deposit: ${service.name}${design ? ` (${design.title})` : ''}`,
+          note: `No-show deposit for a ${service.name} appointment, ${whenText(slot.startAt, loc?.timezone)} at ${loc?.name}. Booking ${booking.id}.`,
+          redirectUrl: `${PUBLIC_URL()}/v1/shop/thanks`,
+          buyerEmail: email,
+          idempotencyKey: crypto.randomUUID(),
+        });
+        depositInfo = { amount: deposit, orderId: link.orderId, url: link.url, dueBy: new Date(Date.now() + DEPOSIT_MINUTES * 60e3).toISOString(), paid: false };
+        db.addOrder(link.orderId, {
+          installId,
+          kind: 'deposit',
+          bookingId: booking.id,
+          itemName: `Deposit: ${service.name}`,
+          variationName: whenText(slot.startAt, loc?.timezone),
+          price: deposit,
+          image: null,
+          locationId,
+          locationName: loc?.name,
+          delivery: false,
+          checkoutUrl: link.url,
+          accountId: account?.id ?? null,
+          category: 'Deposit',
+        });
+      } catch (e) {
+        // No way to take the deposit: don't hold a time nobody paid for.
+        log('deposit link failed', e.message);
+        await square.cancelBooking(booking.id, booking.version).catch(() => {});
+        if (sheetToken) sheets.removeSheet(sheetToken);
+        return [502, { ok: false, reason: 'failed' }];
+      }
+    }
     db.saveBooking(booking.id, {
       installId,
       accountId: account?.id ?? null,
@@ -433,10 +504,13 @@ const routes = {
       staffName: b.team?.[seg.team_member_id] || null,
       status: booking.status,
       version: booking.version,
-      source: 'app',
+      source: design ? 'bespoke' : 'app',
+      deposit: depositInfo,
+      designTitle: design?.title || null,
+      sheetToken,
     });
-    log('booking', service.name);
-    return [200, { ok: true, booking: bookingView(db.getBooking(booking.id), booking.id, loc, b.allowCancel) }];
+    log('booking', service.name, deposit ? 'deposit' : '', design ? 'design' : '');
+    return [200, { ok: true, booking: bookingView(db.getBooking(booking.id), booking.id, loc, b.allowCancel), checkoutUrl: depositInfo?.url || null }];
   },
 
   'GET /v1/bookings': async (req) => {
@@ -453,6 +527,14 @@ const routes = {
             db.saveBooking(x.id, { status: live.status, version: live.version, startAt: live.start_at });
             Object.assign(x, { status: live.status, version: live.version, startAt: live.start_at });
           }
+          // Just back from paying the deposit: Square's event may not have arrived yet.
+          if (x.deposit && !x.deposit.paid) {
+            const paid = await square.paymentForOrder(x.deposit.orderId);
+            if (paid?.paymentId) {
+              x.deposit = { ...x.deposit, paid: true, paymentId: paid.paymentId, paidAt: new Date().toISOString() };
+              db.saveBooking(x.id, { deposit: x.deposit });
+            }
+          }
         } catch {}
       }),
     );
@@ -467,6 +549,10 @@ const routes = {
     if (!mine || (mine.installId !== installId && !(accountId && mine.accountId === accountId))) return [404, { ok: false, reason: 'not_found' }];
     const b = await square.bookingSetup();
     if (!b.allowCancel) return [403, { ok: false, reason: 'call_store' }];
+    // The deposit policy: cancel 24 hours or more ahead and it comes back; later, it is kept.
+    const dep = mine.deposit;
+    const early = Date.parse(mine.startAt) - Date.now() >= 24 * 3600e3;
+    if (dep?.paid && !dep.refunded && !early && input.keepDeposit !== true) return [409, { ok: false, reason: 'deposit_kept', amount: dep.amount }];
     try {
       const live = await square.getBooking(bookingId);
       const done = await square.cancelBooking(bookingId, live.version);
@@ -475,13 +561,44 @@ const routes = {
       log('cancel failed', e.message);
       return [502, { ok: false, reason: 'call_store' }];
     }
-    return [200, { ok: true }];
+    let refunded = false;
+    if (dep?.paid && !dep.refunded && early) {
+      try {
+        const paymentId = dep.paymentId || (await square.paymentForOrder(dep.orderId))?.paymentId;
+        await square.refundPayment({ paymentId, amount: dep.amount, reason: 'Appointment cancelled 24+ hours ahead in the Nyoni Couture app' });
+        db.saveBooking(bookingId, { deposit: { ...dep, refunded: true, refundedAt: new Date().toISOString() } });
+        refunded = true;
+      } catch (e) {
+        // The time is cancelled either way; staff refund it by hand.
+        log('deposit refund failed', e.message);
+        db.saveBooking(bookingId, { deposit: { ...dep, refundFailed: true } });
+      }
+    }
+    if (mine.sheetToken) sheets.removeSheet(mine.sheetToken);
+    return [200, { ok: true, refunded, refundPending: !!dep?.paid && early && !refunded }];
   },
 
   'GET /v1/inbox': async (req) => {
     const installId = req.headers['x-install-id'];
     if (!isInstallId(installId)) return [400, { ok: false, reason: 'bad_request' }];
     return [200, { ok: true, messages: db.inboxFor(installId) }];
+  },
+
+  'GET /v1/designs/sheet': async (req, res) => {
+    const token = new URL(req.url, 'http://x').searchParams.get('t');
+    const sheet = sheets.readSheet(token);
+    res.writeHead(sheet ? 200 : 404, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex' });
+    res.end(sheet ? sheets.sheetPage(token, sheet) : '<!doctype html><meta charset="utf-8"><title>Not found</title><p>This design sheet is no longer available.</p>');
+    return null;
+  },
+
+  'GET /v1/designs/photo': async (req, res) => {
+    const token = new URL(req.url, 'http://x').searchParams.get('t');
+    const img = sheets.readPhoto(token);
+    if (!img) return [404, { ok: false, reason: 'not_found' }];
+    res.writeHead(200, { 'content-type': img[0] === 0xff ? 'image/jpeg' : 'image/png', 'cache-control': 'private, max-age=3600' });
+    res.end(img);
+    return null;
   },
 
   'GET /v1/shop/thanks': async (req, res) => {
@@ -522,6 +639,7 @@ const routes = {
   'DELETE /v1/devices': async (req) => {
     const installId = req.headers['x-install-id'];
     if (!isInstallId(installId)) return [400, { ok: false, reason: 'bad_request' }];
+    for (const t of db.sheetTokensFor({ installId })) sheets.removeSheet(t);
     db.removeDevice(installId);
     return [200, { ok: true }];
   },
@@ -721,6 +839,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         .then((shop) => checkBackInStock(shop))
         .then((told) => told.length && log('back in stock', `told=${told.length}`))
         .catch((e) => console.error('shop warm-up failed', e?.message))
+        .then(() => expireDeposits())
+        .then((r) => r?.length && log('deposits expired', `released=${r.length}`))
         .then(() => remindFittings())
         .then((r) => r?.length && log('fitting reminders', `sent=${r.length}`))
         .catch((e) => console.error('fitting reminders failed', e?.message));

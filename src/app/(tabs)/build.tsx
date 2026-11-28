@@ -17,7 +17,8 @@ export default function Build() {
         <Display style={{ marginTop: space.sm }}>Design it before you order it</Display>
         <Body style={{ marginTop: space.sm }}>
           Pick the cloth, lapel, pockets and trouser cut, and see a photo of your suit update as
-          you go. You end up with a spec sheet, in your sizes, to hand to any tailor.
+          you go. Then order it: book a bespoke appointment and a Nyoni tailor makes it to your
+          measurements.
         </Body>
         <View style={s.empty}>
           <Image

@@ -352,3 +352,38 @@ export async function cancelBooking(id, version) {
   const { booking } = await sq(`/v2/bookings/${encodeURIComponent(id)}/cancel`, { idempotency_key: crypto.randomUUID(), booking_version: version });
   return booking;
 }
+
+/** A Square checkout for a deposit (an amount, not a catalog item). */
+export async function createDepositLink({ locationId, amount, name, note, redirectUrl, buyerEmail, idempotencyKey }) {
+  const d = await sq('/v2/online-checkout/payment-links', {
+    idempotency_key: idempotencyKey,
+    order: {
+      location_id: locationId,
+      reference_id: 'nyoni-app-deposit',
+      line_items: [{ name: name.slice(0, 120), quantity: '1', base_price_money: { amount, currency: 'USD' } }],
+    },
+    checkout_options: { allow_tipping: false, redirect_url: redirectUrl },
+    payment_note: note.slice(0, 500),
+    ...(buyerEmail ? { pre_populated_data: { buyer_email: buyerEmail } } : {}),
+  });
+  const link = d.payment_link || {};
+  if (!link.url || !link.order_id) throw new Error('no_link');
+  return { url: link.url, orderId: link.order_id };
+}
+
+/** The payment that paid an order, if it is paid. */
+export async function paymentForOrder(orderId) {
+  const o = (await getOrders([orderId]))[0];
+  const tender = o?.tenders?.find((t) => t.payment_id);
+  return tender ? { paymentId: tender.payment_id, amount: tender.amount_money?.amount ?? null, state: o.state } : null;
+}
+
+export async function refundPayment({ paymentId, amount, reason }) {
+  const { refund } = await sq('/v2/refunds', {
+    idempotency_key: crypto.randomUUID(),
+    payment_id: paymentId,
+    amount_money: { amount, currency: 'USD' },
+    reason: reason.slice(0, 192),
+  });
+  return refund;
+}

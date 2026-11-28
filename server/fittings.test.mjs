@@ -18,6 +18,9 @@ const slotAt = (() => { const d = new Date(Date.now() + 3 * 864e5); d.setUTCHour
 const posted = [];
 let bookingsForbidden = false;
 let liveBooking = null;
+const others = {};
+let bookingCount = 0;
+let orderPaid = {};
 const squareFetch = async (url, opts) => {
   const u = new URL(url);
   const p = u.pathname;
@@ -50,11 +53,21 @@ const squareFetch = async (url, opts) => {
   if (p === '/v2/bookings' && body) {
     if (bookingsForbidden) return reply({ errors: [{ code: 'FORBIDDEN' }] }, 403);
     if (body.booking.start_at !== slotAt) return reply({ errors: [{ code: 'BAD_REQUEST', detail: 'not available' }] }, 400);
-    liveBooking = { id: 'BK1', version: 0, status: 'ACCEPTED', start_at: body.booking.start_at, location_id: body.booking.location_id, appointment_segments: body.booking.appointment_segments };
-    return reply({ booking: liveBooking });
+    const bk = { id: bookingCount++ ? `BKX${bookingCount}` : 'BK1', version: 0, status: 'ACCEPTED', start_at: body.booking.start_at, location_id: body.booking.location_id, appointment_segments: body.booking.appointment_segments, customer_note: body.booking.customer_note };
+    if (bk.id === 'BK1') liveBooking = bk;
+    else others[bk.id] = bk;
+    return reply({ booking: bk });
   }
   if (p === '/v2/bookings/BK1/cancel') return reply({ booking: (liveBooking = { ...liveBooking, status: 'CANCELLED_BY_CUSTOMER', version: liveBooking.version + 1 }) });
   if (p === '/v2/bookings/BK1') return reply({ booking: liveBooking });
+  const other = /^\/v2\/bookings\/(BKX\d+)(\/cancel)?$/.exec(p);
+  if (other) {
+    const bk = others[other[1]];
+    if (other[2]) Object.assign(bk, { status: 'CANCELLED_BY_CUSTOMER', version: bk.version + 1 });
+    return reply({ booking: bk });
+  }
+  if (p === '/v2/orders/batch-retrieve') return reply({ orders: body.order_ids.map((id) => ({ id, state: orderPaid[id] ? 'OPEN' : 'DRAFT', tenders: orderPaid[id] ? [{ payment_id: orderPaid[id], amount_money: { amount: 15000 } }] : [] })) });
+  if (p === '/v2/refunds') return reply({ refund: { id: 'RF1', status: 'PENDING' } });
   return reply({}, 404);
 };
 square.useFetch(squareFetch);
@@ -198,11 +211,85 @@ test('the inbox keeps what was sent to this phone, newest first', async () => {
   assert.equal(db.bookingsFor(ME).length, 0);
 });
 
-test('services that take a deposit are sent to the Square booking page', async () => {
-  const r = await call('POST', '/v1/bookings', { installId: ME, serviceId: 'SVD', locationId: 'ATL', startAt: slotAt, teamMemberId: 'TM1', givenName: 'Kofi', email: 'kofi@example.com' });
-  assert.deepEqual([r.body.reason, r.body.bookingSite], ['book_online', 'https://book.example/atl']);
-  const o = await call('GET', '/v1/bookings/options');
-  assert.equal(o.body.services.find((x) => x.id === 'SVD').deposit, true);
+const design = {
+  title: 'Navy pinstripe three-piece',
+  spec: [{ group: 'Cloth', lines: ['Navy, pinstripe', 'Four-season wool'] }, { group: 'Jacket', lines: ['Peak lapel', '<script>x</script>'] }],
+  sizes: ['Jacket 40R', 'Trousers 34 x 31'],
+  measurements: [['Chest', '40 in'], ['Waist', '34 in']],
+  source: 'photo scan',
+  photo: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString('base64'),
+};
+const bespoke = (extra = {}) => call('POST', '/v1/bookings', { installId: ME, serviceId: 'SVD', locationId: 'ATL', startAt: slotAt, teamMemberId: 'TM1', givenName: 'Kofi', email: 'kofi@example.com', design, ...extra });
+
+test('a bespoke booking from the builder takes the deposit in the app and sends staff the design', async () => {
+  await call('POST', '/v1/devices', { installId: ME, token: 'ExponentPushToken[me-xxxxxxxxxxxx]', platform: 'ios', prefs: { orders: true, offers: false, reminders: true } });
+  posted.length = 0;
+  const r = await bespoke();
+  assert.equal(r.body.ok, true);
+  assert.match(r.body.checkoutUrl, /^https:\/\/square\.link/);
+  assert.equal(r.body.booking.deposit.amount, 15000);
+  assert.equal(r.body.booking.deposit.paid, false);
+  assert.equal(r.body.booking.designTitle, 'Navy pinstripe three-piece');
+  const link = posted.find((x) => x.p === '/v2/online-checkout/payment-links').body;
+  assert.deepEqual(link.order.line_items, [{ name: 'Deposit: Bespoke Suit (Navy pinstripe three-piece)', quantity: '1', base_price_money: { amount: 15000, currency: 'USD' } }]);
+  const note = posted.find((x) => x.p === '/v2/bookings').body.booking.customer_note;
+  const sheetUrl = /(http\S+\/v1\/designs\/sheet\?t=[\w-]+)/.exec(note)[1];
+  assert.match(note, /Deposit \$150/);
+  const page = await fetch(sheetUrl.replace(/^http:\/\/localhost:\d+/, base));
+  assert.equal(page.status, 200);
+  const html = await page.text();
+  assert.match(html, /Navy pinstripe three-piece/);
+  assert.match(html, /Jacket 40R/);
+  assert.match(html, /&lt;script&gt;/, 'text is escaped');
+  const photo = await fetch(base + '/v1/designs/photo?t=' + new URL(sheetUrl).searchParams.get('t'));
+  assert.equal(photo.headers.get('content-type'), 'image/jpeg');
+  assert.equal((await fetch(base + '/v1/designs/sheet?t=nope')).status, 404);
+  assert.equal((await call('POST', '/v1/bookings', { installId: ME, serviceId: 'SVD', locationId: 'ATL', startAt: slotAt, teamMemberId: 'TM1', givenName: 'K', email: 'k@example.com', design: { title: '' } })).body.reason, 'bad_design');
+});
+
+test('paying the deposit confirms the hold; cancelling a day ahead refunds it, later keeps it', async () => {
+  const id = Object.keys(others).at(-1);
+  const b = db.getBooking(id);
+  pushed.length = 0;
+  const raw = JSON.stringify({ event_id: 'pay-dep', type: 'payment.updated', data: { object: { payment: { id: 'PAY9', order_id: b.deposit.orderId, status: 'COMPLETED', customer_id: 'CUST1' } } } });
+  const sig = crypto.createHmac('sha256', 'bridge').update(raw).digest('base64');
+  assert.equal((await (await fetch(base + '/v1/square/events', { method: 'POST', headers: { 'x-nyoni-signature': sig }, body: raw })).json()).result, 'deposit:paid');
+  assert.equal(pushed[0].title, 'Deposit received');
+  assert.equal(db.getBooking(id).deposit.paymentId, 'PAY9');
+  // Three days ahead: cancelling refunds the deposit.
+  posted.length = 0;
+  const c = await call('POST', '/v1/bookings/cancel', { installId: ME, bookingId: id });
+  assert.deepEqual([c.body.ok, c.body.refunded], [true, true]);
+  assert.deepEqual(posted.find((x) => x.p === '/v2/refunds').body.amount_money, { amount: 15000, currency: 'USD' });
+  assert.equal(posted.find((x) => x.p === '/v2/refunds').body.payment_id, 'PAY9');
+  assert.equal((await fetch(base + '/v1/designs/sheet?t=' + db.getBooking(id).sheetToken)).status, 404, 'sheet removed with the booking');
+
+  // Under 24 hours: the app asks first, and the deposit is kept.
+  const r2 = await bespoke();
+  const id2 = Object.keys(others).at(-1);
+  db.saveBooking(id2, { startAt: new Date(Date.now() + 5 * 3600e3).toISOString(), deposit: { ...db.getBooking(id2).deposit, paid: true, paymentId: 'PAY10' } });
+  assert.equal(r2.body.ok, true);
+  const warn = await call('POST', '/v1/bookings/cancel', { installId: ME, bookingId: id2 });
+  assert.deepEqual([warn.status, warn.body.reason, warn.body.amount], [409, 'deposit_kept', 15000]);
+  posted.length = 0;
+  const kept = await call('POST', '/v1/bookings/cancel', { installId: ME, bookingId: id2, keepDeposit: true });
+  assert.deepEqual([kept.body.ok, kept.body.refunded], [true, false]);
+  assert.equal(posted.some((x) => x.p === '/v2/refunds'), false);
+});
+
+test('an unpaid deposit releases the time after the hour, unless Square shows it paid', async () => {
+  await bespoke();
+  const unpaid = Object.keys(others).at(-1);
+  await bespoke();
+  const paidLate = Object.keys(others).at(-1);
+  orderPaid[db.getBooking(paidLate).deposit.orderId] = 'PAY11'; // the payment event never arrived
+  pushed.length = 0;
+  assert.deepEqual(await notifyMod.expireDeposits(Date.now() + 30 * 60e3), [], 'still within the hour');
+  assert.deepEqual(await notifyMod.expireDeposits(Date.now() + 61 * 60e3), [unpaid]);
+  assert.equal(db.getBooking(unpaid).status, 'CANCELLED_BY_CUSTOMER');
+  assert.equal(db.getBooking(paidLate).deposit.paid, true);
+  assert.equal(pushed.at(-1).title, 'Appointment released');
+  assert.deepEqual(await notifyMod.remindFittings(Date.parse(slotAt) - 20 * 3600e3).then((r) => r.filter((x) => x.startsWith(unpaid))), [], 'no reminders for a released time');
 });
 
 test('times outside store hours are never offered', () => {

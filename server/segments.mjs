@@ -27,7 +27,7 @@ export function cleanFilter(f = {}) {
 
 /** Paid app orders for a phone, including ones placed on other phones signed in to its account. */
 function paidOrders(device, orders) {
-  return orders.filter((o) => (o.installId === device.id || (device.accountId && o.accountId === device.accountId)) && o.notified?.includes('paid'));
+  return orders.filter((o) => (o.installId === device.id || (device.accountId && o.accountId === device.accountId)) && o.notified?.includes('paid') && o.kind !== 'deposit');
 }
 
 export function matches(device, f, orders = db.allOrders(), now = Date.now()) {
