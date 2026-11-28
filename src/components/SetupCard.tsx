@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, type Href } from 'expo-router';
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { featuresOf } from '../lib/budget';
 import { haptic } from '../lib/haptics';
@@ -31,12 +31,12 @@ export function SetupCard() {
     { id: 'bills', icon: 'receipt-outline', title: 'Add your bills', body: 'Rent, phone, subscriptions. Your number gets accurate.', done: state.bills.length > 0, go: open('bills', '/bills') },
     { id: 'savings', icon: 'leaf-outline', title: 'Save for future you', body: 'A little from every paycheck, before anything else.', done: s.savingsCents > 0 || s.investCents > 0, go: open('savings', '/plan', true) },
     ...(account.available
-      ? [{ id: 'account', icon: 'cloud-upload-outline' as const, title: 'Save your budget', body: 'Sign in with your email so it is safe on any phone.', done: account.status === 'signed-in', go: open('account', '/signin') }]
+      ? [{ id: 'account', icon: 'cloud-upload-outline' as const, title: 'Keep your budget safe', body: 'Sign in with your email.', done: account.status === 'signed-in', go: open('account', '/signin') }]
       : []),
     ...(account.bank && account.status === 'signed-in'
       ? [{ id: 'bank', icon: 'business-outline' as const, title: 'Connect your bank', body: 'Catch purchases you forgot, and fill in your bills.', done: !!s.bankConnected, go: open('bank', '/bank') }]
       : []),
-    { id: 'reminders', icon: 'notifications-outline', title: 'A daily nudge', body: 'One reminder a day to log, at a time you pick.', done: state.notify.asked, go: open('reminders', '/notifications', true) },
+    { id: 'reminders', icon: 'notifications-outline', title: 'A daily reminder', body: 'At a time you pick.', done: state.notify.asked, go: open('reminders', '/notifications', true) },
     {
       id: 'partner',
       icon: 'people-outline',
@@ -53,8 +53,19 @@ export function SetupCard() {
     { id: 'features', icon: 'apps-outline', title: 'More I can help with', body: 'A side business, investing, trips.', done: false, go: open('features', '/features', true) },
   ];
   const todo = items.filter((i) => !i.done && !skipped.has(i.id));
+  // After a few days it shrinks to one line, so Today stays about today.
+  const settled = new Date().getTime() - (s.startedAt || 0) > 3 * 864e5;
+  const [expanded, setExpanded] = useState(false);
   if (!todo.length) return null;
   const doneCount = items.length - todo.length;
+  if (settled && !expanded)
+    return (
+      <Pressable testID="setup-compact" accessibilityRole="button" onPress={() => setExpanded(true)} style={[styles.card, styles.compact]}>
+        <Ionicons name="checkmark-done-outline" size={20} color={colors.accent} />
+        <Text style={[type.body, { flex: 1, fontWeight: '700' }]}>Finish setting up · {todo.length} left</Text>
+        <Ionicons name="chevron-down" size={18} color={colors.sub} />
+      </Pressable>
+    );
 
   return (
     <View testID="setup-card" style={styles.card}>
@@ -66,13 +77,12 @@ export function SetupCard() {
       </View>
       {todo.slice(0, 3).map((i) => (
         <View key={i.id} style={styles.row}>
-          <Pressable testID={`setup-${i.id}`} accessibilityRole="button" accessibilityLabel={i.title} onPress={i.go} style={styles.main}>
+          <Pressable testID={`setup-${i.id}`} accessibilityRole="button" accessibilityLabel={i.title} accessibilityHint={i.body} onPress={i.go} style={styles.main}>
             <View style={styles.icon}>
               <Ionicons name={i.icon} size={20} color={colors.accent} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[type.body, { fontWeight: '700' }]}>{i.title}</Text>
-              <Text style={[type.sub, { fontSize: 13 }]}>{i.body}</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.sub} />
           </Pressable>
@@ -98,7 +108,8 @@ export function SetupCard() {
 const styles = StyleSheet.create({
   card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: space.md, gap: space.sm, borderWidth: 1.5, borderColor: colors.line },
   row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 56 },
+  main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 48 },
+  compact: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm },
   icon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.chip, alignItems: 'center', justifyContent: 'center' },
   skip: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

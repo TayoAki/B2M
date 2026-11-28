@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Bill, BILL_EVERY, BillEvery, BillKind, centsToInput, computeBudget, everyOf, fmt, monthlyCost, nextDue, ordinal, parseCents, paychecksPerMonth, shortDate, startOfDay } from '../lib/budget';
+import { Bill, BILL_EVERY, BillEvery, BillKind, centsToInput, computeBudget, dayIn, daysInMonth, everyOf, fmt, monthlyCost, nextDue, ordinal, parseCents, paychecksPerMonth, shortDate, startOfDay } from '../lib/budget';
 import { haptic } from '../lib/haptics';
 import { useStore } from '../store';
 import { colors, radius, space, type } from '../theme';
@@ -29,6 +29,13 @@ const SUGGESTIONS: { name: string; kind: BillKind; every?: BillEvery }[] = [
 
 const EVERY_TEXT: Record<BillEvery, string> = { 1: 'every month', 3: 'every 3 months', 6: 'twice a year', 12: 'once a year' };
 
+/** The next date (today or later) that falls on this day of the month; 31 means the last day. */
+function nextOn(day: number) {
+  const today = startOfDay(new Date());
+  const here = dayIn(today.getFullYear(), today.getMonth(), day);
+  return here >= today ? here : dayIn(today.getFullYear(), today.getMonth() + 1, day);
+}
+
 export function BillsEditor() {
   const { state, saveBill, deleteBill } = useStore();
   const currency = state.settings.currency;
@@ -40,6 +47,8 @@ export function BillsEditor() {
   const [every, setEvery] = useState<BillEvery>(1);
   const [weeks, setWeeks] = useState<0 | 1 | 2>(0); // weekly bills: every 1 or 2 weeks
   const [open, setOpen] = useState(false);
+  // Monthly bills: quick choices for the due day; the calendar only when asked for.
+  const [pickDate, setPickDate] = useState(false);
   const ppm = paychecksPerMonth(state.settings.pay);
   const perCheck = (cents: number, e: BillEvery) => Math.ceil(cents / (e * ppm) / 100) * 100;
 
@@ -49,6 +58,7 @@ export function BillsEditor() {
   const hasOther = state.bills.some((b) => everyOf(b) > 1);
   const unused = SUGGESTIONS.filter((s) => !state.bills.some((b) => b.name.toLowerCase() === s.name.toLowerCase()));
   const valid = name.trim().length > 0 && parseCents(amount) > 0 && !!due;
+  const monthlyQuick = !weeks && every === 1 && !pickDate;
   // Bank payments from about the last month and a half show as paid.
   const paidSince = new Date().getTime() - 45 * 864e5;
   const sorted = [...state.bills].sort((a, z) => nextDue(a).getTime() - nextDue(z).getTime());
@@ -61,7 +71,9 @@ export function BillsEditor() {
     setEvery(preset?.every ?? 1);
     setWeeks(0);
     setAmount('');
-    setDue(null);
+    // Rent and mortgages are almost always due on the 1st.
+    setDue(preset && /^(rent|mortgage)$/i.test(preset.name) ? nextOn(1) : null);
+    setPickDate(false);
     setOpen(true);
   };
   const startEdit = (b: Bill) => {
@@ -73,6 +85,7 @@ export function BillsEditor() {
     setWeeks(b.everyWeeks ?? 0);
     setAmount(centsToInput(b.amountCents));
     setDue(nextDue(b));
+    setPickDate(!!b.everyWeeks || everyOf(b) > 1);
     setOpen(true);
   };
   const commit = (another = false) => {
@@ -204,10 +217,39 @@ export function BillsEditor() {
             ))}
           </View>
           <View style={{ gap: space.xs }}>
-            <Label>When is it next due?</Label>
-            <View style={styles.calWrap}>
-              <CalendarPicker testPrefix="bill-cal" selected={due} minDate={startOfDay(new Date())} onSelect={setDue} />
-            </View>
+            <Label>{monthlyQuick ? 'Which day is it due?' : 'When is it next due?'}</Label>
+            {monthlyQuick ? (
+              <View style={{ gap: space.xs }}>
+                <View style={styles.dayGrid}>
+                  {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => {
+                    const on = !!due && due.getDate() === Math.min(d, daysInMonth(due.getFullYear(), due.getMonth())) && (d <= 28 || due.getDate() >= 28);
+                    return (
+                      <Pressable
+                        key={d}
+                        testID={`bill-day-${d}`}
+                        accessibilityRole="radio"
+                        accessibilityLabel={`The ${ordinal(d)}`}
+                        accessibilityState={{ checked: on }}
+                        onPress={() => {
+                          tap();
+                          setDue(nextOn(d));
+                        }}
+                        style={[styles.day, on && styles.dayOn]}
+                      >
+                        <Text style={[styles.dayText, on && { color: colors.onAccent }]}>{d}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <Pressable testID="bill-day-pick" accessibilityRole="button" onPress={() => { tap(); setPickDate(true); }} hitSlop={8} style={{ alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center' }}>
+                  <Text style={{ color: colors.accent, fontWeight: '700', fontSize: 14 }}>Use a calendar</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <View style={styles.calWrap}>
+                <CalendarPicker testPrefix="bill-cal" selected={due} minDate={startOfDay(new Date())} onSelect={setDue} />
+              </View>
+            )}
             <Text style={[type.sub, { fontSize: 13 }]}>
               {due
                 ? weeks
@@ -215,6 +257,8 @@ export function BillsEditor() {
                   : every === 1
                   ? `Repeats every month on the ${ordinal(due.getDate())}.${due.getDate() > 28 ? ' In shorter months it is due on the last day.' : ''}`
                   : `Repeats ${EVERY_TEXT[every]} from ${shortDate(due)}.`
+                : monthlyQuick
+                ? 'Tap the day of the month it comes out. Days past the end of a short month fall on its last day.'
                 : `Tap the date it next comes out. It repeats ${weeks ? (weeks === 1 ? 'every week' : 'every 2 weeks') : EVERY_TEXT[every]} after that.`}
             </Text>
             {!weeks && every > 1 && parseCents(amount) > 0 ? (
@@ -270,6 +314,10 @@ export function BillsEditor() {
 }
 
 const styles = StyleSheet.create({
+  dayGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 2 },
+  day: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.chip },
+  dayOn: { backgroundColor: colors.accent },
+  dayText: { fontSize: 15, fontWeight: '700', color: colors.ink, fontVariant: ['tabular-nums'] },
   bill: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 12 },
   border: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   billAmount: { fontSize: 17, fontWeight: '700', color: colors.ink, fontVariant: ['tabular-nums'] },
