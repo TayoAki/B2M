@@ -1,14 +1,16 @@
 # Fabric shortlist and suit photos
 
-33 fabrics picked from the factory catalog (Matthew A Perry), all in stock with enough cloth for a suit (3.5 m or more): 8 solids, 4 textures, 3 pinstripes, 4 checks, 3 flannels, 4 stretch-and-washable, 4 tuxedo cloths and 3 velvets. See `shortlist-sheet.jpg` for all the swatches, and `fabrics.json` for the data the app reads.
+**Status:** all 33 photos made (Nov 28, 2026) and in `server/catalog/photos/`, with 400 × 600 versions in `photos/sm/`.
+
+33 fabrics picked from the factory catalog (Matthew A Perry), all in stock with enough cloth for a suit (3.5 m or more): 8 solids, 4 textures, 3 pinstripes, 4 checks, 3 flannels, 4 stretch-and-washable, 4 tuxedo cloths and 3 velvets. See `shortlist-sheet.jpg` for all the swatches, and `server/catalog/fabrics.json` for the data the app reads.
 
 Each fabric needs **one photo**: a 2-piece made in that fabric, all in the same pose, light and background, so the shop looks like one collection.
 
 ## How to make each photo in ChatGPT
 
 1. Start **one new chat** for all of them, so every photo matches the first.
-2. For each fabric, upload its swatch from `catalog/swatches/` (the file name is the number in the table below), then paste the prompt for its type, with the fabric line filled in from the table.
-3. Download the image and save it as `catalog/photos/<number>.jpg`, the same number as the swatch (e.g. `5189.jpg`).
+2. For each fabric, upload its swatch from `server/catalog/swatches/` (the file name is the number in the table below), then paste the prompt for its type, with the fabric line filled in from the table.
+3. Download the image and save it as `server/catalog/photos/<number>.jpg`, the same number as the swatch (e.g. `5189.jpg`).
 4. When all are done (or a batch of them), send me the photos and I'll add them to the app.
 
 From the second photo on, start the message with: *"Same mannequin, pose, framing, light and background as the first photo. Only the fabric changes."*

@@ -23,7 +23,8 @@ export function cleanSheet(input) {
   const measurements = (Array.isArray(input.measurements) ? input.measurements : []).slice(0, 20)
     .filter((m) => Array.isArray(m) && m.length === 2).map(([k, v]) => [text(k, 40), text(v, 40)]);
   if (!title || !spec.length) return null;
-  return { title, spec, sizes, measurements };
+  const fabricId = /^\d{1,8}$/.test(String(input.fabricId ?? '')) ? String(input.fabricId) : null;
+  return { title, spec, sizes, measurements, fabricId };
 }
 
 /** Saves a sheet and its photo (base64 JPEG, optional). Returns its token. */
@@ -71,7 +72,11 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '
 
 /** The page staff open from the booking in Square. */
 export function sheetPage(token, sheet) {
-  const img = sheet.photo ? `<img src="/v1/designs/photo?t=${esc(token)}" alt="AI photo of the design">` : '';
+  const img = sheet.photo
+    ? `<img src="/v1/designs/photo?t=${esc(token)}" alt="AI photo of the design">`
+    : sheet.fabricId
+      ? `<img src="/v1/catalog/image?f=photos/${esc(sheet.fabricId)}.jpg" alt="The fabric made up as a suit"><img src="/v1/catalog/image?f=swatches/${esc(sheet.fabricId)}.jpg" alt="Fabric swatch" style="margin-top:12px;width:120px">`
+      : '';
   const groups = sheet.spec.map((g) => `<section><h2>${esc(g.group)}</h2><ul>${g.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></section>`).join('');
   const sizes = sheet.sizes.length ? `<section><h2>Sizes from the app</h2><ul>${sheet.sizes.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></section>` : '';
   const meas = sheet.measurements.length

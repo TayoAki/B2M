@@ -3,6 +3,7 @@ import React from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Body, Button, Display, Eyebrow, Screen, Small } from '../../components/ui';
 import { designSpec, designTitle } from '../../lib/designs';
+import { config } from '../../lib/config';
 import { photoSource } from '../../lib/photos';
 import { useStore } from '../../lib/store';
 import { c, radius, space } from '../../theme';
@@ -46,8 +47,12 @@ export default function Build() {
             onPress={() => router.push({ pathname: '/builder', params: { id: d.id } })}
             style={({ pressed }) => [s.item, pressed && { opacity: 0.8 }]}>
             <View style={s.thumb}>
-              {photoSource(d.photo) ? (
-                <Image source={{ uri: photoSource(d.photo)! }} style={s.thumbImg} accessibilityIgnoresInvertColors />
+              {photoSource(d.photo) || d.fabric ? (
+                <Image
+                  source={{ uri: photoSource(d.photo) ?? `${config.apiUrl}/v1/catalog/image?f=photos/sm/${d.fabric!.id}.jpg` }}
+                  style={s.thumbImg}
+                  accessibilityIgnoresInvertColors
+                />
               ) : (
                 <Text style={s.thumbEmpty}>No photo</Text>
               )}

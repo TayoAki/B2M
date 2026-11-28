@@ -66,3 +66,27 @@ test('sync copies the catalog for the products we sell, men\'s formal only', asy
   assert.ok(factory.listRaw().some((f) => f.name === 'materials.7'));
   assert.equal(factory.readRaw('../state'), null, 'no paths outside the folder');
 });
+
+test('the fabric shortlist follows factory stock and serves only its own images', async () => {
+  const catalog = await import('./catalog.mjs');
+  catalog.reset();
+  const before = catalog.fabrics();
+  assert.equal(before.length, 33);
+  assert.equal(before[0].kind, 'Solid');
+  assert.equal(before.at(-1).kind, 'Velvet');
+  assert.ok(before.every((f) => f.available), 'no sync with these fabrics yet: trust the shortlist');
+  // A sync that shows navy solid nearly gone and charcoal solid as a factory-purchase fabric.
+  fs.mkdirSync(path.join(dir, 'factory', 'raw'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'factory', 'raw', 'materials.7.json'), JSON.stringify({ fabric: { fabricList: [
+    { materialValue: 5189, quantity: 2.1, isPurchasing: false },
+    { materialValue: 5216, quantity: 90, isPurchasing: true },
+    { materialValue: 5208, quantity: 90, isPurchasing: false },
+  ] } }));
+  catalog.reset();
+  const after = Object.fromEntries(catalog.fabrics().map((f) => [f.id, f.available]));
+  assert.deepEqual([after['5189'], after['5216'], after['5208']], [false, false, true]);
+  assert.match(catalog.fabricById('5208').photo, /^\/v1\/catalog\/image\?f=photos\/5208\.jpg$/);
+  assert.ok(catalog.image('photos/sm/5208.jpg').length > 10000);
+  assert.equal(catalog.image('../fabrics.json'), null);
+  assert.equal(catalog.image('photos/../../index.mjs'), null);
+});

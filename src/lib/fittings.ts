@@ -28,6 +28,7 @@ export type DesignSheet = {
   measurements: [string, string][];
   source: string | null;
   photo: string | null;
+  fabricId?: string | null;
 };
 export type InboxMessage = { id: string; at: string; title: string; body: string; url: string | null; kind: string };
 

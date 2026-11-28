@@ -73,9 +73,14 @@ export type Profile = {
   lastScan?: ScanRecord | null;
 };
 
+/** A factory fabric from the custom-suit shortlist, as saved with a design. */
+export type DesignFabric = { id: string; name: string; code: string; kind: string; look: 'suit' | 'tuxedo' | 'dinner'; color: string; cloth: string };
+
 export type SuitDesign = {
   id: string;
   name: string;
+  /** The factory fabric. Older designs only have a colour. */
+  fabric?: DesignFabric | null;
   color: string;
   pattern: 'solid' | 'pinstripe' | 'windowpane';
   cloth: 'wool' | 'flannel' | 'linen';

@@ -53,6 +53,7 @@ const L = {
 
 export function designTitle(d: SuitDesign) {
   if (d.name.trim()) return d.name.trim();
+  if (d.fabric) return d.fabric.look === 'suit' ? `${d.fabric.name} suit`.replace(/ suit suit$/, ' suit') : d.fabric.look === 'tuxedo' ? d.fabric.name : `${d.fabric.name} dinner jacket`;
   const cut = d.closure === 'double' ? 'double-breasted' : d.vest ? 'three-piece' : 'suit';
   return `${fabricName(d.color)} ${d.pattern === 'solid' ? '' : L.pattern[d.pattern].toLowerCase() + ' '}${cut}`.replace(/\s+/g, ' ');
 }
@@ -60,7 +61,12 @@ export function designTitle(d: SuitDesign) {
 /** The spec a tailor or made-to-measure shop needs, grouped the way they ask for it. */
 export function designSpec(d: SuitDesign): { group: string; lines: string[] }[] {
   return [
-    { group: 'Cloth', lines: [`${fabricName(d.color)}, ${L.pattern[d.pattern].toLowerCase()}`, L.cloth[d.cloth]] },
+    {
+      group: 'Cloth',
+      lines: d.fabric
+        ? [d.fabric.name, `Factory fabric ${d.fabric.code} (#${d.fabric.id})`, d.fabric.cloth]
+        : [`${fabricName(d.color)}, ${L.pattern[d.pattern].toLowerCase()}`, L.cloth[d.cloth]],
+    },
     {
       group: 'Jacket',
       lines: [L.closure[d.closure], L.lapel[d.lapel], L.pockets[d.pockets], L.vents[d.vents], L.lining[d.lining], L.buttons[d.buttons]],

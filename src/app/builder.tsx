@@ -6,6 +6,7 @@ import { cachedPhoto, renderKey, renderPhoto, seedPhoto } from '../lib/api';
 import { config } from '../lib/config';
 import { Button, H2, Segmented, Small } from '../components/ui';
 import { designSpec, designTitle, FABRICS, newDesign } from '../lib/designs';
+import { inHouseLook, KIND_LABEL, KINDS, loadFabrics, withFabric, type Fabric } from '../lib/fabrics';
 import { fmtLen, suitSize } from '../lib/sizing';
 import { cancel as cancelReminder, remindFinishDesign } from '../lib/notifications';
 import { dropPhoto, keepPhoto, photoSource } from '../lib/photos';
@@ -16,13 +17,17 @@ import { c, radius, space } from '../theme';
 const STEPS = ['Cloth', 'Jacket', 'Trousers', 'Finish', 'Summary'] as const;
 type Shown = { key: string; uri: string };
 
+const fabricPhoto = (id: string) => `${config.apiUrl}/v1/catalog/image?f=photos/${id}.jpg`;
+
 /**
- * The AI photo of the design. It updates by itself a moment after the last change, so
- * quick taps through the options make one photo, not one each. Looks already seen are
- * cached, so going back to one is instant.
+ * The photo of the design. A factory fabric in its house cut uses the ready-made photo of
+ * that fabric, straight away. Any other cut gets an AI photo a moment after the last change,
+ * so quick taps through the options make one photo, not one each; looks already seen are
+ * cached. If the AI photo can't be made, the fabric's own photo stays up.
  */
 function useSuitPhoto(d: SuitDesign) {
   const key = renderKey(d);
+  const house = d.fabric && inHouseLook(d) ? fabricPhoto(d.fabric.id) : null;
   const [shown, setShown] = useState<Shown | null>(() => {
     const saved = photoSource(d.photo);
     if (saved && d.photoKey) {
@@ -33,7 +38,7 @@ function useSuitPhoto(d: SuitDesign) {
   });
   const [failedKey, setFailedKey] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const fresh = shown?.key === key;
+  const fresh = !!house || shown?.key === key;
 
   useEffect(() => {
     if (fresh || !config.apiUrl) return;
@@ -55,10 +60,14 @@ function useSuitPhoto(d: SuitDesign) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, fresh, attempt]);
 
+  const failed = failedKey === key;
+  // While a new cut's photo is being made (or if it can't be), show the fabric's own photo.
+  const fallback = d.fabric && !fresh && (!shown || failed) ? { key: 'fabric', uri: fabricPhoto(d.fabric.id) } : null;
   return {
-    shown,
+    shown: house ? { key, uri: house } : fallback ?? shown,
     fresh,
-    failed: failedKey === key,
+    failed,
+    houseCutOnly: !!fallback && failed,
     retry: () => {
       setFailedKey(null);
       setAttempt((n) => n + 1);
@@ -81,15 +90,19 @@ function SuitPhoto({ photo, height }: { photo: ReturnType<typeof useSuitPhoto>; 
       {shown ? (
         <Image
           source={{ uri: shown.uri }}
-          accessibilityLabel="AI-generated photo of your suit"
-          style={{ height, width, borderRadius: 8, opacity: fresh ? 1 : 0.45 }}
+          accessibilityLabel={fresh && photo.shown?.key !== 'fabric' ? 'Photo of your suit' : 'Photo of the fabric made up as a suit'}
+          style={{ height, width, borderRadius: 8, opacity: fresh || photo.houseCutOnly ? 1 : 0.45 }}
         />
       ) : (
         <View style={[s.photoBox, { height, width }]} />
       )}
       {!fresh && (
         <View style={s.photoStatus} pointerEvents={failed ? 'auto' : 'none'}>
-          {failed ? (
+          {photo.houseCutOnly ? (
+            <Pressable accessibilityRole="button" onPress={retry} style={s.photoChip}>
+              <Text style={s.photoChipText}>Shown in our house cut. Your choices are in the spec sheet</Text>
+            </Pressable>
+          ) : failed ? (
             <Pressable accessibilityRole="button" onPress={retry} style={s.photoChip}>
               <Text style={s.photoChipText}>Photo didn&apos;t update. Tap to retry</Text>
             </Pressable>
@@ -134,6 +147,20 @@ export default function Builder() {
   const set = <K extends keyof SuitDesign>(k: K, v: SuitDesign[K]) => setD((x) => ({ ...x, [k]: v }));
   const photo = useSuitPhoto(d);
   const [saving, setSaving] = useState(false);
+  const [fabrics, setFabrics] = useState<Fabric[] | null>(null);
+  const [kind, setKind] = useState<string>(d.fabric?.kind ?? 'Solid');
+  useEffect(() => {
+    let live = true;
+    loadFabrics().then((list) => {
+      if (!live || !list) return;
+      setFabrics(list);
+      // A new design starts on the first fabric in stock, in its house cut.
+      if (!existing) setD((x) => (x.fabric ? x : withFabric(x, list.find((f) => f.available) ?? list[0])));
+    });
+    return () => {
+      live = false;
+    };
+  }, [existing]);
 
   const size = profile.measurements ? suitSize(profile.measurements, profile.heightCm, profile.fit) : null;
   const last = step === STEPS.length - 1;
@@ -149,7 +176,7 @@ export default function Builder() {
     setSaving(true);
     let { photo: ref, photoKey } = d;
     // Keep the newest photo with the design, replacing the old file if the look changed.
-    if (photo.shown && photo.shown.key !== d.photoKey) {
+    if (photo.shown && photo.shown.key !== d.photoKey && photo.shown.uri.startsWith('data:')) {
       const kept = await keepPhoto(d.id, photo.shown.uri);
       if (kept) {
         dropPhoto(d.photo);
@@ -212,7 +239,13 @@ export default function Builder() {
 
       <View style={s.preview}>
         <SuitPhoto photo={photo} height={last ? 210 : 270} />
-        <Small style={s.photoNote}>AI photo. Small details can differ from your choices; the spec sheet is what gets made.</Small>
+        <Small style={s.photoNote}>
+          {photo.fresh && d.fabric && inHouseLook(d)
+            ? 'Your fabric, made up in our house cut. The spec sheet is what gets made.'
+            : photo.houseCutOnly
+              ? 'Your fabric in our house cut. Your own choices are in the spec sheet below.'
+              : 'AI photo. Small details can differ from your choices; the spec sheet is what gets made.'}
+        </Small>
       </View>
 
       <View style={s.steps} accessibilityRole="tablist">
@@ -229,7 +262,49 @@ export default function Builder() {
       </View>
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
-        {step === 0 && (
+        {step === 0 && fabrics && (
+          <>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: space.lg }} style={{ marginHorizontal: -space.lg, paddingLeft: space.lg }}>
+              {KINDS.filter((k) => fabrics.some((f) => f.kind === k)).map((k) => (
+                <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: k === kind }} onPress={() => setKind(k)} style={[s.kind, k === kind && s.kindOn]}>
+                  <Text style={[s.kindText, k === kind && { color: c.paper }]}>{KIND_LABEL[k]}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+            <View style={s.fabricGrid}>
+              {fabrics
+                .filter((f) => f.kind === kind)
+                .map((f) => {
+                  const on = d.fabric?.id === f.id;
+                  return (
+                    <Pressable
+                      key={f.id}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`${f.name}${f.available ? '' : ', out of stock'}`}
+                      accessibilityState={{ selected: on, disabled: !f.available }}
+                      disabled={!f.available}
+                      onPress={() => setD((x) => withFabric(x, f))}
+                      style={[s.fabric, !f.available && { opacity: 0.4 }]}>
+                      <View style={[s.fabricImgWrap, on && s.fabricOn]}>
+                        <Image source={{ uri: f.photoSmall }} style={s.fabricImg} resizeMode="cover" />
+                        <Image source={{ uri: f.swatch }} style={s.fabricSwatch} />
+                      </View>
+                      <Text style={[s.fabricName, on && { color: c.ink, fontWeight: '700' }]} numberOfLines={2}>
+                        {f.name.replace(/ (solid|texture|pinstripe|check|flannel|stretch & washable|tuxedo|velvet)$/i, '')}
+                      </Text>
+                      {!f.available ? <Text style={s.fabricOut}>Out of stock</Text> : null}
+                    </Pressable>
+                  );
+                })}
+            </View>
+            {d.fabric ? (
+              <Small style={{ marginTop: space.sm }}>
+                {d.fabric.name}: {d.fabric.cloth}. Factory cloth {d.fabric.code}.
+              </Small>
+            ) : null}
+          </>
+        )}
+        {step === 0 && !fabrics && (
           <>
             <Small style={s.optLabel}>Colour</Small>
             <View style={s.swatches}>
@@ -384,6 +459,17 @@ const s = StyleSheet.create({
   body: { paddingHorizontal: space.lg, paddingVertical: space.md, paddingBottom: space.xl, width: '100%', maxWidth: 560, alignSelf: 'center' },
   optLabel: { marginBottom: 6, fontWeight: '600', color: c.body },
   swatches: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12 },
+  kind: { minHeight: 36, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: c.line, backgroundColor: c.card, justifyContent: 'center' },
+  kindOn: { backgroundColor: c.ink, borderColor: c.ink },
+  kindText: { fontSize: 14, fontWeight: '600', color: c.ink },
+  fabricGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: space.md },
+  fabric: { width: '31%' },
+  fabricImgWrap: { aspectRatio: 2 / 3, borderRadius: radius.sm, overflow: 'hidden', backgroundColor: c.stage, borderWidth: 2, borderColor: 'transparent' },
+  fabricOn: { borderColor: c.ink },
+  fabricImg: { width: '100%', height: '100%' },
+  fabricSwatch: { position: 'absolute', right: 6, bottom: 6, width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: c.paper },
+  fabricName: { fontSize: 12, lineHeight: 16, color: c.body, marginTop: 4 },
+  fabricOut: { fontSize: 11, color: c.warn },
   swatchWrap: { width: '25%', alignItems: 'center', gap: 4 },
   swatch: { width: 52, height: 52, borderRadius: 26, borderWidth: 3, borderColor: c.paper },
   swatchOn: { borderColor: c.paper, outlineWidth: 2, outlineColor: c.ink, outlineStyle: 'solid' } as object,

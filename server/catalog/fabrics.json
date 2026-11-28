@@ -13,9 +13,10 @@
    "cloth": "smooth worsted wool, solid",
    "look": "suit",
    "stockMeters": 93.5,
-   "swatch": "catalog/swatches/5189.jpg",
+   "swatch": "swatches/5189.jpg",
    "swatchUrl": "https://www.mx-mtm.com/API_Upload/Images/Factory/FabricStock/83333f96-53a1-42ca-999a-00fdaf419f98.jpg",
-   "photo": "catalog/photos/5189.jpg"
+   "photo": "photos/5189.jpg",
+   "photoSmall": "photos/sm/5189.jpg"
   },
   {
    "n": 2,
@@ -28,9 +29,10 @@
    "cloth": "smooth worsted wool, solid",
    "look": "suit",
    "stockMeters": 108.1,
-   "swatch": "catalog/swatches/5216.jpg",
+   "swatch": "swatches/5216.jpg",
    "swatchUrl": "https://www.mx-mtm.com/API_Upload/Images/Factory/FabricStock/3149280c-5c1a-4115-9855-8c9ac89ce659.jpg",
-   "photo": "catalog/photos/5216.jpg"
+   "photo": "photos/5216.jpg",
+   "photoSmall": "photos/sm/5216.jpg"
   },
   {
    "n": 3,
@@ -43,9 +45,10 @@
    "cloth": "smooth worsted wool, solid",
    "look": "suit",
    "stockMeters": 115.8,
-   "swatch": "catalog/swatches/5208.jpg",
+   "swatch": "swatches/5208.jpg",
    "swatchUrl": "https://www.mx-mtm.com/API_Upload/Images/Factory/FabricStock/3151c569-7719-4958-973b-485b0faa85cf.jpg",
-   "photo": "catalog/photos/5208.jpg"
+   "photo": "photos/5208.jpg",
+   "photoSmall": "photos/sm/5208.jpg"
   },
   {
    "n": 4,
@@ -58,9 +61,10 @@
    "cloth": "smooth worsted wool, solid",
    "look": "suit",
    "stockMeters": 109.2,
-   "swatch": "catalog/swatches/5215.jpg",
+   "swatch": "swatches/5215.jpg",
    "swatchUrl": "https://www.mx-mtm.com/API_Upload/Images/Factory/FabricStock/2f7c5898-d8fc-40de-ba0f-1715f1588289.jpg",
-   "photo": "catalog/photos/5215.jpg"
+   "photo": "photos/5215.jpg",
+   "photoSmall": "photos/sm/5215.jpg"
   },
   {
    "n": 5,
@@ -73,9 +77,10 @@
    "cloth": "smooth worsted wool, solid",
    "look": "suit",
    "stockMeters": 266.0,
-   "swatch": "catalog/swatches/5185.jpg",
+   "swatch": "swatches/5185.jpg",
    "swatchUrl": "https://www.mx-mtm.com/API_Upload/Images/Factory/FabricStock/c410d96c-d11d-42d1-8e06-8cd3eced750a.jpg",
-   "photo": "catalog/photos/5185.jpg"
+   "photo": "photos/5185.jpg",
+   "photoSmall": "photos/sm/5185.jpg"
   },
   {
    "n": 6,
@@ -88,9 +93,10 @@
    "cloth": "smooth worsted wool, solid",
    "look": "suit",
    "stockMeters": 91.6,
-   "swatch": "catalog/swatches/5207.jpg",
+   "swatch": "swatches/5207.jpg",
    "swatchUrl": "https://www.mx-mtm.com/API_Upload/Images/Factory/FabricStock/7d62c89d-d7d6-4b88-a9b6-c952a4c14cdc.jpg",
-   "photo": "catalog/photos/5207.jpg"
+   "photo": "photos/5207.jpg",
+   "photoSmall": "photos/sm/5207.jpg"
   },
   {
    "n": 7,
@@ -103,9 +109,10 @@
    "cloth": "smooth worsted wool, solid",
    "look": "suit",
    "stockMeters": 108.5,
-   "swatch": "catalog/swatches/5209.jpg",
+   "swatch": "swatches/5209.jpg",
    "swatchUrl": "https://www.mx-mtm.com/API_Upload/Images/Factory/FabricStock/494f74e0-6a5e-4bd1-9bc6-a38547c3177c.jpg",
-   "photo": "catalog/photos/5209.jpg"
+   "photo": "photos/5209.jpg",
+   "photoSmall": "photos/sm/5209.jpg"
   },
   {
    "n": 8,
@@ -118,9 +125,10 @@
    "cloth": "smooth worsted wool, solid",
    "look": "suit",
    "stockMeters": 90.5,
-   "swatch": "catalog/swatches/5205.jpg",
+   "swatch": "swatches/5205.jpg",
    "swatchUrl": "https://www.mx-mtm.com/API_Upload/Images/Factory/FabricStock/560692a8-8901-42fc-94bf-32750c192bed.jpg",
-   "photo": "catalog/photos/5205.jpg"
+   "photo": "photos/5205.jpg",
+   "photoSmall": "photos/sm/5205.jpg"
   },
   {
    "n": 9,
@@ -133,9 +141,10 @@
    "cloth": "wool with a fine woven texture (birdseye/nailhead)",
    "look": "suit",
    "stockMeters": 96.9,
-   "swatch": "catalog/swatches/5256.jpg",
+   "swatch": "swatches/5256.jpg",
    "swatchUrl": "https://www.mx-mtm.com/API_Upload/Images/Factory/FabricStock/c432d069-2f41-4ed3-8626-f424fbd19a87.jpg",
-   "photo": "catalog/photos/5256.jpg"
+   "photo": "photos/5256.jpg",
+   "photoSmall": "photos/sm/5256.jpg"
   },
   {
    "n": 10,
@@ -148,9 +157,10 @@
    "cloth": "wool with a fine woven texture (birdseye/nailhead)",
    "look": "suit",
    "stockMeters": 99,
-   "swatch": "catalog/swatches/5252.jpg",
+   "swatch": "swatches/5252.jpg",
    "swatchUrl": "https://www.mx-mtm.com/API_Upload/Images/Factory/FabricStock/d4f1dc9d-4b70-4f35-86d5-08228db24aec.jpg",
-   "photo": "catalog/photos/5252.jpg"
+   "photo": "photos/5252.jpg",
+   "photoSmall": "photos/sm/5252.jpg"
   },
   {
    "n": 11,
@@ -163,9 +173,10 @@
    "cloth": "wool with a fine woven texture (birdseye/nailhead)",
    "look": "suit",
    "stockMeters": 125.7,
-   "swatch": "catalog/swatches/5254.jpg",
+   "swatch": "swatches/5254.jpg",
    "swatchUrl": "https://www.mx-mtm.com/API_Upload/Images/Factory/FabricStock/1e797967-c865-42cc-a48d-e8c762a58092.jpg",
-   "photo": "catalog/photos/5254.jpg"
+   "photo": "photos/5254.jpg",
+   "photoSmall": "photos/sm/5254.jpg"
   },
   {
    "n": 12,
@@ -178,9 +189,10 @@
    "cloth": "wool with a fine woven texture (birdseye/nailhead)",
    "look": "suit",
    "stockMeters": 112.7,
-   "swatch": "catalog/swatches/5249.jpg",
+   "swatch": "swatches/5249.jpg",
    "swatchUrl": "https://www.mx-mtm.com/API_Upload/Images/Factory/FabricStock/7dcc78da-f795-499a-b42d-f30492b9d43d.jpg",
-   "photo": "catalog/photos/5249.jpg"
+   "photo": "photos/5249.jpg",
+   "photoSmall": "photos/sm/5249.jpg"
   },
   {
    "n": 13,
@@ -193,9 +205,10 @@
    "cloth": "worsted wool with the stripe exactly as in the swatch",
    "look": "suit",
    "stockMeters": 97.0,
-   "swatch": "catalog/swatches/5421.jpg",
+   "swatch": "swatches/5421.jpg",
    "swatchUrl": "https://www.mx-mtm.com/API_Upload/Images/Factory/FabricStock/c12d982f-924a-4ec2-ad52-4ea9f29431ad.jpg",
-   "photo": "catalog/photos/5421.jpg"
+   "photo": "photos/5421.jpg",
+   "photoSmall": "photos/sm/5421.jpg"
   },
   {
    "n": 14,
@@ -208,9 +221,10 @@
    "cloth": "worsted wool with the stripe exactly as in the swatch",
    "look": "suit",
    "stockMeters": 95.1,
-   "swatch": "catalog/swatches/5410.jpg",
+   "swatch": "swatches/5410.jpg",
    "swatchUrl": "https://www.mx-mtm.com/API_Upload/Images/Factory/FabricStock/dcb2bceb-91ab-4e9f-a3e6-2b4758fe1a51.jpg",
-   "photo": "catalog/photos/5410.jpg"
+   "photo": "photos/5410.jpg",
+   "photoSmall": "photos/sm/5410.jpg"
   },
   {
    "n": 15,
@@ -223,9 +237,10 @@
    "cloth": "worsted wool with the stripe exactly as in the swatch",
    "look": "suit",
    "stockMeters": 46.3,
-   "swatch": "catalog/swatches/5402.jpg",
+   "swatch": "swatches/5402.jpg",
    "swatchUrl": "https://www.mx-mtm.com/API_Upload/Images/Factory/FabricStock/7f66a994-e7b0-4738-961a-dcf62da0dfb3.jpg",
-   "photo": "catalog/photos/5402.jpg"
+   "photo": "photos/5402.jpg",
+   "photoSmall": "photos/sm/5402.jpg"
   },
   {
    "n": 16,
@@ -238,9 +253,10 @@
    "cloth": "wool with the check exactly as in the swatch",
    "look": "suit",
    "stockMeters": 185,
-   "swatch": "catalog/swatches/5336.jpg",
+   "swatch": "swatches/5336.jpg",
    "swatchUrl": "https://www.mx-mtm.com/API_Upload/Images/Factory/FabricStock/20e51757-8779-4b89-a393-3473a12b410c.jpg",
-   "photo": "catalog/photos/5336.jpg"
+   "photo": "photos/5336.jpg",
+   "photoSmall": "photos/sm/5336.jpg"
   },
   {
    "n": 17,
@@ -253,9 +269,10 @@
    "cloth": "wool with the check exactly as in the swatch",
    "look": "suit",
    "stockMeters": 99,
-   "swatch": "catalog/swatches/5333.jpg",
+   "swatch": "swatches/5333.jpg",
    "swatchUrl": "https://www.mx-mtm.com/API_Upload/Images/Factory/FabricStock/c2709000-1c42-47a7-8a2a-a0470ca87c5e.jpg",
-   "photo": "catalog/photos/5333.jpg"
+   "photo": "photos/5333.jpg",
+   "photoSmall": "photos/sm/5333.jpg"
   },
   {
    "n": 18,
@@ -268,9 +285,10 @@
    "cloth": "wool with the check exactly as in the swatch",
    "look": "suit",
    "stockMeters": 98.8,
-   "swatch": "catalog/swatches/5360.jpg",
+   "swatch": "swatches/5360.jpg",
    "swatchUrl": "https://www.mx-mtm.com/API_Upload/Images/Factory/FabricStock/46c6660b-6f91-45cb-b759-d87e81f7ea12.jpg",
-   "photo": "catalog/photos/5360.jpg"
+   "photo": "photos/5360.jpg",
+   "photoSmall": "photos/sm/5360.jpg"
   },
   {
    "n": 19,
@@ -283,9 +301,10 @@
    "cloth": "wool with the check exactly as in the swatch",
    "look": "suit",
    "stockMeters": 95.0,
-   "swatch": "catalog/swatches/5323.jpg",
+   "swatch": "swatches/5323.jpg",
    "swatchUrl": "https://www.mx-mtm.com/API_Upload/Images/Factory/FabricStock/c80b9187-34df-4769-adb8-0248e6a01ccf.jpg",
-   "photo": "catalog/photos/5323.jpg"
+   "photo": "photos/5323.jpg",
+   "photoSmall": "photos/sm/5323.jpg"
   },
   {
    "n": 20,
@@ -298,9 +317,10 @@
    "cloth": "soft brushed wool flannel with a slightly fuzzy, matte surface",
    "look": "suit",
    "stockMeters": 99,
-   "swatch": "catalog/swatches/5131.jpg",
+   "swatch": "swatches/5131.jpg",
    "swatchUrl": "https://www.mx-mtm.com/API_Upload/Images/Factory/FabricStock/5d8ad6b9-afef-4c65-90c8-f2c77fda2f9c.jpg",
-   "photo": "catalog/photos/5131.jpg"
+   "photo": "photos/5131.jpg",
+   "photoSmall": "photos/sm/5131.jpg"
   },
   {
    "n": 21,
@@ -313,9 +333,10 @@
    "cloth": "soft brushed wool flannel with a slightly fuzzy, matte surface",
    "look": "suit",
    "stockMeters": 99,
-   "swatch": "catalog/swatches/5130.jpg",
+   "swatch": "swatches/5130.jpg",
    "swatchUrl": "https://www.mx-mtm.com/API_Upload/Images/Factory/FabricStock/c45195f5-2590-4615-80d5-f74e88200d84.jpg",
-   "photo": "catalog/photos/5130.jpg"
+   "photo": "photos/5130.jpg",
+   "photoSmall": "photos/sm/5130.jpg"
   },
   {
    "n": 22,
@@ -328,9 +349,10 @@
    "cloth": "soft brushed wool flannel with a slightly fuzzy, matte surface",
    "look": "suit",
    "stockMeters": 99,
-   "swatch": "catalog/swatches/5136.jpg",
+   "swatch": "swatches/5136.jpg",
    "swatchUrl": "https://www.mx-mtm.com/API_Upload/Images/Factory/FabricStock/f4d56889-f1c0-4e33-9d98-f335b6eac36a.jpg",
-   "photo": "catalog/photos/5136.jpg"
+   "photo": "photos/5136.jpg",
+   "photoSmall": "photos/sm/5136.jpg"
   },
   {
    "n": 23,
@@ -343,9 +365,10 @@
    "cloth": "smooth stretch wool-blend, solid",
    "look": "suit",
    "stockMeters": 136.7,
-   "swatch": "catalog/swatches/5054.jpg",
+   "swatch": "swatches/5054.jpg",
    "swatchUrl": "https://www.mx-mtm.com/API_Upload/Images/Factory/FabricStock/24d550e3-55ae-459e-a674-769146f7ca00.jpg",
-   "photo": "catalog/photos/5054.jpg"
+   "photo": "photos/5054.jpg",
+   "photoSmall": "photos/sm/5054.jpg"
   },
   {
    "n": 24,
@@ -358,9 +381,10 @@
    "cloth": "smooth stretch wool-blend, solid",
    "look": "suit",
    "stockMeters": 103.7,
-   "swatch": "catalog/swatches/5051.jpg",
+   "swatch": "swatches/5051.jpg",
    "swatchUrl": "https://www.mx-mtm.com/API_Upload/Images/Factory/FabricStock/658ca576-894b-4293-a255-1c782d65e5e5.jpg",
-   "photo": "catalog/photos/5051.jpg"
+   "photo": "photos/5051.jpg",
+   "photoSmall": "photos/sm/5051.jpg"
   },
   {
    "n": 25,
@@ -373,9 +397,10 @@
    "cloth": "smooth stretch wool-blend, solid",
    "look": "suit",
    "stockMeters": 117.5,
-   "swatch": "catalog/swatches/5086.jpg",
+   "swatch": "swatches/5086.jpg",
    "swatchUrl": "https://www.mx-mtm.com/API_Upload/Images/Factory/FabricStock/c97cf775-8633-40d2-8d9b-c3bc3fe78b15.jpg",
-   "photo": "catalog/photos/5086.jpg"
+   "photo": "photos/5086.jpg",
+   "photoSmall": "photos/sm/5086.jpg"
   },
   {
    "n": 26,
@@ -388,9 +413,10 @@
    "cloth": "smooth stretch wool-blend, solid",
    "look": "suit",
    "stockMeters": 107.7,
-   "swatch": "catalog/swatches/5053.jpg",
+   "swatch": "swatches/5053.jpg",
    "swatchUrl": "https://www.mx-mtm.com/API_Upload/Images/Factory/FabricStock/28fb2f58-7530-4aa9-9247-bb2565e8558b.jpg",
-   "photo": "catalog/photos/5053.jpg"
+   "photo": "photos/5053.jpg",
+   "photoSmall": "photos/sm/5053.jpg"
   },
   {
    "n": 27,
@@ -403,9 +429,10 @@
    "cloth": "fine tuxedo cloth",
    "look": "tuxedo",
    "stockMeters": 555.6,
-   "swatch": "catalog/swatches/2761.jpg",
+   "swatch": "swatches/2761.jpg",
    "swatchUrl": "https://www.mx-mtm.com/API_Upload/Images/Factory/FabricStock/c52c2580-5852-49f8-bd54-c7616459fc2b.jpg",
-   "photo": "catalog/photos/2761.jpg"
+   "photo": "photos/2761.jpg",
+   "photoSmall": "photos/sm/2761.jpg"
   },
   {
    "n": 28,
@@ -418,9 +445,10 @@
    "cloth": "fine tuxedo cloth",
    "look": "tuxedo",
    "stockMeters": 80.7,
-   "swatch": "catalog/swatches/2782.jpg",
+   "swatch": "swatches/2782.jpg",
    "swatchUrl": "https://www.mx-mtm.com/API_Upload/Images/Factory/FabricStock/17515ae6-829d-4d9d-ac84-e8d57cf66974.jpg",
-   "photo": "catalog/photos/2782.jpg"
+   "photo": "photos/2782.jpg",
+   "photoSmall": "photos/sm/2782.jpg"
   },
   {
    "n": 29,
@@ -433,9 +461,10 @@
    "cloth": "fine tuxedo cloth",
    "look": "tuxedo",
    "stockMeters": 202.7,
-   "swatch": "catalog/swatches/2746.jpg",
+   "swatch": "swatches/2746.jpg",
    "swatchUrl": "https://www.mx-mtm.com/API_Upload/Images/Factory/FabricStock/ab666505-7eb8-4b87-aef6-5f8c3eba6061.jpg",
-   "photo": "catalog/photos/2746.jpg"
+   "photo": "photos/2746.jpg",
+   "photoSmall": "photos/sm/2746.jpg"
   },
   {
    "n": 30,
@@ -448,9 +477,10 @@
    "cloth": "fine tuxedo cloth",
    "look": "tuxedo",
    "stockMeters": 476.2,
-   "swatch": "catalog/swatches/2753.jpg",
+   "swatch": "swatches/2753.jpg",
    "swatchUrl": "https://www.mx-mtm.com/API_Upload/Images/Factory/FabricStock/0077abb8-6029-4bb5-aa2d-3e475f337039.jpg",
-   "photo": "catalog/photos/2753.jpg"
+   "photo": "photos/2753.jpg",
+   "photoSmall": "photos/sm/2753.jpg"
   },
   {
    "n": 31,
@@ -463,9 +493,10 @@
    "cloth": "plush cotton velvet with a soft sheen",
    "look": "dinner",
    "stockMeters": 144.1,
-   "swatch": "catalog/swatches/3871.jpg",
+   "swatch": "swatches/3871.jpg",
    "swatchUrl": "https://www.mx-mtm.com/API_Upload/Images/Factory/FabricStock/20230202150907_3747.png",
-   "photo": "catalog/photos/3871.jpg"
+   "photo": "photos/3871.jpg",
+   "photoSmall": "photos/sm/3871.jpg"
   },
   {
    "n": 32,
@@ -478,9 +509,10 @@
    "cloth": "plush cotton velvet with a soft sheen",
    "look": "dinner",
    "stockMeters": 94.8,
-   "swatch": "catalog/swatches/3874.jpg",
+   "swatch": "swatches/3874.jpg",
    "swatchUrl": "https://www.mx-mtm.com/API_Upload/Images/Factory/FabricStock/20230202151016_4997.png",
-   "photo": "catalog/photos/3874.jpg"
+   "photo": "photos/3874.jpg",
+   "photoSmall": "photos/sm/3874.jpg"
   },
   {
    "n": 33,
@@ -493,9 +525,10 @@
    "cloth": "plush cotton velvet with a soft sheen",
    "look": "dinner",
    "stockMeters": 78.5,
-   "swatch": "catalog/swatches/3873.jpg",
+   "swatch": "swatches/3873.jpg",
    "swatchUrl": "https://www.mx-mtm.com/API_Upload/Images/Factory/FabricStock/20230202150958_1403.png",
-   "photo": "catalog/photos/3873.jpg"
+   "photo": "photos/3873.jpg",
+   "photoSmall": "photos/sm/3873.jpg"
   }
  ]
 }

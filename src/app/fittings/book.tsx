@@ -97,6 +97,7 @@ export default function BookFitting() {
       measurements: m ? MEASUREMENT_KEYS.map((k) => [MEASUREMENT_LABELS[k], fmtLen(m[k], units)] as [string, string]) : [],
       source: profile.source === 'scan' ? 'photo scan' : profile.source === 'manual' ? 'entered by the customer' : profile.source === 'estimate' ? 'estimate from height and weight' : null,
       photo: await photoForUpload(design.photo),
+      fabricId: design.fabric?.id ?? null,
     };
   };
 

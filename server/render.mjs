@@ -28,7 +28,7 @@ export function buildPrompt(d) {
     if (!v) throw new Error('bad_design');
     return v;
   };
-  if (typeof d?.colorName !== 'string' || !/^[A-Za-z ]{2,20}$/.test(d.colorName)) throw new Error('bad_design');
+  if (typeof d?.colorName !== 'string' || !/^[A-Za-z ,()/-]{2,80}$/.test(d.colorName)) throw new Error('bad_design');
   return [
     'Studio catalogue photograph of a tailored suit worn on a full-length headless mannequin with arms and legs, so the jacket and the trousers are both worn, not hung or folded. Full length from collar to shoes, straight-on front view, centred, standing.',
     `Cloth: ${d.colorName.toLowerCase()} ${pick('pattern')} ${pick('cloth')}.`,

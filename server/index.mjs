@@ -18,6 +18,7 @@
 //   GET  /v1/bookings/options      fitting services and stores       POST /v1/bookings/availability
 //   POST /v1/bookings              book a fitting in Square          GET /v1/bookings, POST /v1/bookings/cancel
 //   GET  /v1/inbox                 notifications sent to this phone
+//   GET  /v1/catalog/fabrics       custom-suit fabrics with photos   GET /v1/catalog/image
 import crypto from 'node:crypto';
 import http from 'node:http';
 import { scan, scanConfigured } from './scan.mjs';
@@ -34,6 +35,7 @@ import { isExpoToken } from './push.mjs';
 import * as auth from './auth.mjs';
 import * as sheets from './designs.mjs';
 import * as factory from './factory.mjs';
+import * as catalog from './catalog.mjs';
 
 const PORT = Number(process.env.PORT || 8787);
 const MAX_BODY = 6 * 1024 * 1024;
@@ -67,6 +69,8 @@ const LIMITS = {
   'POST /v1/bookings/cancel': 20,
   'GET /v1/inbox': 240,
   'GET /v1/designs/sheet': 600,
+  'GET /v1/catalog/fabrics': 600,
+  'GET /v1/catalog/image': 3000,
   'GET /v1/designs/photo': 600,
 };
 
@@ -583,6 +587,18 @@ const routes = {
     const installId = req.headers['x-install-id'];
     if (!isInstallId(installId)) return [400, { ok: false, reason: 'bad_request' }];
     return [200, { ok: true, messages: db.inboxFor(installId) }];
+  },
+
+  // ---- Custom suit fabrics ----
+  'GET /v1/catalog/fabrics': async () => [200, { ok: true, fabrics: catalog.fabrics() }],
+
+  'GET /v1/catalog/image': async (req, res) => {
+    const img = catalog.image(new URL(req.url, 'http://x').searchParams.get('f'));
+    if (!img) return [404, { ok: false, reason: 'not_found' }];
+    // The files only change with a new deploy, so phones can keep them for a week.
+    res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=604800', 'access-control-allow-origin': '*' });
+    res.end(img);
+    return null;
   },
 
   'GET /v1/designs/sheet': async (req, res) => {

@@ -61,7 +61,8 @@ const photos = new Map<string, string>();
 /** The parts of a design that change how it looks. Also the cache key for its AI photo. */
 export function renderKey(d: SuitDesign) {
   const { pattern, cloth, closure, lapel, pockets, front, leg, hem, buttons, vest } = d;
-  return JSON.stringify({ colorName: fabricName(d.color), pattern, cloth, closure, lapel, pockets, front, leg, hem, buttons, vest });
+  const colorName = d.fabric ? `${d.fabric.color}, ${d.fabric.cloth}`.replace(/[^A-Za-z ,()/-]/g, ' ').slice(0, 80) : fabricName(d.color);
+  return JSON.stringify({ colorName, pattern, cloth, closure, lapel, pockets, front, leg, hem, buttons, vest });
 }
 
 export const cachedPhoto = (d: SuitDesign) => photos.get(renderKey(d)) ?? null;
