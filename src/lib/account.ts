@@ -113,6 +113,29 @@ export async function verifyLink(token: string): Promise<User> {
   return body.user as User;
 }
 
+/** Sign in with Apple's ID token (iPhone). Same session as an email sign-in; the same email joins the same account. */
+export async function verifyApple(a: { token: string; nonce: string; firstName?: string; lastName?: string }): Promise<User> {
+  let res: Response;
+  try {
+    res = await fetch(`${base}/api/auth/sign-in/social`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json', ...(Platform.OS === 'web' ? {} : { 'expo-origin': 'leftover://' }) },
+      body: JSON.stringify({
+        provider: 'apple',
+        idToken: { token: a.token, nonce: a.nonce, ...(a.firstName || a.lastName ? { user: { name: { firstName: a.firstName ?? '', lastName: a.lastName ?? '' } } } : {}) },
+      }),
+    });
+  } catch {
+    throw new Error('No connection. Try again when you are online.');
+  }
+  const body = await res.json().catch(() => ({}));
+  const session = res.headers.get('set-auth-token');
+  if (res.status === 429) throw new Error('Too many tries. Wait a minute and try again.');
+  if (!res.ok || !session) throw new Error(/EMAIL_NOT_FOUND/i.test(JSON.stringify(body)) ? 'Apple did not share an email. Use your email instead.' : 'Sign in with Apple did not work. Use your email instead.');
+  await setSession(session);
+  return body.user as User;
+}
+
 export async function verifyCode(email: string, code: string) {
   const { token } = await call<{ token: string }>('/api/signin/code', { method: 'POST', body: JSON.stringify({ email: email.trim(), code: code.trim() }) }, false);
   return verifyLink(token);

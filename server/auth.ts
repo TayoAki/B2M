@@ -52,13 +52,23 @@ export function redeemCode(email: string, code: string): string | null {
   return c.token;
 }
 
+/** The iPhone app's bundle ID: the audience of Apple ID tokens it sends. */
+export const APPLE_BUNDLE = process.env.APPLE_BUNDLE_ID || 'com.ugcmediakits.leftover';
+
 export const auth = betterAuth({
   appName: 'Leftover',
   baseURL: BASE,
   basePath: '/api/auth',
   secret: process.env.BETTER_AUTH_SECRET || 'local-development-secret-change-me-0123456789',
   database: pool ?? undefined,
-  trustedOrigins: [BASE, 'leftover://', ...(PROD ? [] : ['http://localhost:8081'])],
+  trustedOrigins: [BASE, 'leftover://', 'https://appleid.apple.com', ...(PROD ? [] : ['http://localhost:8081'])],
+  // Sign in with Apple from the iPhone app: it sends Apple's ID token, checked against the app's
+  // bundle ID. No web redirect flow, so no Apple client secret is needed.
+  socialProviders: {
+    apple: { clientId: APPLE_BUNDLE, appBundleIdentifier: APPLE_BUNDLE, clientSecret: '', disableSignUp: false },
+  },
+  // Apple verifies the email it shares, so an Apple sign-in with the same email joins the existing account.
+  account: { accountLinking: { enabled: true, trustedProviders: ['apple'] } },
   // The OAuth provider issues its own access tokens; Better Auth's /token is not needed.
   disabledPaths: ['/token'],
   // freshAge 0: deleting the account from the app works on any valid session, not only a new one.

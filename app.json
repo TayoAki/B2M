@@ -12,7 +12,8 @@
       "bundleIdentifier": "com.ugcmediakits.leftover",
       "config": {
         "usesNonExemptEncryption": false
-      }
+      },
+      "usesAppleSignIn": true
     },
     "android": {
       "package": "com.ugcmediakits.leftover",
@@ -74,7 +75,8 @@
           "microphonePermission": "Leftover listens when you tap the mic, so you can log spending by voice.",
           "speechRecognitionPermission": "Leftover turns what you say into text to log your spending."
         }
-      ]
+      ],
+      "expo-apple-authentication"
     ],
     "scheme": "leftover",
     "runtimeVersion": {

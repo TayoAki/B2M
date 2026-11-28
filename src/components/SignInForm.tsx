@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import * as A from '../lib/account';
+import { appleAvailable, appleSignIn } from '../lib/apple';
 import { haptic } from '../lib/haptics';
 import { colors, space, type } from '../theme';
 import { useAccount } from './Account';
+import { AppleButton } from './AppleButton';
 import { Button, Field } from './ui';
 
 export type SignInResult = 'pushed' | 'pulled' | 'choose';
@@ -20,6 +22,15 @@ export function SignInForm({ onSignedIn, cta = 'Email me a sign-in link' }: { on
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const valid = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
+  // Sign in with Apple on iPhone: one Face ID glance, nothing to type.
+  const [apple, setApple] = useState(false);
+  useEffect(() => {
+    let live = true;
+    appleAvailable().then((ok) => live && setApple(ok));
+    return () => {
+      live = false;
+    };
+  }, []);
 
   const send = async () => {
     setBusy(true);
@@ -78,6 +89,28 @@ export function SignInForm({ onSignedIn, cta = 'Email me a sign-in link' }: { on
 
   return (
     <View style={{ gap: space.md }}>
+      {apple ? (
+        <>
+          <AppleButton
+            onPress={async () => {
+              setError('');
+              try {
+                const r = await appleSignIn();
+                if (!r) return;
+                setBusy(true);
+                const user = await A.verifyApple(r);
+                haptic.success();
+                onSignedIn(await signedIn(user));
+              } catch (e) {
+                setError(e instanceof Error ? e.message : 'Sign in with Apple did not work.');
+              } finally {
+                setBusy(false);
+              }
+            }}
+          />
+          <Text style={[type.sub, { textAlign: 'center' }]}>or use your email</Text>
+        </>
+      ) : null}
       <Field
         testID="signin-email"
         label="Email"
