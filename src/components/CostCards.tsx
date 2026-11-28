@@ -6,6 +6,7 @@ import { monthlyCosts, type CostLine } from '../lib/costs';
 import { haptic } from '../lib/haptics';
 import { useStore } from '../store';
 import { colors, radius, space, type } from '../theme';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Mascot, type Mood } from './Mascot';
 
 /**
@@ -24,44 +25,60 @@ export function CostCards({ plan }: { plan?: boolean }) {
   if (c.getBy === 0 && c.beYou === 0) return null;
   return (
     <View testID="cost-cards" style={{ gap: space.sm }}>
-      <CostCard
-        id="getby"
-        title="Cost to get by"
-        cents={c.getBy}
-        money={money}
-        sub={`The least a month can cost.${share(c.getBy)}`}
-        lines={c.getByLines}
-        bg={colors.coralSoft}
-        mood="worried"
-        tilt="-1.5deg"
-      />
+      <Animated.View entering={FadeInDown.duration(300)}>
+        <CostCard
+          id="getby"
+          title="Cost to get by"
+          cents={c.getBy}
+          money={money}
+          sub={`The least a month can cost.${share(c.getBy)}`}
+          lines={c.getByLines}
+          bg={colors.coralSoft}
+          mood="worried"
+          tilt="-1.5deg"
+        />
+      </Animated.View>
       {!plan && counted ? (
-        <View testID="cost-month" style={[styles.card, { backgroundColor: colors.iceSoft, transform: [{ rotate: '1deg' }] }]}>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={styles.title}>{c.month.name} forecast</Text>
-            <Text style={styles.amount}>{money(c.month.forecast)}</Text>
-            <Text style={styles.sub}>About {money(c.month.weekly)} a week on spending, plus your bills</Text>
-            <Text style={[styles.sub, { fontWeight: '700', marginTop: 6 }]}>
-              {money(c.month.spent)} spent · day {c.month.day} of {c.month.days}
-            </Text>
+        <Animated.View entering={FadeInDown.delay(150).duration(300)}>
+          <View
+            testID="cost-month"
+            style={[
+              styles.card,
+              {
+                backgroundColor: colors.iceSoft,
+                transform: [{ rotate: '1deg' }],
+              },
+            ]}
+          >
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={styles.title}>{c.month.name} forecast</Text>
+              <Text style={styles.amount}>{money(c.month.forecast)}</Text>
+              <Text style={styles.sub}>About {money(c.month.weekly)} a week on spending, plus your bills</Text>
+              <Text style={[styles.sub, { fontWeight: '700', marginTop: 6 }]}>
+                {money(c.month.spent)} spent · day {c.month.day} of {c.month.days}
+              </Text>
+            </View>
+            <Mascot size={72} mood="happy" />
           </View>
-          <Mascot size={72} mood="happy" />
-        </View>
+        </Animated.View>
       ) : null}
-      <CostCard
-        id="beyou"
-        title="Cost to be you"
-        cents={c.beYou}
-        money={money}
-        sub={`A month the way you live now, saving included.${share(c.beYou)}`}
-        lines={c.beYouLines}
-        bg={colors.greenSoft}
-        mood="cheer"
-        tilt="-0.5deg"
-      />
+      <Animated.View entering={FadeInDown.delay(300).duration(300)}>
+        <CostCard
+          id="beyou"
+          title="Cost to be you"
+          cents={c.beYou}
+          money={money}
+          sub={`A month the way you live now, saving included.${share(c.beYou)}`}
+          lines={c.beYouLines}
+          bg={colors.greenSoft}
+          mood="cheer"
+          tilt="-0.5deg"
+        />
+      </Animated.View>
       {!counted ? (
         <Text testID="cost-early" style={[type.sub, { fontSize: 13 }]}>
-          Bills and savings only for now. After a week of logging I add groceries, getting around and the rest{plan ? '' : `, and a forecast for ${c.month.name}`}.
+          Bills and savings only for now. After a week of logging I add groceries, getting around and the rest
+          {plan ? '' : `, and a forecast for ${c.month.name}`}.
         </Text>
       ) : null}
     </View>
@@ -95,7 +112,14 @@ function CostCard(p: { id: string; title: string; cents: number; money: (c: numb
         {open ? (
           <View testID={`cost-${p.id}-lines`} style={{ gap: 4, marginTop: space.sm }}>
             {p.lines.map((l) => (
-              <View key={l.label} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.sm }}>
+              <View
+                key={l.label}
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  gap: space.sm,
+                }}
+              >
                 <Text style={[styles.sub, { flex: 1 }]}>{l.label}</Text>
                 <Text style={[styles.sub, { fontWeight: '700', fontVariant: ['tabular-nums'] }]}>{p.money(l.cents)}</Text>
               </View>
@@ -109,9 +133,21 @@ function CostCard(p: { id: string; title: string; cents: number; money: (c: numb
 }
 
 const styles = StyleSheet.create({
-  card: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.lg },
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    padding: space.md,
+    borderRadius: radius.lg,
+  },
   title: { fontSize: 16, fontWeight: '700', color: colors.ink },
-  amount: { fontSize: 34, fontWeight: '800', letterSpacing: -1, color: colors.ink, fontVariant: ['tabular-nums'] },
+  amount: {
+    fontSize: 34,
+    fontWeight: '800',
+    letterSpacing: -1,
+    color: colors.ink,
+    fontVariant: ['tabular-nums'],
+  },
   per: { fontSize: 15, fontWeight: '600', letterSpacing: 0, color: colors.sub },
   sub: { fontSize: 14, color: colors.ink, opacity: 0.8, lineHeight: 19 },
 });

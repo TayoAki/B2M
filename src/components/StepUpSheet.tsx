@@ -97,7 +97,7 @@ export function StepUpSheet({ visible, reason, onDone, mode = 'verify' }: { visi
       return (
         <View style={{ gap: space.md }}>
           <Text style={type.h2}>Save your backup codes</Text>
-          <Text style={type.body}>If you lose this phone, each code works once instead. Keep them somewhere safe, like a password manager.</Text>
+          <Text style={type.body}>Each works once if you lose this phone. Keep them safe.</Text>
           <View testID="mfa-codes" style={styles.codes}>
             {codes.map((c) => (
               <Text key={c} selectable style={styles.code}>
@@ -122,7 +122,7 @@ export function StepUpSheet({ visible, reason, onDone, mode = 'verify' }: { visi
       return (
         <View style={{ gap: space.md }}>
           <Text style={type.h2}>Add Leftover to your authenticator</Text>
-          <Text style={type.body}>Scan this with Google Authenticator, 1Password, Authy or similar, then type the 6-digit code it shows.</Text>
+          <Text style={type.body}>Scan with an authenticator app, then type its 6-digit code.</Text>
           <View style={styles.qr}>
             <SvgXml xml={setup.qrSvg} width={200} height={200} />
           </View>
@@ -142,7 +142,7 @@ export function StepUpSheet({ visible, reason, onDone, mode = 'verify' }: { visi
           <Text style={type.body}>
             {mode === 'add'
               ? 'You can have both. Either one works.'
-              : 'Before a bank is connected, Leftover asks for a second step after your email, so nobody with your email alone can reach your bank data.'}
+              : 'A second step, so your email alone cannot reach your bank data.'}
           </Text>
           {canDevice && !(status?.device && hasKey) ? (
             <Pressable
@@ -161,7 +161,7 @@ export function StepUpSheet({ visible, reason, onDone, mode = 'verify' }: { visi
               <Ionicons name="scan-outline" size={24} color={colors.accent} />
               <View style={{ flex: 1 }}>
                 <Text style={[type.body, { fontWeight: '700' }]}>Use Face ID on this phone</Text>
-                <Text style={[type.sub, { fontSize: 13 }]}>Recommended. One glance, nothing to type.</Text>
+                <Text style={[type.sub, { fontSize: 13 }]}>One glance. Nothing to type.</Text>
               </View>
             </Pressable>
           ) : null}
@@ -182,7 +182,7 @@ export function StepUpSheet({ visible, reason, onDone, mode = 'verify' }: { visi
               <Ionicons name="keypad-outline" size={24} color={colors.accent} />
               <View style={{ flex: 1 }}>
                 <Text style={[type.body, { fontWeight: '700' }]}>Use an authenticator app</Text>
-                <Text style={[type.sub, { fontSize: 13 }]}>A 6-digit code from Google Authenticator, 1Password or similar.</Text>
+                <Text style={[type.sub, { fontSize: 13 }]}>A 6-digit code each time.</Text>
               </View>
             </Pressable>
           ) : null}

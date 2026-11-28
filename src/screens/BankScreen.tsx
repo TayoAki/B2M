@@ -317,13 +317,12 @@ export function BankScreen() {
         <ActivityIndicator color={colors.ink} style={{ marginTop: space.xl }} />
       ) : bank.items.length === 0 ? (
         <>
-          <MascotSays compact mood="happy" message="Connect your bank and I'll catch purchases you forgot to log. Your number still comes from your plan, so nothing counts twice." />
+          <MascotSays compact mood="happy" message="I'll catch purchases you forgot to log." />
           <Card style={{ gap: space.sm }}>
             {[
               ['eye-outline', 'Read only. Leftover can never move money.'],
-              ['git-compare-outline', 'Purchases you already logged are not added again.'],
-              ['checkmark-done-outline', 'Paychecks and bills are checked against your plan, and new bills can be added in one tap.'],
-              ['lock-closed-outline', 'Connected through Plaid. Your bank login is never shared with us.'],
+              ['git-compare-outline', 'Nothing counts twice.'],
+              ['lock-closed-outline', 'Through Plaid. We never see your bank login.'],
             ].map(([icon, t]) => (
               <View key={t} style={{ flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' }}>
                 <Ionicons name={icon as 'eye-outline'} size={18} color={colors.accent} style={{ marginTop: 2 }} />
@@ -399,7 +398,7 @@ export function BankScreen() {
                 ))}
               </Card>
               {showMatched ? (
-                <Text style={[type.sub, { fontSize: 13 }]}>Bills and paychecks are already in your plan, so they are not added as spending again. That way nothing counts twice.</Text>
+                <Text style={[type.sub, { fontSize: 13 }]}>Already in your plan, so not added again.</Text>
               ) : null}
             </View>
           ) : null}
@@ -438,7 +437,7 @@ export function BankScreen() {
         </>
       )}
       {error ? <Text style={{ color: colors.coral, fontWeight: '600' }}>{error}</Text> : null}
-      <Text style={[type.sub, { fontSize: 12 }]}>Bank data comes from Plaid. Remove a bank here to stop it syncing and delete what was saved from it.</Text>
+      <Text style={[type.sub, { fontSize: 12 }]}>Data from Plaid. Removing a bank deletes what was saved from it.</Text>
       <StepUpSheet
         visible={!!stepUp}
         reason={stepUp?.reason ?? ''}

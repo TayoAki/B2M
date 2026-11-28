@@ -27,15 +27,18 @@ export function SetupCard() {
     router.push(href);
   };
 
+  // Until it is done, one step covers questions, savings and bills; after that, whatever is still missing.
+  const tuned = skipped.has('tune') || (state.bills.length > 0 && (s.savingsCents > 0 || s.investCents > 0));
   const items: Item[] = [
-    { id: 'bills', icon: 'receipt-outline', title: 'Add your bills', body: 'Rent, phone, subscriptions. Your number gets accurate.', done: state.bills.length > 0, go: open('bills', '/bills') },
+    ...(!tuned ? [{ id: 'tune', icon: 'options-outline' as const, title: 'Make your number accurate', body: 'Your bills and savings, about a minute.', done: false, go: open('tune', '/tune') }] : []),
+    { id: 'bills', icon: 'receipt-outline', title: 'Add your bills', body: 'Rent, phone, subscriptions. Your number gets accurate.', done: state.bills.length > 0 || !tuned, go: open('bills', '/bills') },
     ...(s.quiz?.debts?.length
       ? [{ id: 'debts', icon: 'trending-down-outline' as const, title: 'Add your debts', body: 'Balances and rates, for a payoff plan.', done: state.tools.debts.length > 0, go: open('debts', '/debts') }]
       : []),
     ...(s.quiz?.aim === 'save' && !state.goal
       ? [{ id: 'goal', icon: 'flag-outline' as const, title: 'Set a savings goal', body: 'How much, by when. I will plan the rest.', done: false, go: open('goal', '/goal') }]
       : []),
-    { id: 'savings', icon: 'leaf-outline', title: 'Save for future you', body: 'A little from every paycheck, before anything else.', done: s.savingsCents > 0 || s.investCents > 0, go: open('savings', '/plan', true) },
+    { id: 'savings', icon: 'leaf-outline', title: 'Save for future you', body: 'A little from every paycheck, before anything else.', done: s.savingsCents > 0 || s.investCents > 0 || !tuned, go: open('savings', '/plan', true) },
     ...(account.available
       ? [{ id: 'account', icon: 'cloud-upload-outline' as const, title: 'Keep your budget safe', body: 'Sign in with your email.', done: account.status === 'signed-in', go: open('account', '/signin') }]
       : []),

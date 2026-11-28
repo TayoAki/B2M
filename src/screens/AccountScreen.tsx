@@ -114,7 +114,7 @@ export function AccountScreen({ mode = 'account' }: { mode?: 'account' | 'ai' })
       <View style={{ gap: space.sm }}>
         <Label>Connect your AI</Label>
         <Card style={{ gap: space.md }}>
-          <Text style={type.body}>Ask Claude, ChatGPT or another AI app about your money, with your real numbers. Copy this address:</Text>
+          <Text style={type.body}>Ask Claude or ChatGPT about your money. Copy this address:</Text>
           <Pressable testID="copy-mcp" accessibilityRole="button" accessibilityLabel="Copy connector address" onPress={copy} style={styles.link}>
             <Text testID="mcp-url" style={styles.code} numberOfLines={2} selectable>
               {mcpUrl}
@@ -127,17 +127,16 @@ export function AccountScreen({ mode = 'account' }: { mode?: 'account' | 'ai' })
           </View>
           <Steps
             steps={[
-              'In Claude: Settings, Connectors, Add custom connector. In ChatGPT: Settings, Apps and connectors.',
-              'Paste the address above and connect.',
-              `Sign in with ${user?.email ?? 'this email'} and tap Allow.`,
-              'Ask "How much can I spend today?" or "Where did my money go this month?"',
+              'Claude: Settings, Connectors, Add custom. ChatGPT: Settings, Apps.',
+              'Paste the address.',
+              `Sign in with ${user?.email ?? 'this email'}, tap Allow.`,
             ]}
           />
         </Card>
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
           <View style={{ flex: 1 }}>
             <Text style={[type.body, { fontWeight: '700' }]}>Let AI log spending</Text>
-            <Text style={[type.sub, { fontSize: 13 }]}>Say {'"log 12 for lunch"'} to your AI and it shows up here. Off means your AI can only read.</Text>
+            <Text style={[type.sub, { fontSize: 13 }]}>Say {'"log 12 for lunch"'}. Off: it can only read.</Text>
           </View>
           <Switch
             testID="ai-write"
@@ -237,8 +236,8 @@ function WhatItDoes() {
     <View style={{ gap: space.sm }}>
       <Label>What your account keeps</Label>
       <Card style={{ gap: space.sm }}>
-        <Text style={[type.body, { fontSize: 15 }]}>A copy of your budget, so it is safe if you lose your phone and so your AI apps can read it. Only apps you allow can see it, and you can disconnect them here.</Text>
-        <Text style={[type.sub, { fontSize: 13 }]}>A shared budget with a partner stays end-to-end encrypted on your phones: only your share of joint spending is saved, without their notes.</Text>
+        <Text style={[type.body, { fontSize: 15 }]}>A copy of your budget, safe if you lose your phone. Only apps you allow can read it.</Text>
+        <Text style={[type.sub, { fontSize: 13 }]}>A shared budget stays end-to-end encrypted.</Text>
       </Card>
     </View>
   );

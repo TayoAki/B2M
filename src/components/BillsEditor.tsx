@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Bill, BILL_EVERY, BillEvery, BillKind, centsToInput, computeBudget, dayIn, daysInMonth, everyOf, fmt, monthlyCost, nextDue, ordinal, parseCents, paychecksPerMonth, shortDate, startOfDay } from '../lib/budget';
 import { haptic } from '../lib/haptics';
-import { suggestedBills } from '../lib/quiz';
+import { pickedBills, suggestedBills } from '../lib/quiz';
 import { useStore } from '../store';
 import { colors, radius, space, type } from '../theme';
 import { CalendarPicker } from './CalendarPicker';
@@ -43,17 +43,23 @@ function nextOn(day: number) {
   return here >= today ? here : dayIn(today.getFullYear(), today.getMonth() + 1, day);
 }
 
-export function BillsEditor() {
+/** `queue`: open each bill picked in the first-run questions in turn, so only the amount is left to type. */
+export function BillsEditor({ queue = false }: { queue?: boolean } = {}) {
   const { state, saveBill, deleteBill } = useStore();
+  const [skipped, setSkipped] = useState<string[]>([]);
+  const has = (n: string) => state.bills.some((b) => b.name.toLowerCase() === n.toLowerCase());
+  const queued = (except: string[] = []) =>
+    queue ? pickedBills(state.settings.quiz).filter((n) => !has(n) && !skipped.includes(n) && !except.includes(n)).map((n) => SUGGESTIONS.find((x) => x.name === n)!).filter(Boolean) : [];
+  const [firstQueued] = useState(() => queued()[0]);
   const currency = state.settings.currency;
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [name, setName] = useState('');
+  const [name, setName] = useState(firstQueued?.name ?? '');
   const [amount, setAmount] = useState('');
-  const [due, setDue] = useState<Date | null>(null);
-  const [kind, setKind] = useState<BillKind>('bill');
-  const [every, setEvery] = useState<BillEvery>(1);
+  const [due, setDue] = useState<Date | null>(() => (firstQueued && /^(rent|mortgage)$/i.test(firstQueued.name) ? nextOn(1) : null));
+  const [kind, setKind] = useState<BillKind>(firstQueued?.kind ?? 'bill');
+  const [every, setEvery] = useState<BillEvery>(firstQueued?.every ?? 1);
   const [weeks, setWeeks] = useState<0 | 1 | 2>(0); // weekly bills: every 1 or 2 weeks
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!firstQueued);
   // Monthly bills: quick choices for the due day; the calendar only when asked for.
   const [pickDate, setPickDate] = useState(false);
   const ppm = paychecksPerMonth(state.settings.pay);
@@ -114,9 +120,19 @@ export function BillsEditor() {
       anchor: weeks ? startOfDay(due).getTime() : undefined,
     });
     haptic.success();
+    const next = editingId ? undefined : queued([name.trim()])[0];
     if (another) startNew();
+    else if (next) startNew(next);
     else setOpen(false);
   };
+  /** In the queue: not this one, on to the next. */
+  const skipQueued = () => {
+    setSkipped((x) => [...x, name.trim()]);
+    const next = queued([name.trim()])[0];
+    if (next) startNew(next);
+    else setOpen(false);
+  };
+  const inQueue = queue && !editingId && pickedBills(state.settings.quiz).includes(name.trim());
 
   return (
     <View style={{ gap: space.md }}>
@@ -291,7 +307,7 @@ export function BillsEditor() {
                 }}
               />
             ) : (
-              <Button title="Cancel" variant="ghost" style={{ flex: 1 }} onPress={() => setOpen(false)} />
+              <Button testID="bill-cancel" title={inQueue ? 'Skip' : 'Cancel'} variant="ghost" style={{ flex: 1 }} onPress={inQueue ? skipQueued : () => setOpen(false)} />
             )}
             <Button title="Save" style={{ flex: 1 }} disabled={!valid} onPress={() => commit()} testID="save-bill" />
           </View>

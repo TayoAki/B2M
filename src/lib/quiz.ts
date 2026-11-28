@@ -105,3 +105,21 @@ export function setUpLines(a: QuizAnswers | undefined): string[] {
   if (a.debts?.length) out.push('Your debts are next on your list, with a payoff plan.');
   return out;
 }
+
+/** The bills you said you pay, in the order to ask for them: each opens in turn, so only the amount is left to type. */
+export function pickedBills(a: QuizAnswers | undefined): string[] {
+  if (!a) return [];
+  const has = (x: Pays) => !!a.pays?.includes(x);
+  const out: string[] = [];
+  if (has('rent')) out.push('Rent');
+  if (has('mortgage')) out.push('Mortgage');
+  if (has('phone')) out.push('Phone');
+  if (has('car')) out.push('Car insurance');
+  if (has('car') && a.debts?.includes('car')) out.push('Car payment');
+  if (has('transit')) out.push('Transit pass');
+  if (a.debts?.includes('student')) out.push('Student loan');
+  if (has('kids')) out.push('Childcare');
+  if (has('subscriptions')) out.push('Streaming');
+  if (has('gym')) out.push('Gym');
+  return out;
+}
