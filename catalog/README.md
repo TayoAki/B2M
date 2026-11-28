@@ -102,3 +102,11 @@ For #29, a white tuxedo jacket is normally worn with black trousers: add *"Black
 - No face or head, the cream background is plain, and the shoes are in frame.
 
 If one is off, reply *"The cloth must match the swatch exactly: [what's wrong]. Same everything else."*
+
+## Prices
+
+Custom suit prices live in `server/catalog/pricing.json`, which the app and server share. The current numbers are **estimates**, set from the store's own ready-to-wear prices (2-piece median $895): 2-piece $995, 3-piece $1,195, tuxedo $1,095, velvet dinner suit $1,095; flannel, pinstripe and check cloth +$100; double-breasted +$100; monogram +$25. While `"confirmed": false`, the app shows every price as "Est.". Set the real numbers and `"confirmed": true` to drop that label.
+
+## Option drawings
+
+`server/catalog/options/` has the factory's own drawing of each builder choice (front buttons, lapel, hip pockets, vents, trouser front, waistband), and `server/catalog/options.json` maps each choice to the factory's option ID for ordering.

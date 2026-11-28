@@ -1,0 +1,158 @@
+{
+ "closure": {
+  "two": {
+   "factory": {
+    "sDesignID": 1183,
+    "optionID": 2452,
+    "name": "Single breasted 2 buttons"
+   },
+   "image": "options/closure-two.jpg"
+  },
+  "one": {
+   "factory": {
+    "sDesignID": 1183,
+    "optionID": 2453,
+    "name": "Single breasted 1 button"
+   },
+   "image": "options/closure-one.jpg"
+  },
+  "three": {
+   "factory": {
+    "sDesignID": 1183,
+    "optionID": 2454,
+    "name": "Single breasted 3 buttons"
+   },
+   "image": "options/closure-three.jpg"
+  },
+  "double": {
+   "factory": {
+    "sDesignID": 1183,
+    "optionID": 2464,
+    "name": "Double breasted 6 on 2"
+   },
+   "image": "options/closure-double.jpg"
+  }
+ },
+ "lapel": {
+  "notch": {
+   "factory": {
+    "sDesignID": 1184,
+    "optionID": 2433,
+    "name": "Notch lapel"
+   },
+   "image": "options/lapel-notch.jpg"
+  },
+  "peak": {
+   "factory": {
+    "sDesignID": 1184,
+    "optionID": 2435,
+    "name": "Peak lapel"
+   },
+   "image": "options/lapel-peak.jpg"
+  },
+  "shawl": {
+   "factory": {
+    "sDesignID": 1184,
+    "optionID": 2436,
+    "name": "Shawl lapel"
+   },
+   "image": "options/lapel-shawl.jpg"
+  }
+ },
+ "pockets": {
+  "flap": {
+   "factory": {
+    "sDesignID": 1189,
+    "optionID": 2377,
+    "name": "Straight pockets with flaps"
+   },
+   "image": "options/pockets-flap.jpg"
+  },
+  "jetted": {
+   "factory": {
+    "sDesignID": 1189,
+    "optionID": 2378,
+    "name": "Straight pocketsno flap"
+   },
+   "image": "options/pockets-jetted.jpg"
+  },
+  "patch": {
+   "factory": {
+    "sDesignID": 1189,
+    "optionID": 2381,
+    "name": "Patch pockets"
+   },
+   "image": "options/pockets-patch.jpg"
+  }
+ },
+ "vents": {
+  "side": {
+   "factory": {
+    "sDesignID": 1200,
+    "optionID": 2329,
+    "name": "Side vents"
+   },
+   "image": "options/vents-side.jpg"
+  },
+  "center": {
+   "factory": {
+    "sDesignID": 1200,
+    "optionID": 2330,
+    "name": "Center vent"
+   },
+   "image": "options/vents-center.jpg"
+  },
+  "none": {
+   "factory": {
+    "sDesignID": 1200,
+    "optionID": 2331,
+    "name": "No vent"
+   },
+   "image": "options/vents-none.jpg"
+  }
+ },
+ "front": {
+  "flat": {
+   "factory": {
+    "sDesignID": 1251,
+    "optionID": 2948,
+    "name": "No pleat"
+   },
+   "image": "options/front-flat.jpg"
+  },
+  "single": {
+   "factory": {
+    "sDesignID": 1251,
+    "optionID": 2953,
+    "name": "Single forward pleat (fly)"
+   },
+   "image": "options/front-single.jpg"
+  },
+  "double": {
+   "factory": {
+    "sDesignID": 1251,
+    "optionID": 2954,
+    "name": "Double forward pleats (fly)"
+   },
+   "image": "options/front-double.jpg"
+  }
+ },
+ "waistband": {
+  "loops": {
+   "factory": {
+    "sDesignID": 1253,
+    "optionID": 2932,
+    "name": "Standard waistband"
+   },
+   "image": "options/waistband-loops.jpg"
+  },
+  "adjusters": {
+   "factory": {
+    "sDesignID": 1253,
+    "optionID": 2935,
+    "name": "Side adjust buttons"
+   },
+   "image": "options/waistband-adjusters.jpg"
+  }
+ }
+}

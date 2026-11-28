@@ -90,3 +90,11 @@ test('the fabric shortlist follows factory stock and serves only its own images'
   assert.equal(catalog.image('../fabrics.json'), null);
   assert.equal(catalog.image('photos/../../index.mjs'), null);
 });
+
+test('option drawings are served, other paths are not', async () => {
+  const catalog = await import('./catalog.mjs');
+  assert.ok(catalog.image('options/lapel-peak.jpg').length > 1000);
+  assert.ok(catalog.image('options/closure-double.jpg').length > 1000);
+  assert.equal(catalog.image('options/../pricing.json'), null);
+  assert.equal(catalog.image('options/LAPEL-peak.jpg'), null);
+});

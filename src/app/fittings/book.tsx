@@ -7,6 +7,8 @@ import { BackButton, Body, Button, Display, H2, Small } from '../../components/u
 import { designSpec, designTitle } from '../../lib/designs';
 import { bespokeService, bookFitting, fittingTime, loadFittingOptions, loadFittings, loadSlots, slotsByDay, type DesignSheet, type Fitting, type FittingOptions, type Slot } from '../../lib/fittings';
 import { photoForUpload, photoSource } from '../../lib/photos';
+import { money, priceOf, pricesConfirmed } from '../../lib/pricing';
+import { config } from '../../lib/config';
 import { fmtLen, suitSize } from '../../lib/sizing';
 import { MEASUREMENT_KEYS, MEASUREMENT_LABELS } from '../../lib/types';
 import { askPermission, notificationsSupported, permission } from '../../lib/notifications';
@@ -18,7 +20,7 @@ export default function BookFitting() {
   const insets = useSafeAreaInsets();
   const { installId, account, contact, setContact, preferredStore, notify, setNotify, designs, profile, units } = useStore();
   // Opened from the suit builder: book the bespoke appointment with this design attached.
-  const { design: designId } = useLocalSearchParams<{ design?: string }>();
+  const { design: designId, agreed } = useLocalSearchParams<{ design?: string; agreed?: string }>();
   const design = designs.find((d) => d.id === designId) ?? null;
   const [options, setOptions] = useState<FittingOptions | null>(null);
   const [failed, setFailed] = useState(false);
@@ -125,7 +127,7 @@ export default function BookFitting() {
       familyName: details.familyName.trim(),
       email: details.email.trim(),
       phone: details.phone.trim(),
-      note: note.trim(),
+      note: [agreed === '1' && design ? 'Customer accepted in the app that the suit is made to order and cannot be returned.' : '', note.trim()].filter(Boolean).join(' ').slice(0, 400),
       design: await sheet(),
     });
     setBusy(false);
@@ -199,9 +201,14 @@ export default function BookFitting() {
         <Display>{design ? 'Order your suit' : 'Book a fitting'}</Display>
         {design ? (
           <View style={s.designCard}>
-            <View style={s.designThumb}>{photoSource(design.photo) ? <Image source={{ uri: photoSource(design.photo)! }} style={{ width: '100%', height: '100%' }} /> : null}</View>
+            <View style={s.designThumb}>
+              {photoSource(design.photo) || design.fabric ? (
+                <Image source={{ uri: photoSource(design.photo) ?? `${config.apiUrl}/v1/catalog/image?f=photos/sm/${design.fabric!.id}.jpg` }} style={{ width: '100%', height: '100%' }} />
+              ) : null}
+            </View>
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={s.optionName}>{designTitle(design)}</Text>
+              <Text style={s.designPrice}>{pricesConfirmed ? '' : 'Est. '}{money(priceOf(design))}</Text>
               <Small>Book a bespoke appointment. A Nyoni tailor measures you, goes through this design with you, cloth in hand, and gives you the price.</Small>
             </View>
           </View>
@@ -353,6 +360,7 @@ const s = StyleSheet.create({
   footer: { paddingHorizontal: space.lg, paddingTop: space.md, gap: space.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line, backgroundColor: c.paper, width: '100%', maxWidth: 560, alignSelf: 'center' },
   deposit: { backgroundColor: c.warnBg, borderRadius: radius.md, padding: space.md, gap: space.sm, marginTop: space.md },
   designCard: { flexDirection: 'row', gap: space.md, backgroundColor: c.card, borderRadius: radius.md, padding: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: c.line, marginTop: space.sm },
+  designPrice: { fontSize: 15, fontWeight: '700', color: c.ink },
   designThumb: { width: 72, height: 96, borderRadius: radius.sm, overflow: 'hidden', backgroundColor: c.stage },
   done: { width: '100%', maxWidth: 420, alignItems: 'center', gap: space.md },
   tick: { fontSize: 34, color: c.ink, backgroundColor: c.gold, width: 64, height: 64, borderRadius: 32, textAlign: 'center', lineHeight: 64, overflow: 'hidden' },

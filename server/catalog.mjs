@@ -58,9 +58,9 @@ export function fabrics() {
 
 export const fabricById = (id) => fabrics().find((f) => f.id === String(id)) || null;
 
-/** Reads one catalog image. Only the three folders, only .jpg, no other paths. */
+/** Reads one catalog image: fabric photos and swatches, or option drawings. Only .jpg, no other paths. */
 export function image(rel) {
-  if (!/^(photos|photos\/sm|swatches)\/\d{1,8}\.jpg$/.test(rel || '')) return null;
+  if (!/^((photos|photos\/sm|swatches)\/\d{1,8}|options\/[a-z]{3,10}-[a-z]{3,10})\.jpg$/.test(rel || '')) return null;
   try {
     return fs.readFileSync(path.join(ROOT, rel));
   } catch {

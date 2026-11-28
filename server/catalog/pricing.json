@@ -1,0 +1,10 @@
+{
+  "confirmed": false,
+  "about": "Custom suit prices in cents. ESTIMATES until Nyoni confirms them: set from the store's own ready-to-wear prices (2-piece median $895, top quarter $985). While confirmed is false the app labels every price 'estimated'. Change the numbers, set confirmed to true, and redeploy.",
+  "currency": "USD",
+  "base": { "suit": 99500, "tuxedo": 109500, "dinner": 109500 },
+  "waistcoat": 20000,
+  "cloth": { "Solid": 0, "Texture": 0, "Stretch & washable": 0, "Flannel": 10000, "Pinstripe / stripe": 10000, "Check / plaid": 10000, "Ceremony / tuxedo": 0, "Velvet": 0 },
+  "options": { "closure": { "double": 10000 } },
+  "monogram": 2500
+}
