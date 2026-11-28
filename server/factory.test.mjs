@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fac-'));
+Object.assign(process.env, { STATE_FILE: path.join(dir, 'state.json'), MX_APP_ID: 'app', MX_APP_SECRET: 'secret', MX_BASE_URL: 'https://factory.test/v3' });
+const factory = await import('./factory.mjs');
+
+const calls = [];
+let logins = 0;
+let expireNext = false;
+factory.useFetch(async (url, opts) => {
+  const u = new URL(url);
+  calls.push({ path: u.pathname, query: Object.fromEntries(u.searchParams), auth: opts.headers?.authorization, body: opts.body ? JSON.parse(opts.body) : null });
+  const reply = (d, status = 200) => ({ ok: status < 400, status, json: async () => d });
+  if (u.pathname === '/v3/api/Oauth/token') {
+    const b = JSON.parse(opts.body);
+    if (b.appSecret !== 'secret') return reply({ isError: true, code: '-1', message: 'bad' });
+    logins++;
+    return reply({ token: `Bearer t${logins}`, expired: 1380, isError: false, code: '1', message: 'OK' });
+  }
+  if (expireNext) {
+    expireNext = false;
+    return reply({}, 401);
+  }
+  const ok = (d) => reply({ ...d, isError: false, code: '1', message: 'OK' });
+  switch (u.pathname) {
+    case '/v3/api/getBasicData': return ok({ unitlist: [{ value: 1, label: 'cm' }] });
+    case '/v3/api/getProduct': return ok({ productList: [{ value: 3, label: '2 piece suit', partProductList: [{ value: 1, label: 'Jacket' }, { value: 2, label: 'Pants' }] }, { value: 4, label: 'Shirt', partProductList: [] }] });
+    case '/v3/api/getStyleNumber': return ok({ list: [{ value: 7, label: 'Formal jacket', productValue: 1, groupValue: 1, styleValue: 1 }, { value: 9, label: 'Formal pants', productValue: 2, groupValue: 1, styleValue: 1 }, { value: 11, label: 'Shirt', productValue: 4, groupValue: 1, styleValue: 1 }, { value: 12, label: 'Ladies jacket', productValue: 1, groupValue: 2, styleValue: 1 }] });
+    case '/v3/api/getDesigns': return ok({ list: [] });
+    case '/v3/api/getEmbroiderys': return reply({ isError: true, code: '435', message: 'no embroidery' });
+    default: return ok({ list: [] });
+  }
+});
+
+test('logs in once, sends GET values in the address, and renews an expired token', async () => {
+  await factory.call('GET', '/api/getMaterial', { styleNumberValue: 7, materialType: 1 });
+  const c = calls.at(-1);
+  assert.deepEqual(c.query, { styleNumberValue: '7', materialType: '1' });
+  assert.equal(c.auth, 'Bearer t1');
+  assert.equal(c.body, null);
+  await factory.call('GET', '/api/getBasicData');
+  assert.equal(logins, 1, 'token reused');
+  expireNext = true;
+  await factory.call('GET', '/api/getBasicData');
+  assert.equal(logins, 2, 'logged in again after a 401');
+  await assert.rejects(factory.call('GET', '/api/getEmbroiderys'), /no embroidery/);
+});
+
+test('sync copies the catalog for the products we sell, men\'s formal only', async () => {
+  calls.length = 0;
+  const r = await factory.syncCatalog();
+  assert.equal(r.styleCodes, 2, 'jacket and pants of the 2-piece; not the shirt or the ladies jacket');
+  const asked = calls.filter((c) => c.path === '/v3/api/getDesigns').map((c) => c.query);
+  assert.deepEqual(asked, [{ StyleNumberID: '7', productValue: '1', groupValue: '1', styleValue: '1' }, { StyleNumberID: '9', productValue: '2', groupValue: '1', styleValue: '1' }]);
+  assert.deepEqual(r.failed.map((f) => f.name), ['embroidery.7', 'embroidery.9'], 'a failing list is recorded, not fatal');
+  assert.equal(factory.readRaw('products').productList.length, 2);
+  assert.ok(factory.listRaw().some((f) => f.name === 'materials.7'));
+  assert.equal(factory.readRaw('../state'), null, 'no paths outside the folder');
+});

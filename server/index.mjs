@@ -33,6 +33,7 @@ import * as segments from './segments.mjs';
 import { isExpoToken } from './push.mjs';
 import * as auth from './auth.mjs';
 import * as sheets from './designs.mjs';
+import * as factory from './factory.mjs';
 
 const PORT = Number(process.env.PORT || 8787);
 const MAX_BODY = 6 * 1024 * 1024;
@@ -199,7 +200,7 @@ export function bridgeSignatureOk(raw, signature, secret = process.env.BRIDGE_SE
 }
 
 const routes = {
-  'GET /health': async () => [200, { ok: true, scan: scanConfigured(), shop: square.squareConfigured(), accounts: auth.accountsConfigured() }],
+  'GET /health': async () => [200, { ok: true, scan: scanConfigured(), shop: square.squareConfigured(), accounts: auth.accountsConfigured(), factory: factory.factoryConfigured() }],
 
   'GET /v1/calibration/export': async (req, res) => {
     if (!exportTokenOk(req.headers.authorization || '')) return [401, { ok: false, reason: 'unauthorized' }];
@@ -713,6 +714,36 @@ const routes = {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' });
     res.end(ADMIN_HTML);
     return null;
+  },
+
+  // ---- Factory catalog (staff) ----
+  'GET /v1/admin/factory': async (req) => {
+    if (!adminOk(req)) return [401, { ok: false, reason: 'unauthorized' }];
+    return [200, { ok: true, ...factory.syncStatus(), files: factory.listRaw() }];
+  },
+
+  'GET /v1/admin/factory/raw': async (req) => {
+    if (!adminOk(req)) return [401, { ok: false, reason: 'unauthorized' }];
+    const name = new URL(req.url, 'http://x').searchParams.get('name') || '';
+    const data = factory.readRaw(name);
+    return data ? [200, { ok: true, name, data }] : [404, { ok: false, reason: 'not_found' }];
+  },
+
+  'POST /v1/admin/factory/sync': async (req) => {
+    if (!adminOk(req)) return [401, { ok: false, reason: 'unauthorized' }];
+    if (!factory.factoryConfigured()) return [503, { ok: false, reason: 'factory_off' }];
+    factory.syncCatalog().then((r) => log('factory sync', `styles=${r.styleCodes} failed=${r.failed.length}`)).catch((e) => console.error('factory sync failed', e?.message));
+    return [202, { ok: true, started: true }];
+  },
+
+  'POST /v1/admin/factory/options': async (req, input) => {
+    if (!adminOk(req)) return [401, { ok: false, reason: 'unauthorized' }];
+    if (!factory.factoryConfigured()) return [503, { ok: false, reason: 'factory_off' }];
+    try {
+      return [200, { ok: true, data: await factory.optionChoices(input) }];
+    } catch (e) {
+      return [502, { ok: false, reason: e.message }];
+    }
   },
 
   'GET /v1/admin/overview': async (req) => {
