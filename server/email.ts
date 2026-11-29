@@ -42,7 +42,12 @@ export async function sendSignInEmail(to: string, url: string, code: string) {
 }
 
 /** A plain notification email (for the admins), through the same Resend account. */
-export async function sendEmail(to: string, subject: string, bodyHtml: string, text: string) {
+export const devMail: { to: string; subject: string; text: string; at: number }[] = [];
+export async function sendEmail(to: string, subject: string, bodyHtml: string, text: string, headers?: Record<string, string>) {
+  if (DEV_INBOX) {
+    devMail.push({ to, subject, text, at: Date.now() });
+    if (devMail.length > 100) devMail.shift();
+  }
   if (!KEY) {
     console.log(`[email] no RESEND_API_KEY, "${subject}" not sent`);
     return;
@@ -51,7 +56,7 @@ export async function sendEmail(to: string, subject: string, bodyHtml: string, t
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { authorization: `Bearer ${KEY}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ from: FROM, to: [to], subject, html, text }),
+    body: JSON.stringify({ from: FROM, to: [to], subject, html, text, ...(headers ? { headers } : {}) }),
   });
   if (!res.ok) throw new Error(`resend ${res.status}`);
 }

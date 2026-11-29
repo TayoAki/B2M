@@ -11,12 +11,14 @@ import * as Mfa from './mfa';
 import * as Insights from './insights';
 import { validTz } from './budget';
 import { ackPending, ensureTables, getPending, getRow, pool, putState, setAiWrite } from './db';
-import { DEV_INBOX, emailReady, inbox } from './email';
+import { DEV_INBOX, devMail, emailReady, inbox } from './email';
+import * as Subs from './subscribers';
 import { mcpHandler } from './mcp';
 import * as Bank from './plaid';
 import { adminBlogEdit, adminBlogList, adminDashboard, adminDeniedPage, adminEnrollPage, adminMfaPage, consentPage, linkPage, resumeUrl, signInPage } from './pages';
 import * as Admin from './admin';
 import * as Blog from './blog';
+import * as Tools from './tools';
 import { runTrends, scheduleTrends, trendsReady } from './trends';
 
 const ROOT = path.join(__dirname, '..');
@@ -507,7 +509,9 @@ async function blogRoute(p: string, res: Res) {
   if (p === '/robots.txt') return void (res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' }), res.end(Blog.robots()));
   if (p === '/sitemap.xml') return void (res.writeHead(200, { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=900' }), res.end(Blog.sitemap(await Blog.allPosts())));
   if (p === '/rss.xml') return void (res.writeHead(200, { 'content-type': 'application/rss+xml; charset=utf-8', 'cache-control': 'public, max-age=900' }), res.end(Blog.rss(await Blog.allPosts())));
-  if (p === '/tools/daily-spending-calculator') return blogHtml(res, Blog.calculatorPage());
+  if (p === '/tools') return blogHtml(res, Tools.toolsIndex());
+  const tool = Tools.toolPage(p);
+  if (tool) return blogHtml(res, tool);
   if (p === '/blog') return blogHtml(res, Blog.indexPage(await Blog.allPosts()));
   const m = p.match(/^\/blog\/([a-z0-9-]+)$/);
   if (m) {
@@ -664,7 +668,23 @@ async function route(req: Req, res: Res) {
     if (!token) return send(res, 400, { error: 'That code did not work. Check the newest email, or ask for a new one.' }, cors(req));
     return send(res, 200, { token }, cors(req));
   }
-  if (p === '/api/dev/inbox' && DEV_INBOX) return send(res, 200, { inbox }, cors(req));
+  if (p === '/api/dev/inbox' && DEV_INBOX) return send(res, 200, { inbox, mail: devMail }, cors(req));
+  // One-click unsubscribe from mail apps (List-Unsubscribe-Post).
+  if (p === '/api/unsubscribe' && req.method === 'POST') return send(res, 200, { ok: await Subs.unsubscribe(url.searchParams.get('t') || '') });
+  if (p === '/api/subscribe' && req.method === 'POST') {
+    if (limited(req, 'subscribe', 6)) return send(res, 429, { error: 'Too many tries. Wait a minute.' });
+    const origin = String(req.headers.origin || '');
+    if (origin && origin !== BASE && !(process.env.TRUSTED_ORIGINS || '').split(',').includes(origin)) return send(res, 403, { error: 'bad origin' });
+    const b = await readBody(req, 2000);
+    const str = (k: string) => (typeof b[k] === 'string' ? (b[k] as string) : '');
+    try {
+      const r = await Subs.subscribe(str('email'), str('source'), str('page'));
+      return send(res, 'error' in r ? 400 : 200, r);
+    } catch (e) {
+      console.error('[subscribe]', e instanceof Error ? e.message : e);
+      return send(res, 500, { error: 'Could not sign up right now. Try again later.' });
+    }
+  }
 
   const hm = p.match(/^\/api\/h\/([^/]+)(\/.*)?$/);
   if (hm) return householdApi(req, res, url, hm[1], hm[2] ?? '');
@@ -680,7 +700,12 @@ async function route(req: Req, res: Res) {
   const adminBlog = p.match(/^\/admin\/blog(?:\/([a-z0-9-]+))?\/?$/);
   if (adminBlog) return adminBlogPage(req, res, adminBlog[1] ?? '');
   const bp = p.length > 1 ? p.replace(/\/$/, '') : p;
-  if (/^\/(blog|tools\/|robots\.txt|sitemap\.xml|rss\.xml)/.test(bp) && (await blogRoute(bp, res)) !== false) return;
+  if (/^\/(blog|tools|robots\.txt|sitemap\.xml|rss\.xml)/.test(bp) && (await blogRoute(bp, res)) !== false) return;
+  if (p === '/unsubscribe') {
+    const t = url.searchParams.get('t') || '';
+    const ok = await Subs.unsubscribe(t);
+    return blogHtml(res, Blog.shell({ title: 'Unsubscribed | Leftover', description: '', path: '/unsubscribe', noindex: true, body: ok ? '<h1>You are unsubscribed</h1><p>You will not get any more emails from Leftover. Changed your mind? Sign up again on any page of the blog.</p>' : '<h1>That link did not work</h1><p>It may be old. Reply to any Leftover email and we will take you off the list.</p>' }));
+  }
   if (p === '/oauth/sign-in') return html(res, signInPage(await resumeUrl(url.search, (await auth.$context).secret)));
   if (p === '/oauth/consent') return html(res, consentPage());
   if (p === '/link') return html(res, linkPage(url.searchParams.get('token') || ''));
@@ -717,12 +742,14 @@ const server = http.createServer((req, res) => {
     await ensureTables();
     await Admin.ensureSeenTable();
     await Blog.ensureBlogTables();
+    await Subs.ensureSubscriberTable();
     await Bank.ensurePlaidTables();
     await Mfa.ensureMfaTables();
     await Insights.ensureInsightsTable();
   } else console.log('[db] no DATABASE_URL: accounts, sync and MCP are off');
   server.listen(PORT, () => console.log(`Leftover on :${PORT} (${BASE})`));
   scheduleTrends();
+  Subs.scheduleCourse();
 })().catch((e) => {
   console.error('[startup]', e);
   process.exit(1);

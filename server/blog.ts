@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { marked } from 'marked';
 import { pool } from './db';
+import { signupBox, SIGNUP_SCRIPT, toolCard, TOOLS } from './tools';
 
 /**
  * The blog at /blog. Two kinds of post:
@@ -182,13 +183,15 @@ export function md(body: string) {
     const external = /^https?:\/\//i.test(safe) && !safe.startsWith(SITE());
     return `<a href="${esc(safe)}"${external ? ' rel="nofollow noopener" target="_blank"' : ''}>${text}</a>`;
   };
-  const withCta = body.replace(/^\{\{calculator\}\}$/gm, CALC_CARD_MARK);
+  // ## headings get ids, so a guide's contents line can link to its sections (#which-bills).
+  renderer.heading = function ({ tokens, depth, text }) {
+    const id = text.toLowerCase().replace(/<[^>]+>/g, '').replace(/&[a-z]+;|[^a-z0-9 -]/g, '').trim().replace(/\s+/g, '-').slice(0, 60);
+    return `<h${depth}${depth === 2 ? ` id="${id}"` : ''}>${this.parser.parseInline(tokens)}</h${depth}>`;
+  };
+  const withCta = body.replace(/^\s*\{\{calculator\}\}\s*$/gm, 'LEFTOVERTOOL-daily-spending').replace(/^\s*\{\{tool:([a-z-]+)\}\}\s*$/gm, 'LEFTOVERTOOL-$1');
   const html = marked.parse(withCta, { renderer, async: false, gfm: true }) as string;
-  return html.replace(new RegExp(`<p>${CALC_CARD_MARK}</p>`, 'g'), calcCard());
+  return html.replace(/<p>LEFTOVERTOOL-([a-z-]+)<\/p>/g, (_, id: string) => toolCard(id));
 }
-const CALC_CARD_MARK = 'LEFTOVERCALCULATORCARD';
-const calcCard = () =>
-  `<aside class="cta"><b>See your own number</b><p>Put in your pay, how often you're paid and your bills, and see what you can spend each day.</p><a class="btn" href="/tools/daily-spending-calculator">Open the daily spending calculator</a></aside>`;
 
 /** Questions from a "## FAQ" section with "### question" headings, for FAQ structured data. */
 export function faqOf(body: string) {
@@ -229,7 +232,7 @@ article img{max-width:100%}table{border-collapse:collapse;width:100%;font-size:1
 footer{border-top:1px solid var(--line);margin-top:56px;padding-top:20px;padding-bottom:40px;font-size:14px;color:var(--sub)}footer a{color:var(--sub)}
 @media (max-width:520px){nav .hide-sm{display:none}body{font-size:17px}}
 </style>${o.head || ''}</head><body>
-<header><a class="logo" href="/blog"><span class="dot">L</span>Leftover</a><nav><a class="hide-sm" href="/blog">Blog</a><a class="hide-sm" href="/tools/daily-spending-calculator">Calculator</a><a class="btn" href="/" data-umami-event="open_app_nav">Open Leftover</a></nav></header>
+<header><a class="logo" href="/blog"><span class="dot">L</span>Leftover</a><nav><a class="hide-sm" href="/blog">Blog</a><a class="hide-sm" href="/tools">Calculators</a><a class="btn" href="/" data-umami-event="open_app_nav">Open Leftover</a></nav></header>
 <main>${o.body}</main>
 <footer><p>Leftover is a planning tool, not financial advice. <a href="/blog/editorial-policy">How we write and review</a> · <a href="/privacy">Privacy</a> · <a href="/rss.xml">RSS</a></p></footer>
 ${o.script ? `<script>${o.script}</script>` : ''}</body></html>`;
@@ -270,9 +273,10 @@ ${isPage ? '' : `<p class="meta">By ${esc(AUTHOR.name)} · ${p.updated !== p.dat
 ${md(p.body).replace(/<table>/g, '<div class="tablewrap"><table>').replace(/<\/table>/g, '</table></div>')}
 </article>
 ${isPage ? '' : `<aside class="cta"><b>Know what you can spend today</b><p>Leftover turns your paycheck, bills and payday into one number: what's left to spend each day until you're paid again. Free, and it works in your browser.</p><a class="btn" href="/?utm_source=blog&utm_medium=post&utm_campaign=${esc(p.slug)}" data-umami-event="open_app_post">Get my daily number</a></aside>
+${signupBox('post-' + p.slug)}
 <p class="sub" style="font-size:15px"><b>About the author.</b> ${esc(AUTHOR.bio)}</p>`}
 ${related.length ? `<h2>Keep reading</h2><div class="cards">${related.map(card).join('')}</div>` : ''}`;
-  return shell({ title: `${p.title} | Leftover`, description: p.description, path: pathName, body, head: ldJson(ld), noindex: preview, type: 'article' });
+  return shell({ title: `${p.title} | Leftover`, description: p.description, path: pathName, body, head: ldJson(ld), noindex: preview, type: 'article', script: isPage ? undefined : SIGNUP_SCRIPT });
 }
 
 const card = (p: Post) => `<a class="card" href="/blog/${esc(p.slug)}"><b>${esc(p.title)}</b><span>${esc(p.description)}</span></a>`;
@@ -296,59 +300,11 @@ export function indexPage(all: Post[]) {
     .join('');
   const body = `<h1>Budgeting for people paid by the paycheck</h1>
 <p class="sub">Plain guides to making each paycheck last until the next one: what you can spend today, which bills come out of which check, and what to do when pay changes.</p>
-${calcCard()}
+<h2>Free calculators</h2><div class="cards">${TOOLS.map((t) => `<a class="card" href="${t.path}"><b>${esc(t.name)}</b><span>${esc(t.short)}</span></a>`).join('')}</div>
 ${news.length ? `<h2>In the news</h2><div class="cards">${news.map(card).join('')}</div>` : ''}
-${groups}`;
-  return shell({ title: 'Leftover blog: paycheck budgeting, made simple', description: 'Guides and calculators for budgeting by paycheck: what you can spend each day, biweekly budgets, bills and irregular income.', path: '/blog', body });
-}
-
-// ---- The daily spending calculator ----
-
-export function calculatorPage() {
-  const body = `<span class="tag">Free calculator</span>
-<h1>Daily spending calculator</h1>
-<p class="sub">How much can you spend a day? Put in your take-home pay, how often you're paid, your monthly bills and what you save. You'll see what's left for each day and each week.</p>
-<form id="calc" class="cta" style="display:grid;gap:14px">
-<label>Take-home pay per paycheck ($)<input id="pay" inputmode="decimal" required placeholder="1,600" autocomplete="off"></label>
-<label>How often you're paid<select id="freq"><option value="52">Every week</option><option value="26" selected>Every two weeks</option><option value="24">Twice a month</option><option value="12">Once a month</option></select></label>
-<label>Bills per month: rent, phone, insurance, subscriptions, minimum debt payments ($)<input id="bills" inputmode="decimal" required placeholder="1,900" autocomplete="off"></label>
-<label>Saving per paycheck ($, optional)<input id="save" inputmode="decimal" placeholder="100" autocomplete="off"></label>
-<button class="btn" type="submit">Show my daily number</button>
-</form>
-<div id="out" class="cta" hidden aria-live="polite"></div>
-<h2>How it works</h2>
-<p>Each paycheck has to cover the days until the next one. The calculator works out what one paycheck needs to set aside for bills and saving, then splits what's left across the days the paycheck has to last.</p>
-<ol><li><b>Bills per paycheck</b> = monthly bills × 12 ÷ paychecks a year.</li><li><b>Left to spend</b> = pay − bills per paycheck − saving.</li><li><b>Per day</b> = left to spend ÷ days between paychecks (365 ÷ paychecks a year).</li></ol>
-<p>Spending money means everything that isn't a fixed bill: groceries, gas, eating out, shopping, fun. If you spend less than your daily number today, the difference is there for tomorrow.</p>
-<p>Want the number to follow you, with your real payday and bills on the right dates? <a href="/blog/how-to-budget-by-paycheck">Read the full guide to budgeting by paycheck</a>.</p>
-<style>label{display:grid;gap:6px;font-weight:700;font-size:15px}input,select{font:inherit;font-weight:400;font-size:17px;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);width:100%}.big{font-size:44px;font-weight:800;line-height:1.1;margin:4px 0}</style>`;
-  const script = `
-const $=(i)=>document.getElementById(i);const num=(v)=>{const n=parseFloat(String(v).replace(/[^0-9.]/g,''));return isFinite(n)?n:0};
-const fmt=(n)=>'$'+Math.round(n).toLocaleString('en-US');let tracked=false;
-$('calc').onsubmit=(e)=>{e.preventDefault();const pay=num($('pay').value),per=num($('freq').value),bills=num($('bills').value),save=num($('save').value);
-const billsPer=bills*12/per,left=pay-billsPer-save,days=365/per,daily=left/days;const out=$('out');out.hidden=false;
-if(!pay){out.innerHTML='<b>Add your take-home pay to see your number.</b>';return}
-if(left<=0){out.innerHTML='<b>Your bills and saving are more than one paycheck covers</b><p>Each paycheck needs '+fmt(billsPer)+' for bills'+(save?' and '+fmt(save)+' for saving':'')+', but brings in '+fmt(pay)+'. Try lowering saving for now, or see which bills you can move to a different paycheck.</p><a class="btn" href="/blog/how-to-budget-by-paycheck">How to budget by paycheck</a>';}
-else{out.innerHTML='<span class="tag">You can spend about</span><div class="big">'+fmt(daily)+' a day</div><p>That\\'s '+fmt(daily*7)+' a week, or '+fmt(left)+' each paycheck after '+fmt(billsPer)+' for bills'+(save?' and '+fmt(save)+' saved':'')+'.</p><p>Leftover keeps this number up to date as you spend, counts down to payday and moves unspent money to tomorrow.</p><a class="btn" id="keep" href="/?utm_source=calculator&utm_medium=tool&utm_campaign=daily-spending">Keep this number in Leftover</a>';
-$('keep').onclick=()=>{try{window.umami&&umami.track('keep_number')}catch(x){}}}
-if(!tracked){tracked=true;try{window.umami&&umami.track('calculator_used')}catch(x){}}};`;
-  const ld = {
-    '@context': 'https://schema.org',
-    '@type': 'WebApplication',
-    name: 'Daily spending calculator',
-    applicationCategory: 'FinanceApplication',
-    operatingSystem: 'Any',
-    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-    url: SITE() + '/tools/daily-spending-calculator',
-  };
-  return shell({
-    title: 'Daily spending calculator: how much can I spend a day? | Leftover',
-    description: 'Free daily spending calculator. Enter your take-home pay, pay frequency and bills to see how much you can spend per day and per week.',
-    path: '/tools/daily-spending-calculator',
-    body,
-    script,
-    head: ldJson(ld),
-  });
+${groups}
+${signupBox('blog-index')}`;
+  return shell({ script: SIGNUP_SCRIPT, title: 'Leftover blog: paycheck budgeting, made simple', description: 'Guides and calculators for budgeting by paycheck: what you can spend each day, biweekly budgets, bills and irregular income.', path: '/blog', body });
 }
 
 // ---- Feeds ----
@@ -357,7 +313,8 @@ export function sitemap(all: Post[]) {
   const urls = [
     { loc: '/', mod: '' },
     { loc: '/blog', mod: all[0]?.updated ?? '' },
-    { loc: '/tools/daily-spending-calculator', mod: '' },
+    { loc: '/tools', mod: '' },
+    ...TOOLS.map((t) => ({ loc: t.path, mod: '' })),
     ...all.map((p) => ({ loc: `/blog/${p.slug}`, mod: p.updated })),
   ];
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls

@@ -94,7 +94,9 @@ export async function overview() {
         (select count(distinct user_id) from budget_state)::int as synced,
         (select count(distinct user_id) from plaid_item)::int as bank,
         (select count(*) from budget_state where insights_on)::int as insights,
-        (select count(*) from user_mfa where device_secret is not null or totp_secret is not null)::int as mfa
+        (select count(*) from user_mfa where device_secret is not null or totp_secret is not null)::int as mfa,
+        (select count(*) from subscriber where unsubscribed_at is null)::int as subs,
+        (select count(*) from subscriber where unsubscribed_at is null and created_at > now() - interval '7 days')::int as subs7
     `),
     q.query(`
       select to_char(d, 'YYYY-MM-DD') as day,

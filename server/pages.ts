@@ -168,7 +168,7 @@ tr:last-child td{border-bottom:0}
 <div class="tiles">
 ${tile('Accounts', t.users)}${tile('New today', t.new1)}${tile('New, 7 days', t.new7)}${tile('New, 30 days', t.new30)}
 ${tile('Active today', t.active1)}${tile('Active, 7 days', t.active7, t.users ? `${Math.round((t.active7 / t.users) * 100)}% of accounts` : '')}${tile('Active, 30 days', t.active30)}
-${tile('Budget synced', t.synced, pct(t.synced).slice(3))}${tile('Bank connected', t.bank, pct(t.bank).slice(3))}${tile('AI insights on', t.insights)}${tile('Two-step on', t.mfa)}
+${tile('Budget synced', t.synced, pct(t.synced).slice(3))}${tile('Bank connected', t.bank, pct(t.bank).slice(3))}${tile('AI insights on', t.insights)}${tile('Two-step on', t.mfa)}${tile('Email subscribers', t.subs ?? 0)}${tile('New subscribers, 7 days', t.subs7 ?? 0)}
 </div>
 <h2>Last 30 days</h2>
 <div class="chart">${bars}</div>
