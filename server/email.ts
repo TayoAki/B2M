@@ -40,3 +40,18 @@ export async function sendSignInEmail(to: string, url: string, code: string) {
     throw new Error('email failed');
   }
 }
+
+/** A plain notification email (for the admins), through the same Resend account. */
+export async function sendEmail(to: string, subject: string, bodyHtml: string, text: string) {
+  if (!KEY) {
+    console.log(`[email] no RESEND_API_KEY, "${subject}" not sent`);
+    return;
+  }
+  const html = `<!doctype html><html><body style="margin:0;background:#F6F4EE;font-family:-apple-system,Segoe UI,Roboto,sans-serif;color:#15150F"><div style="max-width:520px;margin:0 auto;padding:32px 24px">${bodyHtml}</div></body></html>`;
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${KEY}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ from: FROM, to: [to], subject, html, text }),
+  });
+  if (!res.ok) throw new Error(`resend ${res.status}`);
+}

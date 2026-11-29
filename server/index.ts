@@ -14,8 +14,10 @@ import { ackPending, ensureTables, getPending, getRow, pool, putState, setAiWrit
 import { DEV_INBOX, emailReady, inbox } from './email';
 import { mcpHandler } from './mcp';
 import * as Bank from './plaid';
-import { adminDashboard, adminDeniedPage, adminEnrollPage, adminMfaPage, consentPage, linkPage, resumeUrl, signInPage } from './pages';
+import { adminBlogEdit, adminBlogList, adminDashboard, adminDeniedPage, adminEnrollPage, adminMfaPage, consentPage, linkPage, resumeUrl, signInPage } from './pages';
 import * as Admin from './admin';
+import * as Blog from './blog';
+import { runTrends, scheduleTrends, trendsReady } from './trends';
 
 const ROOT = path.join(__dirname, '..');
 const DIST = path.join(ROOT, 'dist');
@@ -433,16 +435,88 @@ async function bankApi(req: Req, res: Res, rest: string) {
 
 // ---- Two-step verification ----
 /** /admin: sign in, be on ADMIN_EMAILS, and enter the authenticator code (good for 12 hours). */
-async function adminPage(req: Req, res: Res) {
-  if (!pool) return html(res, 'Accounts are not set up on this server.', 503);
+async function adminGate(req: Req, res: Res, back: string) {
+  if (!pool) return void html(res, 'Accounts are not set up on this server.', 503);
   const sess = await sessionOf(fromNodeHeaders(req.headers));
-  if (!sess) return html(res, signInPage('/admin', 'Sign in to the admin', 'Use your admin email. We will send a sign-in link and a code.'));
-  if (!Admin.isAdmin(sess.user.email)) return html(res, adminDeniedPage(sess.user.email), 403);
+  if (!sess) return void html(res, signInPage(back, 'Sign in to the admin', 'Use your admin email. We will send a sign-in link and a code.'));
+  if (!Admin.isAdmin(sess.user.email)) return void html(res, adminDeniedPage(sess.user.email), 403);
   const st = await Mfa.status(sess.user.id, sess.sessionId);
   // The iPhone's device key can't sign on a web page, so the admin needs an authenticator app.
-  if (!st.authenticator) return html(res, adminEnrollPage());
-  if (!(await Admin.adminOk(sess.sessionId))) return html(res, adminMfaPage());
-  return html(res, adminDashboard(sess.user.email, await Admin.overview(), process.env.UMAMI_URL || ''));
+  if (!st.authenticator) return void html(res, adminEnrollPage());
+  if (!(await Admin.adminOk(sess.sessionId))) return void html(res, adminMfaPage());
+  return sess;
+}
+
+async function adminPage(req: Req, res: Res) {
+  const sess = await adminGate(req, res, '/admin');
+  if (sess) html(res, adminDashboard(sess.user.email, await Admin.overview(), process.env.UMAMI_URL || ''));
+}
+
+async function adminBlogPage(req: Req, res: Res, slug: string) {
+  const sess = await adminGate(req, res, '/admin/blog');
+  if (!sess) return;
+  if (!slug) {
+    const last = (await pool!.query('select day, note, drafts from blog_run order by day desc limit 1')).rows[0] ?? null;
+    return html(res, adminBlogList(await Blog.listDbPosts(), last, trendsReady()));
+  }
+  const p = await Blog.getDbPost(slug);
+  if (!p) return html(res, 'Not found', 404);
+  html(res, adminBlogEdit(p, Blog.md(p.body)));
+}
+
+/** Admin blog actions. JSON only, same origin only, same admin checks as the pages. */
+async function adminBlogApi(req: Req, res: Res, slug: string) {
+  if (req.method !== 'POST') return send(res, 405, { error: 'POST only' });
+  const origin = String(req.headers.origin || '');
+  if (origin && origin !== BASE && !(process.env.TRUSTED_ORIGINS || '').split(',').includes(origin)) return send(res, 403, { error: 'bad origin' });
+  if (!pool) return send(res, 503, { error: 'no database' });
+  const sess = await sessionOf(fromNodeHeaders(req.headers));
+  if (!sess || !Admin.isAdmin(sess.user.email) || !(await Admin.adminOk(sess.sessionId))) return send(res, 403, { error: 'Sign in to the admin again.' });
+  if (slug === 'run') return send(res, 200, await runTrends(true));
+  const p = await Blog.getDbPost(slug);
+  if (!p) return send(res, 404, { error: 'not found' });
+  const body = await readBody(req, 200_000);
+  const str = (k: string, max: number) => (typeof body[k] === 'string' ? (body[k] as string).slice(0, max) : '');
+  const title = str('title', 140).trim() || p.title;
+  const description = str('description', 220).trim();
+  const text = str('body', 120_000) || p.body;
+  let next = p.slug;
+  const wanted = str('newSlug', 90).trim();
+  if (p.status !== 'published' && wanted && wanted !== p.slug) {
+    if (!Blog.slugOk(wanted)) return send(res, 400, { error: 'Web address: lowercase words and hyphens only.' });
+    if ((await Blog.usedSlugs()).has(wanted)) return send(res, 400, { error: 'That web address is taken.' });
+    next = wanted;
+  }
+  const action = str('action', 20);
+  const status = action === 'publish' ? 'published' : action === 'unpublish' ? 'draft' : action === 'reject' ? 'rejected' : p.status;
+  await pool.query(
+    `update blog_post set slug = $2, title = $3, description = $4, body = $5, status = $6, updated_at = now(),
+       published_at = case when $6 = 'published' and published_at is null then now() else published_at end
+     where slug = $1`,
+    [p.slug, next, title, description, text, status],
+  );
+  send(res, 200, { ok: true, slug: next, status });
+}
+
+function blogHtml(res: Res, page: string, status = 200) {
+  res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-frame-options': 'DENY' });
+  res.end(UMAMI_TAG ? page.replace('</head>', `${UMAMI_TAG}</head>`) : page);
+}
+
+async function blogRoute(p: string, res: Res) {
+  if (p === '/robots.txt') return void (res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' }), res.end(Blog.robots()));
+  if (p === '/sitemap.xml') return void (res.writeHead(200, { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=900' }), res.end(Blog.sitemap(await Blog.allPosts())));
+  if (p === '/rss.xml') return void (res.writeHead(200, { 'content-type': 'application/rss+xml; charset=utf-8', 'cache-control': 'public, max-age=900' }), res.end(Blog.rss(await Blog.allPosts())));
+  if (p === '/tools/daily-spending-calculator') return blogHtml(res, Blog.calculatorPage());
+  if (p === '/blog') return blogHtml(res, Blog.indexPage(await Blog.allPosts()));
+  const m = p.match(/^\/blog\/([a-z0-9-]+)$/);
+  if (m) {
+    const all = await Blog.allPosts();
+    const post = all.find((x) => x.slug === m[1]);
+    if (post) return blogHtml(res, Blog.postPage(post, Blog.relatedTo(post, all)));
+    return blogHtml(res, Blog.shell({ title: 'Not found | Leftover', description: '', path: p, noindex: true, body: '<h1>That page isn\'t here</h1><p><a href="/blog">See all posts</a></p>' }), 404);
+  }
+  return false;
 }
 
 async function mfaApi(req: Req, res: Res, rest: string) {
@@ -598,9 +672,15 @@ async function route(req: Req, res: Res) {
   if (p === '/api/health') return sendOpen(res, 200, { ok: true });
   if (p === '/api/crypto/prices') return prices(url, res);
   if (p === '/api/crypto/search') return search(url, res);
+  const blogApi = p.match(/^\/api\/admin\/blog\/([a-z0-9-]+)$/);
+  if (blogApi) return adminBlogApi(req, res, blogApi[1]);
   if (p.startsWith('/api/')) return send(res, 404, { error: 'not found' });
 
   if (p === '/admin' || p === '/admin/') return adminPage(req, res);
+  const adminBlog = p.match(/^\/admin\/blog(?:\/([a-z0-9-]+))?\/?$/);
+  if (adminBlog) return adminBlogPage(req, res, adminBlog[1] ?? '');
+  const bp = p.length > 1 ? p.replace(/\/$/, '') : p;
+  if (/^\/(blog|tools\/|robots\.txt|sitemap\.xml|rss\.xml)/.test(bp) && (await blogRoute(bp, res)) !== false) return;
   if (p === '/oauth/sign-in') return html(res, signInPage(await resumeUrl(url.search, (await auth.$context).secret)));
   if (p === '/oauth/consent') return html(res, consentPage());
   if (p === '/link') return html(res, linkPage(url.searchParams.get('token') || ''));
@@ -636,11 +716,13 @@ const server = http.createServer((req, res) => {
     await migrate();
     await ensureTables();
     await Admin.ensureSeenTable();
+    await Blog.ensureBlogTables();
     await Bank.ensurePlaidTables();
     await Mfa.ensureMfaTables();
     await Insights.ensureInsightsTable();
   } else console.log('[db] no DATABASE_URL: accounts, sync and MCP are off');
   server.listen(PORT, () => console.log(`Leftover on :${PORT} (${BASE})`));
+  scheduleTrends();
 })().catch((e) => {
   console.error('[startup]', e);
   process.exit(1);

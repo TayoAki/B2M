@@ -1,3 +1,4 @@
+import type { DbPost } from './blog';
 import type { AdminUser } from './admin';
 import { verifyOAuthQueryParams } from '@better-auth/oauth-provider';
 
@@ -163,7 +164,7 @@ tr:last-child td{border-bottom:0}
 .links{display:flex;gap:8px;flex-wrap:wrap}.links a,.links button{width:auto;min-height:40px;margin:0;padding:0 16px;font-size:14px}
 </style>
 <div class="top"><div><h1 style="margin:0">Admin</h1><p class="small">Signed in as ${esc(me)}. Accounts only: people using Leftover without an account aren't on the server${umamiUrl ? ', so see Umami for all visits' : ''}.</p></div>
-<div class="links">${umamiUrl ? `<a class="btn" href="${esc(umamiUrl)}" target="_blank" rel="noopener">Open Umami</a>` : ''}<button class="ghost" id="out" type="button">Sign out</button></div></div>
+<div class="links"><a class="btn" href="/admin/blog">Blog drafts</a>${umamiUrl ? `<a class="btn" href="${esc(umamiUrl)}" target="_blank" rel="noopener">Open Umami</a>` : ''}<button class="ghost" id="out" type="button">Sign out</button></div></div>
 <div class="tiles">
 ${tile('Accounts', t.users)}${tile('New today', t.new1)}${tile('New, 7 days', t.new7)}${tile('New, 30 days', t.new30)}
 ${tile('Active today', t.active1)}${tile('Active, 7 days', t.active7, t.users ? `${Math.round((t.active7 / t.users) * 100)}% of accounts` : '')}${tile('Active, 30 days', t.active30)}
@@ -177,4 +178,54 @@ ${tile('Budget synced', t.synced, pct(t.synced).slice(3))}${tile('Bank connected
 <tbody>${rows || '<tr><td colspan="9">No accounts yet.</td></tr>'}</tbody></table></div>
 <p class="small" style="margin-top:12px">"Last used" is the latest of: the app talking to the server, a budget sync, or a sign-in refresh. No amounts or bank details are shown here.</p>`;
   return shell('Admin', body, `document.getElementById('out').onclick=async()=>{await fetch('/api/auth/sign-out',{method:'POST',credentials:'include',headers:{'content-type':'application/json'},body:'{}'});location.reload()}`, true);
+}
+
+// ---- Admin: blog drafts ----
+
+
+export function adminBlogList(posts: DbPost[], lastRun: { day: string; note: string; drafts: number } | null, ready: boolean) {
+  const row = (p: DbPost) =>
+    `<tr><td><a href="/admin/blog/${esc(p.slug)}"><b>${esc(p.title)}</b></a><br><span class="small" style="color:var(--sub)">${esc(p.why_now || p.description)}</span></td>
+<td>${esc(p.status)}</td><td>${new Date(p.created_at).toISOString().slice(0, 10)}</td></tr>`;
+  const drafts = posts.filter((p) => p.status === 'draft');
+  const rest = posts.filter((p) => p.status !== 'draft');
+  const body = `
+<style>.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.top button,.top a{width:auto;min-height:40px;margin:0;padding:0 16px;font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:15px}td,th{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:12px;color:var(--sub);text-transform:uppercase}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:16px;margin-bottom:20px}h2{font-size:17px;margin:24px 0 8px}</style>
+<div class="top"><div><h1 style="margin:0">Blog drafts</h1><p class="small" style="margin:4px 0 0">Trending drafts are written by AI from the day's headlines. Read each one, check every fact against its sources, then publish or reject.</p></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="/admin" style="background:transparent;color:var(--ink);border:1.5px solid var(--line)">Dashboard</a><a class="btn" href="/blog" target="_blank" rel="noopener">View blog</a></div></div>
+<p class="small" style="margin-top:14px">${ready ? `Runs every morning.${lastRun ? ` Last run ${esc(lastRun.day)}: ${esc(lastRun.note)}.` : ' Not run yet.'}` : 'The daily run is off: OPENROUTER_API_KEY is not set.'}</p>
+${ready ? `<button id="run" type="button" style="width:auto;padding:0 18px">Find trending topics now</button><p class="err" id="err"></p>` : ''}
+<h2>Waiting for review (${drafts.length})</h2>
+<div class="scroll"><table><thead><tr><th>Draft</th><th>Status</th><th>Written</th></tr></thead><tbody>${drafts.map(row).join('') || '<tr><td colspan="3">Nothing waiting.</td></tr>'}</tbody></table></div>
+<h2>Published and rejected</h2>
+<div class="scroll"><table><thead><tr><th>Post</th><th>Status</th><th>Written</th></tr></thead><tbody>${rest.map(row).join('') || '<tr><td colspan="3">None yet.</td></tr>'}</tbody></table></div>`;
+  const script = `const b=document.getElementById('run');if(b)b.onclick=async()=>{b.disabled=true;b.textContent='Reading the news and drafting… (1-3 minutes)';
+try{const r=await fetch('/api/admin/blog/run',{method:'POST',credentials:'include',headers:{'content-type':'application/json'},body:'{}'});const j=await r.json();if(!r.ok)throw new Error(j.error||'failed');alert(j.note);location.reload()}catch(x){document.getElementById('err').textContent=x.message;b.disabled=false;b.textContent='Find trending topics now'}}`;
+  return shell('Blog drafts', body, script, true);
+}
+
+export function adminBlogEdit(p: DbPost, previewHtml: string) {
+  const body = `
+<style>label{margin-top:14px}textarea{width:100%;min-height:520px;font:15px/1.5 ui-monospace,Menlo,monospace;padding:14px;border-radius:14px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}@media (max-width:900px){.grid{grid-template-columns:1fr}}
+.prev{border:1px solid var(--line);border-radius:16px;padding:4px 20px;max-height:760px;overflow:auto}.prev h2{font-size:20px}.row{display:flex;gap:8px;flex-wrap:wrap}.row button{width:auto;padding:0 18px}
+.note{background:var(--bg);border-radius:14px;padding:12px 14px;margin:12px 0;font-size:14px}</style>
+<p class="small"><a href="/admin/blog" style="color:var(--sub)">← All drafts</a> · Status: <b>${esc(p.status)}</b>${p.status === 'published' ? ` · <a href="/blog/${esc(p.slug)}" target="_blank" rel="noopener">View live</a>` : ''}</p>
+<div class="note"><b>Why now:</b> ${esc(p.why_now || '—')}<br><b>Video hook:</b> ${esc(p.video_hook || '—')}<br><b>Sources:</b> ${p.sources.length ? p.sources.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener nofollow">${esc(s.title)}</a>`).join(' · ') : 'none (add facts only you can check)'}</div>
+<div class="grid"><form id="f">
+<label for="title">Title</label><input id="title" value="${esc(p.title)}">
+<label for="description">Description (search result text)</label><input id="description" value="${esc(p.description)}">
+<label for="slug">Web address: /blog/</label><input id="slug" value="${esc(p.slug)}" ${p.status === 'published' ? 'disabled' : ''}>
+<label for="body">Post (Markdown; {{calculator}} on its own line adds the calculator box)</label><textarea id="body">${esc(p.body)}</textarea>
+<div class="row"><button type="submit">Save</button>${p.status !== 'published' ? '<button type="button" id="pub">Publish</button>' : '<button type="button" class="ghost" id="unpub">Unpublish</button>'}${p.status === 'draft' ? '<button type="button" class="ghost" id="rej">Reject</button>' : ''}</div>
+<p class="err" id="err" role="alert"></p></form>
+<div><label>Preview (after saving)</label><div class="prev"><h1>${esc(p.title)}</h1>${previewHtml}</div></div></div>`;
+  const script = `const $=(i)=>document.getElementById(i);const slug=${JSON.stringify(p.slug)};
+async function go(action){$('err').textContent='';const data={action,title:$('title').value,description:$('description').value,body:$('body').value,newSlug:$('slug').value};
+if(action==='publish'&&!confirm('Publish this post? Check every fact against the sources first.'))return;
+try{const r=await fetch('/api/admin/blog/'+encodeURIComponent(slug),{method:'POST',credentials:'include',headers:{'content-type':'application/json'},body:JSON.stringify(data)});const j=await r.json();if(!r.ok)throw new Error(j.error||'failed');location.href='/admin/blog/'+encodeURIComponent(j.slug||slug)}catch(x){$('err').textContent=x.message}}
+$('f').onsubmit=(e)=>{e.preventDefault();go('save')};for(const [id,a] of [['pub','publish'],['unpub','unpublish'],['rej','reject']]){const el=$(id);if(el)el.onclick=()=>go(a)}`;
+  return shell('Edit draft', body, script, true);
 }
