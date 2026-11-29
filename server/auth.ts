@@ -13,6 +13,8 @@ import { removeAll } from './plaid';
  * Accounts: everyone signs in with a link sent to their email. The same account lets Claude,
  * ChatGPT and other AI apps connect over MCP with OAuth, so they can read the person's budget.
  */
+import { touch } from './admin';
+
 export const PORT = Number(process.env.PORT) || 3000;
 export const BASE = (process.env.BETTER_AUTH_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
 export const MCP_URL = `${BASE}/mcp`;
@@ -128,11 +130,13 @@ export async function migrate() {
 /** The signed-in person for an app or web request (cookie, or the app's stored cookie header). */
 export async function userOf(headers: Headers) {
   const s = await auth.api.getSession({ headers });
+  if (s) touch(s.user.id, headers.get('user-agent') || '');
   return s?.user ?? null;
 }
 
 /** The signed-in person and their session (for two-step verification, which is per session). */
 export async function sessionOf(headers: Headers) {
   const s = await auth.api.getSession({ headers });
+  if (s) touch(s.user.id, headers.get('user-agent') || '');
   return s ? { user: s.user, sessionId: s.session.id } : null;
 }

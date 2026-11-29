@@ -14,7 +14,8 @@ import { ackPending, ensureTables, getPending, getRow, pool, putState, setAiWrit
 import { DEV_INBOX, emailReady, inbox } from './email';
 import { mcpHandler } from './mcp';
 import * as Bank from './plaid';
-import { consentPage, linkPage, resumeUrl, signInPage } from './pages';
+import { adminDashboard, adminDeniedPage, adminEnrollPage, adminMfaPage, consentPage, linkPage, resumeUrl, signInPage } from './pages';
+import * as Admin from './admin';
 
 const ROOT = path.join(__dirname, '..');
 const DIST = path.join(ROOT, 'dist');
@@ -431,6 +432,19 @@ async function bankApi(req: Req, res: Res, rest: string) {
 }
 
 // ---- Two-step verification ----
+/** /admin: sign in, be on ADMIN_EMAILS, and enter the authenticator code (good for 12 hours). */
+async function adminPage(req: Req, res: Res) {
+  if (!pool) return html(res, 'Accounts are not set up on this server.', 503);
+  const sess = await sessionOf(fromNodeHeaders(req.headers));
+  if (!sess) return html(res, signInPage('/admin', 'Sign in to the admin', 'Use your admin email. We will send a sign-in link and a code.'));
+  if (!Admin.isAdmin(sess.user.email)) return html(res, adminDeniedPage(sess.user.email), 403);
+  const st = await Mfa.status(sess.user.id, sess.sessionId);
+  // The iPhone's device key can't sign on a web page, so the admin needs an authenticator app.
+  if (!st.authenticator) return html(res, adminEnrollPage());
+  if (!(await Admin.adminOk(sess.sessionId))) return html(res, adminMfaPage());
+  return html(res, adminDashboard(sess.user.email, await Admin.overview(), process.env.UMAMI_URL || ''));
+}
+
 async function mfaApi(req: Req, res: Res, rest: string) {
   const c = cors(req);
   if (!pool) return send(res, 503, { error: 'accounts are not set up on this server' }, c);
@@ -576,6 +590,7 @@ async function route(req: Req, res: Res) {
   if (p === '/api/crypto/search') return search(url, res);
   if (p.startsWith('/api/')) return send(res, 404, { error: 'not found' });
 
+  if (p === '/admin' || p === '/admin/') return adminPage(req, res);
   if (p === '/oauth/sign-in') return html(res, signInPage(await resumeUrl(url.search, (await auth.$context).secret)));
   if (p === '/oauth/consent') return html(res, consentPage());
   if (p === '/link') return html(res, linkPage(url.searchParams.get('token') || ''));
@@ -610,6 +625,7 @@ const server = http.createServer((req, res) => {
   if (pool) {
     await migrate();
     await ensureTables();
+    await Admin.ensureSeenTable();
     await Bank.ensurePlaidTables();
     await Mfa.ensureMfaTables();
     await Insights.ensureInsightsTable();
