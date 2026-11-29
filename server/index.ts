@@ -686,14 +686,14 @@ async function route(req: Req, res: Res) {
     }
   }
 
+  const blogApi = p.match(/^\/api\/admin\/blog\/([a-z0-9-]+)$/);
+  if (blogApi) return adminBlogApi(req, res, blogApi[1]);
   const hm = p.match(/^\/api\/h\/([^/]+)(\/.*)?$/);
   if (hm) return householdApi(req, res, url, hm[1], hm[2] ?? '');
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'method not allowed' });
   if (p === '/api/health') return sendOpen(res, 200, { ok: true });
   if (p === '/api/crypto/prices') return prices(url, res);
   if (p === '/api/crypto/search') return search(url, res);
-  const blogApi = p.match(/^\/api\/admin\/blog\/([a-z0-9-]+)$/);
-  if (blogApi) return adminBlogApi(req, res, blogApi[1]);
   if (p.startsWith('/api/')) return send(res, 404, { error: 'not found' });
 
   if (p === '/admin' || p === '/admin/') return adminPage(req, res);

@@ -315,3 +315,24 @@ Raw traffic matters less than people who try the app.
   - Search Engine Journal, [AI Overviews' impact on publishers](https://www.searchenginejournal.com/google-ai-overviews-impact-on-publishers-how-to-adapt-into-2026/556843/)
   - Contently, [AI Overview traffic impact](https://contently.com/2026/04/27/ai-overview-traffic-impact/)
   - Blog Herald, [Google didn't kill blogs](https://blogherald.com/blogging-news/google-didnt-kill-blogs-with-ai-overviews-it-revealed-which-publishers-were-writing-for-robots-and-which-ones-had-actual-readers/)
+
+---
+
+## What's built (November 2026)
+
+- **Blog** at `/blog`:
+  - 27 posts in `content/blog`: 5 pillar guides and 22 cluster posts
+  - the editorial policy page
+  - article, FAQ and breadcrumb structured data
+  - canonical tags, `sitemap.xml`, `rss.xml` and `robots.txt`
+- **Free tools** at `/tools`: daily spending, savings goal, lean month, debt-free date (avalanche vs snowball), and fair split.
+- **Email course:**
+  - The signup on every post and under every tool result sends day 1 straight away, then one email a day for 7 days.
+  - It has one-click unsubscribe.
+  - Set `MAIL_POSTAL_ADDRESS` (US law requires a postal address in each email).
+- **Trending posts:**
+  - Every morning (13:00 UTC), `server/trends.ts` reads Google Trends and Google News, and the AI drafts up to 2 timely posts.
+  - They wait in `/admin/blog`, and the admin gets an email.
+  - Nothing is published without review.
+- **Checks:** `npx tsx scripts/check-blog.ts` checks front matter, lengths, links, anchors, shortcodes and FAQs.
+- **Writing rules:** [blog-writing-guide.md](blog-writing-guide.md).

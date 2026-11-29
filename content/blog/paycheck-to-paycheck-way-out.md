@@ -69,7 +69,7 @@ If you're paid every two weeks, you get 26 checks a year. Most months get two, w
 
 ## Step 7: Aim for $1,000, then keep going
 
-A first goal of $1,000 is big enough to soften a surprise like a car repair, and the plan above gets you there in under a year. Once you have it, you can pick the next goal: a bigger buffer, a sinking fund for once-a-year bills, or paying down a card. See [your first $1,000 emergency fund](/blog/first-1000-emergency-fund).
+A first goal of $1,000 is big enough to soften a surprise like a car repair, and the plan above gets you there within a year. Once you have it, you can pick the next goal: a bigger buffer, a sinking fund for once-a-year bills, or paying down a card. See [your first $1,000 emergency fund](/blog/first-1000-emergency-fund).
 
 ## When you have to use the cushion
 

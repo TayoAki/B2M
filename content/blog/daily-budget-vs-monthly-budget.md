@@ -37,7 +37,7 @@ That's half your original daily number, and it's much easier to act on today tha
 
 If you're paid every two weeks, a month can have two or three checks, on dates that shift. Your monthly budget might say you have plenty, while your account is nearly empty three days before payday because rent came out of the wrong check. We explain the fix in [how to budget a biweekly paycheck](/blog/how-to-budget-a-biweekly-paycheck).
 
-Monthly categories also need a lot of tracking. "Dining out $120, groceries $350, household $60" means sorting every purchase. Many people quit at that step. A daily number skips it. Every purchase that isn't a bill comes out of the same pot.
+Monthly categories also need a lot of tracking. "Dining out $120, groceries $350, household $60" means sorting every purchase into the right bucket. A daily number skips that. Every purchase that isn't a bill comes out of the same pot.
 
 ## Why a daily budget is easier to stick with
 
@@ -65,7 +65,7 @@ For more detail, see [how much should I spend a day](/blog/how-much-should-i-spe
 
 ## Step 4: Check once a day
 
-Look at what you have left and divide by the days to payday. That's today's number. It takes less time than reading one bank notification.
+Look at what you have left and divide by the days to payday. That's today's number. It takes a few seconds.
 
 ## Step 5: Keep a monthly look for the big picture
 

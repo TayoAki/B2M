@@ -5,7 +5,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { faqOf, parseFile, PILLARS } from '../server/blog';
+import { faqOf, headingId, parseFile, PILLARS } from '../server/blog';
 import { TOOLS } from '../server/tools';
 
 const dir = path.join(__dirname, '..', 'content', 'blog');
@@ -42,6 +42,8 @@ for (const f of files) {
       else inbound.set(b[1], (inbound.get(b[1]) ?? 0) + 1);
     } else if (!toolPaths.has(href) && !['', '/blog', '/privacy', '/support'].includes(href)) bad(`link to unknown page ${href}`);
   }
+  const ids = new Set([...p.body.matchAll(/^## (.+)$/gm)].map((m) => headingId(m[1])));
+  for (const m of p.body.matchAll(/\]\(#([^)]+)\)/g)) if (!ids.has(m[1])) bad(`contents link #${m[1]} has no matching heading`);
   for (const m of p.body.matchAll(/\{\{tool:([a-z-]+)\}\}/g)) if (!toolIds.has(m[1])) bad(`unknown tool ${m[1]}`);
   if (p.kind !== 'page') {
     if (!/\{\{(calculator|tool:[a-z-]+)\}\}/.test(p.body)) bad('no tool shortcode');

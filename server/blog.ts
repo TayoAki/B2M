@@ -174,6 +174,9 @@ export async function usedSlugs() {
 
 // ---- Rendering ----
 
+/** GitHub-style heading anchor: lowercase, punctuation dropped, spaces to hyphens. */
+export const headingId = (text: string) => text.toLowerCase().replace(/<[^>]+>/g, '').replace(/&[a-z]+;/g, '').replace(/[^a-z0-9 _-]/g, '').trim().replace(/ /g, '-');
+
 /** Markdown to HTML. Raw HTML in Markdown is dropped (drafts come from an AI reading the news). */
 export function md(body: string) {
   const renderer = new marked.Renderer();
@@ -185,10 +188,10 @@ export function md(body: string) {
   };
   // ## headings get ids, so a guide's contents line can link to its sections (#which-bills).
   renderer.heading = function ({ tokens, depth, text }) {
-    const id = text.toLowerCase().replace(/<[^>]+>/g, '').replace(/&[a-z]+;|[^a-z0-9 -]/g, '').trim().replace(/\s+/g, '-').slice(0, 60);
+    const id = headingId(text);
     return `<h${depth}${depth === 2 ? ` id="${id}"` : ''}>${this.parser.parseInline(tokens)}</h${depth}>`;
   };
-  const withCta = body.replace(/^\s*\{\{calculator\}\}\s*$/gm, 'LEFTOVERTOOL-daily-spending').replace(/^\s*\{\{tool:([a-z-]+)\}\}\s*$/gm, 'LEFTOVERTOOL-$1');
+  const withCta = body.replace(/^[ \t]*\{\{calculator\}\}[ \t]*$/gm, '\n\nLEFTOVERTOOL-daily-spending\n\n').replace(/^[ \t]*\{\{tool:([a-z-]+)\}\}[ \t]*$/gm, '\n\nLEFTOVERTOOL-$1\n\n');
   const html = marked.parse(withCta, { renderer, async: false, gfm: true }) as string;
   return html.replace(/<p>LEFTOVERTOOL-([a-z-]+)<\/p>/g, (_, id: string) => toolCard(id));
 }
@@ -230,6 +233,7 @@ article img{max-width:100%}table{border-collapse:collapse;width:100%;font-size:1
 .card b{display:block;font-size:19px;line-height:1.3}.card span{color:var(--sub);font-size:15px}
 .tag{display:inline-block;font-size:13px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.05em}
 footer{border-top:1px solid var(--line);margin-top:56px;padding-top:20px;padding-bottom:40px;font-size:14px;color:var(--sub)}footer a{color:var(--sub)}
+.sr{position:absolute;left:-9999px}.signup input{font:inherit;font-size:17px;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
 @media (max-width:520px){nav .hide-sm{display:none}body{font-size:17px}}
 </style>${o.head || ''}</head><body>
 <header><a class="logo" href="/blog"><span class="dot">L</span>Leftover</a><nav><a class="hide-sm" href="/blog">Blog</a><a class="hide-sm" href="/tools">Calculators</a><a class="btn" href="/" data-umami-event="open_app_nav">Open Leftover</a></nav></header>
