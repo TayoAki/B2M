@@ -12,7 +12,7 @@ import { netWorth } from '../lib/networth';
 import { debtNow } from '../lib/debts';
 import { protectionStatus } from '../lib/protection';
 import { portfolioSummary } from '../lib/portfolio';
-import { baseline, emergency, givingYear, utilization, yearProgress } from '../lib/tools';
+import { baseline, checklist, emergency, givingYear, utilization } from '../lib/tools';
 import { useStore } from '../store';
 import { colors, radius, space, type } from '../theme';
 
@@ -20,7 +20,7 @@ export function Toolkit() {
   const { state } = useStore();
   const money = (c: number) => fmt(Math.round(c / 100) * 100, state.settings.currency, { trim: true });
   const s = state.settings;
-  const y = yearProgress(state);
+  const y = checklist(state);
   const e = emergency(state);
   const debt = state.tools.debts.reduce((t, d) => t + debtNow(state, d).balance, 0);
   const give = givingYear(state);
@@ -44,7 +44,7 @@ export function Toolkit() {
     { id: 'networth', href: '/networth', icon: 'stats-chart-outline', title: 'Net worth', status: nw.empty ? 'What you own minus what you owe' : money(nw.net) },
     { id: 'invest', href: '/invest', icon: 'trending-up-outline', title: 'Investing', status: inv.holdings ? `${money(inv.total)} · crypto live` : 'Track crypto, stocks and your 401(k)' },
     { id: 'fire', href: '/fire', icon: 'flame-outline', title: 'FIRE plan', status: fire ? (fire.reached ? 'Number reached' : fire.fiAge !== null ? `Work optional at ${Math.floor(fire.fiAge)}` : `${money(fire.target)} to aim for`) : 'When work becomes optional' },
-    { id: 'year', href: '/year', icon: 'map-outline', title: 'Your year', status: y ? `Month ${y.month} · ${y.done} of ${y.total} steps` : 'A 12-month plan, one step at a time' },
+    { id: 'year', href: '/year', icon: 'checkmark-done-outline', title: 'Money checklist', status: `${y.done} of ${y.total} done` },
     { id: 'split', href: '/split', icon: 'pie-chart-outline', title: 'Money plan', status: s.investCents ? `${money(s.investCents)} invested each paycheck` : '55 / 20 / 15 / 10' },
     { id: 'baseline', href: '/baseline', icon: 'calculator-outline', title: 'What your life costs', status: `About ${money(base.beforeTaxYear)} a year, before tax` },
     { id: 'emergency', href: '/emergency', icon: 'umbrella-outline', title: 'Emergency fund', status: e.months < 0.05 ? 'Not started yet' : `${e.months.toFixed(1)} of 6 months saved` },

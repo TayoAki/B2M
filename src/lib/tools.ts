@@ -1,5 +1,4 @@
-import { addDays, AppState, diffDays, monthlyCost, paychecksPerMonth, runway, startOfDay } from './budget';
-import { businessMetrics } from './business';
+import { AppState, monthlyCost, paychecksPerMonth, runway } from './budget';
 import { goalProgress } from './goal';
 import type { Debt } from './toolsData';
 
@@ -84,109 +83,44 @@ export function givingYear(state: AppState, now: Date = new Date()) {
 export const utilization = (state: AppState) =>
   state.tools.credit.limitCents > 0 ? state.tools.credit.balanceCents / state.tools.credit.limitCents : 0;
 
-export type YearTask = { id: string; title: string; auto?: boolean };
-export type YearPhase = { id: string; months: [number, number]; title: string; body: string; tasks: YearTask[] };
+export type ChecklistStep = { id: string; title: string; why: string; href: string; group: 'start' | 'next' | 'grow'; manual?: boolean };
 
-/** EYL in a year: twelve months that turn the lessons into habits. */
-export const YEAR: YearPhase[] = [
-  {
-    id: 'p1',
-    months: [1, 2],
-    title: 'Set goals and habits',
-    body: 'Decide what you are working toward and give every paycheck a job.',
-    tasks: [
-      { id: 'goal', title: 'Set a save or make goal', auto: true },
-      { id: 'plan', title: 'Pick your money plan', auto: true },
-      { id: 'checkins', title: 'Do four weekly check-ins', auto: true },
-    ],
-  },
-  {
-    id: 'p2',
-    months: [3, 4],
-    title: 'Clean up',
-    body: 'Know exactly what you owe and what you pay for.',
-    tasks: [
-      { id: 'debts', title: 'List your debts', auto: true },
-      { id: 'credit', title: 'Check your credit report', auto: true },
-      { id: 'subs', title: 'Run the subscription check', auto: true },
-      { id: 'change', title: 'Find one way to earn more or spend less' },
-    ],
-  },
-  {
-    id: 'p3',
-    months: [5, 8],
-    title: 'Execute',
-    body: 'Put the plan to work, every paycheck.',
-    tasks: [
-      { id: 'invest', title: 'Invest something every paycheck', auto: true },
-      { id: 'cushion', title: 'Build one month of cushion', auto: true },
-      { id: 'income', title: 'Make your first side income', auto: true },
-    ],
-  },
-  {
-    id: 'p4',
-    months: [9, 9],
-    title: 'Formal review',
-    body: 'Look at the last three paychecks side by side and be honest.',
-    tasks: [
-      { id: 'review', title: 'Review Insights for the last three paychecks' },
-      { id: 'baseline', title: 'Check your baseline income' },
-    ],
-  },
-  {
-    id: 'p5',
-    months: [10, 11],
-    title: 'Adjust',
-    body: 'Keep what works, change what does not.',
-    tasks: [
-      { id: 'adjust', title: 'Adjust your money plan' },
-      { id: 'raise', title: 'Raise your savings, your prices or your pay' },
-    ],
-  },
-  {
-    id: 'p6',
-    months: [12, 12],
-    title: 'Reward and reset',
-    body: 'Celebrate the wins, then set next year up.',
-    tasks: [
-      { id: 'celebrate', title: 'Celebrate one win with a planned treat' },
-      { id: 'next', title: 'Set next year’s goal' },
-    ],
-  },
+/**
+ * The money checklist: the steps that make the biggest difference, in order. Most tick themselves
+ * off from what is already in the app; the rest are ticked by hand. (Stored in tools.year, which
+ * held the old twelve-month plan; its ticks carry over.)
+ */
+export const CHECKLIST: ChecklistStep[] = [
+  { id: 'plan', group: 'start', title: 'Save part of every paycheck', why: 'Even 5% adds up, and it never touches your daily number.', href: '/plan' },
+  { id: 'bills', group: 'start', title: 'Add your bills', why: 'So your number is only money you can really spend.', href: '/bills' },
+  { id: 'goal', group: 'start', title: 'Pick a goal', why: 'Something to save for keeps the habit going.', href: '/goal' },
+  { id: 'debts', group: 'next', title: 'List what you owe', why: 'See which debt to pay first, and when you will be debt-free.', href: '/debts' },
+  { id: 'subs', group: 'next', title: 'Check your subscriptions', why: 'Most people find at least one they forgot about.', href: '/audit' },
+  { id: 'cushion', group: 'next', title: 'Save one month of costs', why: 'So a surprise bill is an annoyance, not a crisis.', href: '/emergency' },
+  { id: 'checkins', group: 'next', title: 'Do four weekly check-ins', why: 'Thirty seconds a week to look back at how it went.', href: '/checkin' },
+  { id: 'credit', group: 'next', title: 'Check your credit report', why: 'It is free, and a mistake on it can cost you.', href: '/credit' },
+  { id: 'invest', group: 'grow', title: 'Invest a little every paycheck', why: 'Over years, time does most of the work.', href: '/plan' },
+  { id: 'review', group: 'grow', manual: true, title: 'Look back at your last three paychecks', why: 'Spot what changed, then adjust your plan.', href: '/insights' },
+  { id: 'raise', group: 'grow', manual: true, title: 'Raise your savings once a year', why: 'After a raise or a paid-off debt, save some of the difference.', href: '/plan' },
 ];
 
-/** Which tasks are done, from the app's own data or ticked by hand. */
-export function yearProgress(state: AppState, now: Date = new Date()) {
-  const y = state.tools.year;
-  if (!y) return null;
+/** Which steps are done: from the app's own data, or ticked by hand. */
+export function checklist(state: AppState, now: Date = new Date()) {
   const s = state.settings;
-  const checkinsSince = s.checkins.filter((w) => w >= startOfDay(y.startedAt).getTime() - 7 * 86400000).length;
+  const ticked = state.tools.year?.done ?? [];
   const auto: Record<string, boolean> = {
-    goal: !!state.goal,
     plan: s.savingsCents + s.investCents + s.shareCents > 0,
-    checkins: checkinsSince >= 4,
+    bills: state.bills.length > 0,
+    goal: !!state.goal,
     debts: state.tools.debts.length > 0,
-    credit: !!state.tools.credit.reportCheckedAt,
     subs: state.bills.some((b) => !!b.reviewedAt),
-    invest: s.investCents > 0,
     cushion: emergency(state, now).months >= 1,
-    income: !!state.business && businessMetrics(state.business).revenue > 0,
+    checkins: s.checkins.length >= 4,
+    credit: !!state.tools.credit.reportCheckedAt,
+    invest: s.investCents > 0,
   };
-  const isDone = (t: YearTask) => (t.auto && auto[t.id]) || y.done.includes(t.id);
-  const all = YEAR.flatMap((p) => p.tasks);
-  const month = Math.min(12, Math.floor(diffDays(new Date(y.startedAt), now) / 30.44) + 1);
-  const phaseOf = (p: YearPhase) => (month > p.months[1] ? 'past' : month >= p.months[0] ? 'now' : 'next');
-  const current = YEAR.find((p) => phaseOf(p) === 'now') ?? YEAR[YEAR.length - 1];
-  const startOfMonth = (n: number) => addDays(startOfDay(y.startedAt), Math.round((n - 1) * 30.44));
-  return {
-    month,
-    isDone,
-    phaseOf,
-    current,
-    nextTask: current.tasks.find((t) => !isDone(t)) ?? all.find((t) => !isDone(t)) ?? null,
-    done: all.filter(isDone).length,
-    total: all.length,
-    startOfMonth,
-    autoDone: (t: YearTask) => !!(t.auto && auto[t.id]),
-  };
+  const isAuto = (st: ChecklistStep) => !!auto[st.id];
+  const isDone = (st: ChecklistStep) => isAuto(st) || ticked.includes(st.id);
+  const done = CHECKLIST.filter(isDone).length;
+  return { isDone, isAuto, done, total: CHECKLIST.length, next: CHECKLIST.find((st) => !isDone(st)) ?? null, started: !!state.tools.year };
 }

@@ -12,7 +12,7 @@ import { taxSummary } from '../lib/business';
 import { goalProgress } from '../lib/goal';
 import { activeTrip, tripSummary } from '../lib/trips';
 import { householdView } from '../lib/householdData';
-import { yearProgress } from '../lib/tools';
+import { checklist } from '../lib/tools';
 import { dayKey, streakInfo } from '../lib/streak';
 import { haptic } from '../lib/haptics';
 import { StreakPill } from '../components/Streak';
@@ -135,7 +135,7 @@ export function Today() {
   const staleSubs = subs.filter((x) => !x.reviewedAt || now.getTime() - x.reviewedAt > 30 * 86400000);
   const waiting = state.wishlist.filter((w) => w.status === 'waiting');
   const readyToDecide = waiting.filter((w) => w.addedAt + w.waitHours * 3600000 <= now.getTime());
-  const year = yearProgress(state, now);
+  const year = checklist(state, now);
   const streak = streakInfo(state.streak, now);
   const taxAll = state.business && settings.currency === '$' ? taxSummary(state.business, now) : null;
   const tax = taxAll && taxAll.left >= 5000 && diffDays(now, taxAll.next.date) <= 14 ? taxAll : null;
@@ -220,12 +220,13 @@ export function Today() {
       body: `${subs.length} ${subs.length === 1 ? 'subscription' : 'subscriptions'}, ${money(subs.reduce((t, x) => t + monthlyCost(x), 0) * 12)} a year. Still using them all?`,
       onPress: () => router.push('/audit'),
     },
-    !!year?.nextTask && {
-      key: `year-${year.month}`,
+    // Only for people who opened the checklist: the next step, until all are done.
+    year.started && !!year.next && {
+      key: `checklist-${year.next.id}`,
       testID: 'nudge-year',
-      icon: 'map-outline',
-      title: `Month ${year.month} of your year`,
-      body: `${year.current.title}. Next: ${year.nextTask.title.toLowerCase()}.`,
+      icon: 'checkmark-done-outline',
+      title: year.next.title,
+      body: `${year.next.why} Step ${year.done + 1} of ${year.total} on your money checklist.`,
       onPress: () => router.push('/year'),
     },
     waiting.length > 0 && readyToDecide.length === 0 && {
