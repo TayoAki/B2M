@@ -19,6 +19,7 @@ import { centsToInput, parseCents } from '../lib/budget';
 import { useWide } from '../lib/layout';
 import { useStore } from '../store';
 import { colors, radius, space, type } from '../theme';
+import { track } from '../lib/analytics';
 
 type StepId = 'welcome' | 'join' | 'pay' | 'number' | 'account';
 
@@ -59,6 +60,7 @@ export function Onboarding() {
   };
 
   const finish = (pulled = false) => {
+    track('onboarding_done');
     // Everyday budgeting is always on; the rest starts off, offered later on Today.
     if (pulled) updateSettings({ onboarded: true });
     else updateSettings({ onboarded: true, startedAt: new Date().getTime(), features: settings.features ?? { business: false, investing: false, travel: false, together: false } });

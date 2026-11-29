@@ -10,6 +10,7 @@ import type { Portfolio } from './lib/portfolioData';
 import { registerCategories } from './lib/categories';
 import { migrate } from './lib/migrate';
 import type { Household } from './lib/householdData';
+import { track } from './lib/analytics';
 
 type BillInput = Pick<Bill, 'name' | 'amountCents' | 'day' | 'kind' | 'every' | 'month' | 'everyWeeks' | 'anchor'> & { id?: string };
 
@@ -112,12 +113,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const id = uid();
       setPulse((n) => n + 1);
       setLastAdded({ id, amountCents: e.amountCents, at: Date.now() });
-      setState((s) => ({
-        ...s,
-        streak: markActiveFor(s.streak, e.ts),
-        settings: { ...s.settings, lastCategory: e.category },
-        expenses: [{ ...e, id }, ...s.expenses],
-      }));
+      setState((s) => {
+        if (!s.expenses.length) track('first_purchase');
+        return {
+          ...s,
+          streak: markActiveFor(s.streak, e.ts),
+          settings: { ...s.settings, lastCategory: e.category },
+          expenses: [{ ...e, id }, ...s.expenses],
+        };
+      });
       return id;
     },
     [],

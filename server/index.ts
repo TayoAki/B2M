@@ -502,6 +502,11 @@ const mcpProtected = requireMcpAuth(
 );
 
 // ---- Static files ----
+const UMAMI_TAG =
+  process.env.UMAMI_SCRIPT_URL && /^[0-9a-f-]{36}$/i.test(process.env.UMAMI_WEBSITE_ID || '')
+    ? `<script defer src="${encodeURI(process.env.UMAMI_SCRIPT_URL)}" data-website-id="${process.env.UMAMI_WEBSITE_ID}" data-domains="${new URL(BASE).hostname}"></script>`
+    : '';
+
 function serveFile(url: URL, res: Res) {
   const rel = decodeURIComponent(url.pathname);
   if (rel.includes('\0')) return send(res, 400, { error: 'bad path' });
@@ -512,6 +517,11 @@ function serveFile(url: URL, res: Res) {
   file = candidates.find((f) => fs.existsSync(f) && fs.statSync(f).isFile()) || path.join(DIST, 'index.html');
   const ext = path.extname(file);
   const immutable = file.includes(`${path.sep}_expo${path.sep}static${path.sep}`) || file.includes(`${path.sep}assets${path.sep}`);
+  if (ext === '.html' && UMAMI_TAG) {
+    // Umami web analytics (no cookies): added to the web app's pages when UMAMI_SCRIPT_URL and UMAMI_WEBSITE_ID are set.
+    res.writeHead(200, { 'content-type': TYPES[ext], 'cache-control': 'no-cache' });
+    return void res.end(fs.readFileSync(file, 'utf8').replace('</head>', `${UMAMI_TAG}</head>`));
+  }
   res.writeHead(200, {
     'content-type': TYPES[ext] || 'application/octet-stream',
     'cache-control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache',

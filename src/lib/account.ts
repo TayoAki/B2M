@@ -2,6 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { API_BASE } from '../config';
 import { type AppState, type Expense, sharedSpending } from './budget';
+import { track } from './analytics';
 
 /**
  * The Leftover account: sign in with an email link (or the code in it), keep the budget synced,
@@ -93,6 +94,7 @@ export const accountInfo = () => call<AccountInfo>('/api/account', {}, false);
 export async function requestLink(email: string) {
   const callbackURL = Platform.OS === 'web' ? '/signin' : 'leftover://signin';
   await call('/api/auth/sign-in/magic-link', { method: 'POST', body: JSON.stringify({ email: email.trim(), callbackURL }) }, false);
+  track('signin_requested');
 }
 
 export type User = { id: string; email: string; name: string };
@@ -110,6 +112,7 @@ export async function verifyLink(token: string): Promise<User> {
   if (res.status === 429) throw new Error('Too many tries. Wait a minute and try again.');
   if (!res.ok || !session) throw new Error(/expired|invalid/i.test(JSON.stringify(body)) || res.status === 400 ? 'This link has expired or was already used. Ask for a new one.' : 'Could not sign in. Ask for a new link.');
   await setSession(session);
+  track('signed_in');
   return body.user as User;
 }
 
@@ -133,6 +136,7 @@ export async function verifyApple(a: { token: string; nonce: string; firstName?:
   if (res.status === 429) throw new Error('Too many tries. Wait a minute and try again.');
   if (!res.ok || !session) throw new Error(/EMAIL_NOT_FOUND/i.test(JSON.stringify(body)) ? 'Apple did not share an email. Use your email instead.' : 'Sign in with Apple did not work. Use your email instead.');
   await setSession(session);
+  track('signed_in');
   return body.user as User;
 }
 
