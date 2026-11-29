@@ -13,11 +13,15 @@ Benchmarks the ranges come from (directional; see the plan for links):
 import math
 import random
 import statistics
+import sys
+
+# --v2 runs the improved plan (docs/audience-plan.md, v2 changes); without it, the original plan.
+V2 = '--v2' in sys.argv
 
 RUNS = 5000
 WEEKS = 12
 DAYS = WEEKS * 7
-APP_STORE_LIVE_DAY = 21  # TestFlight beta for the first 3 weeks, then the App Store
+APP_STORE_LIVE_DAY = 0 if V2 else 21  # v1: TestFlight beta for 3 weeks first. v2: in the App Store before daily posting starts
 
 
 def lognorm(median, sigma):
@@ -33,7 +37,8 @@ def run():
     tt_start, tt_end = u(150, 500), u(700, 2500)  # median views per video, week 1 -> week 12
     tt_sigma = u(1.0, 1.5)  # how heavy the viral tail is
     crosspost = u(0.3, 0.7)  # extra views from Reels, Shorts
-    act_rate = u(0.0015, 0.006)  # viewers who tap the link or search for Leftover
+    # v2: one-tap link straight to the calculator, the app's name on screen, pinned comment
+    act_rate = u(0.0025, 0.008) if V2 else u(0.0015, 0.006)  # viewers who tap the link or search for Leftover
     to_web = u(0.4, 0.7)  # of those, share who go to the calculator (rest straight to the App Store)
 
     reddit_start, reddit_end = u(2, 8), u(10, 45)  # visits a day
@@ -41,21 +46,23 @@ def run():
     seo_end = u(5, 80)  # Google visits a day by week 12 (starts after week 6)
 
     web_calc = u(0.35, 0.6)  # visitors who use the calculator
-    web_email = u(0.04, 0.13)  # visitors who give an email (soft capture)
-    web_install = u(0.025, 0.07)  # visitors who install straight from the web page
+    # v2: 'Email me my number every payday' instead of a newsletter box
+    web_email = u(0.08, 0.18) if V2 else u(0.04, 0.13)  # visitors who give an email
+    # v2: the calculator result carries into the web app (no install needed) or the App Store via Smart App Banner
+    web_install = u(0.07, 0.14) if V2 else u(0.025, 0.07)  # visitors who start using the app from the web page
     email_install = u(0.12, 0.3)  # subscribers who install during the 7-day course and after
-    store_cr = u(0.22, 0.35)  # App Store page -> install
+    store_cr = u(0.28, 0.40) if V2 else u(0.22, 0.35)  # App Store page -> install (v2: custom product page per format)
     waitlist_convert = u(0.3, 0.55)  # beta waitlist -> install at launch
 
     onboard = u(0.7, 0.85)  # install -> sees their number (one-screen start)
     activate = u(0.45, 0.65)  # of those -> first logged purchase
     account = u(0.2, 0.4)  # of activated -> makes an account
-    d30 = u(0.06, 0.12)  # installs still using it at day 30
-    k = u(0.03, 0.12)  # new installs from referrals and share cards, per activated user
+    d30 = u(0.08, 0.15) if V2 else u(0.06, 0.12)  # still using at day 30 (v2: payday reminder, weekly email)
+    k = u(0.05, 0.15) if V2 else u(0.03, 0.12)  # new users from referrals and share cards, per activated user
 
     web = store = emails = 0.0
     waitlist = 0.0
-    by = {k_: 0.0 for k_ in ['TikTok + Reels', 'Reddit', 'Pinterest', 'Google', 'Podcasts', 'Newsletter swaps', 'Creators', 'Paycheck Report press', 'Referrals']}
+    by = {k_: 0.0 for k_ in ['TikTok + Reels', 'Reddit', 'Pinterest', 'Google', 'Podcasts', 'Newsletter swaps', 'Creators', 'Paycheck Report press', 'Spark Ads', 'Apple Search Ads', 'Referrals']}
     installs_by = dict(by)
     views_total = 0.0
     weekly_installs = [0.0] * WEEKS
@@ -104,15 +111,26 @@ def run():
             clicks = subs * u(0.35, 0.5) * u(0.02, 0.05)
             inst_today += arrive('Newsletter swaps', clicks, 0, day)
         # Creator collaborations: 2 in weeks 5-8, 2 in weeks 9-12.
-        if day in (40, 52, 66, 80):
-            cv = lognorm(u(5000, 20000), 0.9)
+        creator_days = (30, 37, 44, 51, 58, 65, 72, 76, 80, 83) if V2 else (40, 52, 66, 80)
+        if day in creator_days:
+            # v2: ten paid micro-creators (2k-10k typical views) instead of four bigger collaborations
+            cv = lognorm(u(2000, 10000) if V2 else u(5000, 20000), 0.9)
             a = cv * u(0.004, 0.01)
             inst_today += arrive('Creators', a * 0.5, a * 0.5, day)
         # The Paycheck Report gets 0-3 write-ups in week 10.
         if day == 70:
             for _ in range(random.choice([0, 1, 1, 2, 3])):
                 inst_today += arrive('Paycheck Report press', lognorm(500, 0.8), 0, day)
-        if day == APP_STORE_LIVE_DAY:
+        if V2 and day >= 21:
+            # Spark Ads: $15 a day boosting the week's best post (CPM $6-14), same link-tap rate as organic.
+            sv = 15 / u(6, 14) * 1000
+            a = sv * act_rate * 0.8
+            inst_today += arrive('Spark Ads', a * to_web, a * (1 - to_web), day)
+        if V2 and 28 <= day < 56:
+            # Apple Search Ads: $500 over weeks 5-8, $1.50-4 a tap, taps land on the App Store page.
+            taps = (500 / 28) / u(1.5, 4)
+            inst_today += arrive('Apple Search Ads', 0, taps * 1.6, day)  # search taps convert ~1.6x a normal page visit
+        if day == APP_STORE_LIVE_DAY and waitlist:
             inst_today += waitlist * waitlist_convert
             installs_by['TikTok + Reels'] += waitlist * waitlist_convert * 0.6
             installs_by['Reddit'] += waitlist * waitlist_convert * 0.4
@@ -143,6 +161,7 @@ def pct(xs, p):
 
 
 random.seed(7)
+print('Plan', 'v2 (improved)' if V2 else 'v1 (original)')
 results = [run() for _ in range(RUNS)]
 keys = [k for k in results[0] if not k.startswith('_')]
 print(f"{'12 weeks, cold traffic':34} {'P10':>9} {'P50':>9} {'P90':>9}")

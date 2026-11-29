@@ -12,6 +12,18 @@ How the blog and the app get traffic **from day one**, not after six months of w
 
 **The order, from the skill:** audience first, then community, then more product. Leftover already has a product, so the job now is audience.
 
+### What changed in v2 (after the simulation)
+
+The [cold-traffic simulation](./audience-sim.md) showed the original plan reaching about 530 users in 12 weeks, about 10× below its targets. Reach wasn't the problem; **each hop between a video and the app lost most people.** v2 keeps the content strategy and fixes the path:
+
+1. **The calculator is the app.** The result opens straight into Leftover on the web with the numbers already in. No install, no re-typing (§5a).
+2. **In the App Store before daily posting starts.** No waitlist stage that loses half the people.
+3. **Measurement is built in week 0**, not later, with rules for what to keep and what to drop (§11).
+4. **$1,000 a month of paid tests** (Spark Ads on proven posts, Apple Search Ads, 10 micro-creators), so results don't depend on one video going viral (§12).
+5. **Targets are ranges from the simulation**, with a stretch goal on top (§5).
+
+Simulated typical result: **about 1,200 people using Leftover by week 12** (range 930–1,620), up from 530.
+
 ---
 
 ## 2. What the skill says, and how it applies to Leftover
@@ -70,7 +82,9 @@ How the blog and the app get traffic **from day one**, not after six months of w
 TikTok / Reels / Shorts / Pinterest / Reddit / podcasts / partner newsletters
         │  (each post points to one tool)
         ▼
-Free calculator or blog post  ──►  "Get your number every payday" (email)  ──►  the app
+Free calculator or blog post  ──►  the app (web: number already filled in; iPhone: Smart App Banner)
+        │                                   ▲
+        └──►  "Email me my number every payday"  ──┘
         ▲                                   │
         │                                   ▼
    New post ideas  ◄──── what readers open, click and reply about
@@ -83,6 +97,14 @@ Free calculator or blog post  ──►  "Get your number every payday" (email) 
 
 ## 5. Day one to week 12
 
+### Week 0 (before the first daily video)
+**Gate:** the first daily video doesn't go out until these five are done:
+- the app is live in the App Store
+- the calculator opens into the web app
+- "How did you hear" works
+- every link carries its channel tag
+- the payday email works
+
 ### Before launch (now, during TestFlight)
 - **Claim the handle** "leftover" (or the closest available) on TikTok, Instagram, YouTube, Pinterest and Reddit.
 - **Ship the daily spending calculator** (blog plan, weeks 3–4) **before** any video goes out, so every video has somewhere useful to send people.
@@ -90,9 +112,10 @@ Free calculator or blog post  ──►  "Get your number every payday" (email) 
   - a 7-day course, "Get to Payday" (one short email a day, each with one action in the app or calculator)
   - the welcome email
   - an email tool (Resend is already connected; use a list tool such as Loops, Kit or Beehiiv for the newsletter)
-- **Offer an invite-only beta:** "Get Leftover early: 100 TestFlight spots." The skill's scarcity rule (Isenberg) applies, and the waitlist builds the first email list (Mint's model in the blog plan).
+- **Offer an invite-only beta, short:** "Get Leftover early: 100 TestFlight spots", **for 2 weeks at most**, while you record a stock of 14 videos. The scarcity rule (Isenberg) still applies, but a long waitlist loses about half of its people before launch.
+- **Submit to the App Store first.** Daily posting starts the day it's approved.
 
-### Weeks 1–4: build the habit (aim for 1,000 emails, 3,000 followers)
+### Weeks 1–4: build the habit (expect 150–250 users and 150–250 emails; stretch: 500 users)
 
 | Every day | Every week |
 |---|---|
@@ -102,19 +125,22 @@ Free calculator or blog post  ──►  "Get your number every payday" (email) 
 | | 1 newsletter-swap pitch (2 newsletters) |
 | | 5 Pinterest pins (budget templates and calculators; Pinterest works like a search engine for budgeting) |
 
-### Weeks 5–8: add partners and moments (aim for 3,000 emails, 10,000 followers)
+### Weeks 5–8: add partners, paid tests and moments (expect 400–550 more users; stretch: 1,000 in total)
 - **First podcast guest spots** (aim for 4 by week 8), each cut into 3–5 clips.
 - **Two newsletter swaps** with budgeting or personal finance newsletters of 1k–20k subscribers. Find them on Substack, or by searching Google for "budgeting newsletter" (Simmonds, #200).
-- **Two creator collaborations:** small personal finance creators run their real paycheck through Leftover on camera. Pay or trade with access. **They must disclose it** (#ad / paid partnership). Use the `campaign-brief` and `tiktok-ftc-check` skills to write and check the brief.
+- **Ten micro-creators instead of two big collaborations** (one or two a week from week 5): creators with 2k–30k followers run their real paycheck through Leftover on camera, about $50–150 a post. Many small bets spread the luck. Their best posts become Spark Ads. **They must disclose it** (#ad / paid partnership). Use the `campaign-brief` and `tiktok-ftc-check` skills to write and check the brief.
 - **A big moment:** "the 3-paycheck month" videos and post, on the weeks it happens.
+- **Paid tests:**
+  - Spark Ads at $15 a day from week 3, boosting the week's best organic post (best by saves and link taps, not by views).
+  - $500 of Apple Search Ads in weeks 5–8 on "budget app", "paycheck budget" and "daily budget". This gives a clean read of App Store conversion that doesn't depend on TikTok.
 
-### Weeks 9–12: start owning more (aim for 5,000 emails, 20,000 followers)
+### Weeks 9–12: start owning more (expect 1,000–1,600 users and 400–900 emails by week 12; stretch: 2,500 users)
 - **The first Paycheck Report** (opt-in, anonymous data; blog plan §5). Pitch it to personal finance writers.
 - **Start the Payday Club** once the list passes about 3,000: invite the 50–100 most engaged readers (top openers and repliers, and people who logged 14+ days). Free, private, invitation only (Isenberg).
 - **Referrals:** "Invite a friend: you both get the Paycheck Report early and new features first."
 - **Review:** keep the formats that bring email signups, and drop those that only bring views.
 
-The targets are for planning. They depend on how well the first videos land, and the first 2–3 weeks usually decide which formats to double down on.
+These ranges are the simulation's bad-luck to good-luck runs (P10–P90). A video going viral is upside, not the plan. Followers aren't a target: they're rented, and the simulation found they predict users weakly. **Users and emails are the targets.**
 
 ---
 
@@ -169,6 +195,23 @@ Each piece points to **one** place: the matching calculator or post. One clear n
 
 ---
 
+## 5a. The conversion path (the biggest lever)
+
+The simulation found that how many visitors start using Leftover counts for more than how many views the videos get.
+
+| Hop | v1 | v2 |
+|---|---|---|
+| Video → site | "Link in bio" page | One link straight to the calculator. "leftover" on screen in every video and in a pinned comment |
+| Calculator → app | "Download the app" | **"Keep this number"** opens the web app with paycheck, payday and bills already filled in. On an iPhone, a Smart App Banner and a direct App Store link |
+| Calculator → email | Newsletter box | **"Email me my number every payday"**: a useful reminder, not a newsletter |
+| App Store page | One page | A **custom product page per format** ("What's left?", "Payday Friday") whose screenshots match the video that sent people there |
+| Day 1 → day 30 | — | Payday push reminder, a weekly "what's left" email, and the share card |
+| Desktop visitors | — | A QR code beside the result: "Get this on your phone" |
+
+Every hop gets tested once traffic arrives. Change one hop at a time, and keep a change only if it holds for 2 weeks.
+
+---
+
 ## 9. What to add to the app
 
 1. **"How did you hear about Leftover?"** One tap after the first logged purchase, with these choices:
@@ -186,7 +229,12 @@ Each piece points to **one** place: the matching calculator or post. One clear n
 2. **"Share my number" card:** an image of the daily number and days to payday, styled like the app, with no amounts other than what the person chooses to show.
 3. **Invite a friend:** a link, plus a perk for both people (Report early, features first).
 4. **Newsletter opt-in** in Settings.
-5. **Link tracking:** UTM tags on every link from social, email and podcasts, so web signups show their source.
+5. **Link tracking:** UTM tags on every link from social, email and podcasts, so web signups show their source. Use App Store Connect campaign links (`ct=`) for every App Store link, so installs show their source too.
+6. **Calculator handoff:** the web calculator passes its numbers into the web app's onboarding, so the first screen already shows the person's number (§5a).
+7. **Smart App Banner** on the blog and calculator pages, and custom product pages in App Store Connect.
+8. **Payday reminder:** a push notification the morning of payday: "Payday. Here's your new number."
+
+Items 1, 5, 6 and 7 are part of the week-0 gate.
 
 ---
 
@@ -223,17 +271,27 @@ A weekly dashboard, one row per week:
 
 **Decide by signups and first logged purchases, not views.**
 
+**Decision rules (every Friday):**
+- **Each video format:** after 10 posts, keep it if its link taps per 1,000 views are at or above the average. Otherwise drop it or change its hook.
+- **Each channel:** after 4 weeks, judge it by users per hour spent (and per dollar, for paid). Move time from the bottom channel to the top one.
+- **Spark Ads:** keep them if a new user costs under $3. Stop them above $6.
+- **Apple Search Ads:** if App Store page conversion is under 25%, fix the page (screenshots, first line) before buying more traffic.
+- **Week-4 check:** under 150 users means the problem is the path, not the content. Fix §5a before making more videos.
+
 ---
 
 ## 12. Budget
 
-| | $0 a month | About $500 a month |
+| | $0 a month | About $1,000 a month (recommended) |
 |---|---|---|
-| Video | You plus Nia, screen recordings | Plus 2 creator collaborations a month (paid, disclosed) |
-| Email | Resend plus a free tier of Loops, Kit or Beehiiv | Paid tier, plus one newsletter sponsorship test |
+| Video | You plus Nia, screen recordings | Plus 4–6 micro-creator posts a month ($50–150 each, disclosed) |
+| Paid tests | — | Spark Ads, $15 a day from week 3 (about $450 a month). Apple Search Ads, $500 once, in weeks 5–8 |
+| Email | Resend plus a free tier of Loops, Kit or Beehiiv | Paid tier if needed |
 | Podcasts | Guest spots (free) | Same |
 | Reddit, Pinterest | Your time | Same |
 | Tools | — | Optional DataForSEO, about $20–50 (blog plan) |
+
+Without Spark Ads and Search Ads, the simulation's typical result is about 1,000 users. The two paid tests add about 200. More useful still, they show by week 6 which posts and which App Store page convert.
 
 ---
 
@@ -251,6 +309,13 @@ A weekly dashboard, one row per week:
 
 1. **Claim the handles.**
 2. **Pick the domain** (blog plan §13).
-3. **I build:** the daily spending calculator page, the email signup with the 7-day course, and the "How did you hear" question in the app.
+3. **I build (the week-0 gate):**
+   - the daily spending calculator, with its handoff into the web app
+   - the "Email me my number every payday" signup and the 7-day course
+   - "How did you hear"
+   - UTM and campaign links
+   - the Smart App Banner
+   - the payday reminder
 4. **You record:** 7 "What's left?" videos from the calculator, using sample paychecks.
-5. **Open the 100-spot TestFlight beta** with an email signup, and post about it.
+5. **Submit build 7 to App Store review**, and open the 100-spot TestFlight beta for the 2 weeks it takes.
+6. **Set up App Store Connect:** two custom product pages, plus campaign links for TikTok, Reddit and the email list.
