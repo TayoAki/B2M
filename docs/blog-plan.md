@@ -187,18 +187,80 @@ Make it part of the existing Railway site, so it shares the app's domain:
 
 ## 11. The first 90 days
 
-| Weeks | Do |
-|---|---|
-| **1–2** | Custom domain. Blog engine (Markdown to HTML), sitemap, RSS, schema, the trust pages (author, editorial policy). Search Console. Email signup. |
-| **3–4** | **Daily spending calculator** live. Pillar 1 guide and 4 cluster posts. Find a reviewer. |
-| **5–6** | Savings goal and lean-month calculators. Pillar 2 and 3 guides. 4 more posts. |
-| **7–8** | The first 30 generated "daily budget on $X biweekly" pages. First "How I budget" story. First email issue. |
-| **9–10** | Pillars 4 and 5. Debt and split calculators. Start video and Reddit sharing. |
-| **11–12** | Review Search Console data: refresh what's close to page one, cut what isn't working, and plan the next quarter. Add the opt-in data-sharing setting for the Paycheck Report. |
+| Weeks | Do | Skills |
+|---|---|---|
+| **1–2** | Custom domain. Blog engine (Markdown to HTML), sitemap, RSS, schema, the trust pages (author, editorial policy). Search Console. Email signup. | domain-migration, on-page, seo-roast (once) |
+| **3–4** | **Daily spending calculator** live. Pillar 1 guide and 4 cluster posts. Find a reviewer. | understand-customers, customer-journey, dataforseo-serp, unslop-seo, seo-title-optimization, seo-blog-images |
+| **5–6** | Savings goal and lean-month calculators. Pillar 2 and 3 guides. 4 more posts. | proof-kb, intro, internal-linking |
+| **7–8** | The first 30 generated "daily budget on $X biweekly" pages. First "How I budget" story. First email issue. | dataforseo-serp (check each page has a real reason to exist), on-page |
+| **9–10** | Pillars 4 and 5. Debt and split calculators. Start video and Reddit sharing. | youtube-seo, reddit-serp (drafts only), blitz-seo for the calculator |
+| **11–12** | Review Search Console data: refresh what's close to page one, cut what isn't working, and plan the next quarter. Add the opt-in data-sharing setting for the Paycheck Report. | blog-refresher, internal-linking, content-coverage |
 
 **Pace:** 2 posts a week, plus 1 email. Quality over volume.
 
 **Using AI:** Claude can draft outlines and first versions and check math. A person reviews and edits every post, adds the real experience and checks every number.
+
+---
+
+## 11b. Tools: the SEO skills pack
+
+[Illyism/seo-skills](https://github.com/Illyism/seo-skills) is an MIT-licensed set of 31 "skills": instruction files that tell an AI coding assistant (Claude Code, Cursor and others) how to run one SEO job.
+
+**Install** only the skills we use, into this repo:
+
+```bash
+npx skills add Illyism/seo-skills --skill <name> -a claude-code
+```
+
+They're prompts, not code. They speed up the work; they don't replace the human review in section 7.
+
+### Use these, and where they fit the plan
+
+| Skill | What it does for us | Plan step | Needs |
+|---|---|---|---|
+| **on-page** | Checks each page's HTML: indexable, one H1, the answer up top, FAQ headings, real tables | §8 post structure, §10 build | Nothing |
+| **seo-title-optimization** | Rewrites titles and H1s to fit Google's length and match what ranks | Every post before publishing | Live results are better with DataForSEO; works without |
+| **unslop-seo** | Edits a draft to back vague claims with sources, answer in the first 40 words, and remove AI-sounding phrasing | Every Claude-drafted post (§11 "Using AI") | Nothing |
+| **intro** | Rewrites an intro to match the search intent (how-to, definition, list) | Cluster posts | Nothing |
+| **internal-linking** | Maps links between posts and adds links from popular posts to pillar guides and calculators | §4 pillars and clusters, monthly | Nothing (a script runs in the repo) |
+| **proof-kb** | Keeps one store of facts: tax limits, our report numbers, quotes. Updates every post when a number changes | §5 Paycheck Report, §7 sources | Nothing |
+| **customer-journey** | Maps searches and AI prompts at each stage, from "I'm always broke before payday" to "best paycheck budgeting app" | §3 audience, keyword list | Nothing |
+| **understand-customers** | Writes a research brief: pains, what they tried and quit, their own words | §3 audience, voice | Nothing |
+| **dataforseo-serp** | Groups keywords by what Google actually shows, flags where a free tool wins, and lists the sources AI answers cite | §4 pillars, §6 generated pages | **DataForSEO account** (pay per use; the skill caps spend at $5 unless told otherwise) |
+| **content-coverage** | Finds questions where AI answers cite competitors and not us, then plans posts for them | Months 3–12 | Works best with AI-visibility data (below) |
+| **blog-refresher** | Updates a post that's slipping, against the current top 10 results | §11 weeks 11–12, then monthly | Search Console data |
+| **seo-blog-images** | Makes and compresses cover images and charts, with alt text | Every post; report charts | Nothing |
+| **youtube-seo** | Titles, chapters and descriptions for videos made from posts | §9 short video | A recording or captions file |
+| **diff-marketing** | Turns new app features into changelog posts and launch notes | Ongoing "What's new" posts | Git history |
+| **reddit-serp** | Lists Reddit threads that rank or get cited by AI, with draft replies | §9 communities | **Draft only.** You post by hand, disclose that you made Leftover, and follow each subreddit's rules |
+| **honest-link-outreach** | Picks sites worth emailing about the Paycheck Report, with SEND/CUT reasons and email drafts | §5 report, §9 PR | **Draft only.** You review and send |
+| **domain-migration** | Plans the move to the custom domain: redirects, a redirect checker, and a list of links to update | §10 custom domain, week 1 | Old and new domain |
+| **blitz-seo** | A 30-day push to rank one page for one keyword | The daily spending calculator, after launch | Nothing; better with Search Console |
+
+### Later, and only on review
+
+| Skill | Why wait |
+|---|---|
+| **seo-autopilot** | Runs every day and changes the repo. Use only **"PR for review"** mode, never "merge when the build passes". Worth it after month 3, once there are enough posts to manage. |
+| **seo-roast** | A blunt full-site audit that opens a PR. Good once before launch and then every quarter. Review the PR line by line. |
+| **ahrefs-research** | Competitor gaps and link targets. Needs an **Ahrefs** paid plan (or a CSV export). Worth it once the blog has traction. |
+| **vs-and-alternatives** | "Leftover vs YNAB" pages. §4 puts comparisons later. When we do them, every claim about another app has to be checked and current. |
+| **aiseotracker**, **ai-seo-report** | Track mentions in ChatGPT, Perplexity and Google AI answers. Needs a **paid AI SEO Tracker account**. Useful from month 6. |
+| **parasite-and-pr** | Press release and cross-posts for the Paycheck Report. Fine if cross-posts point back to our page as the original. Drafts only. |
+
+### Don't use
+
+| Skill | Why |
+|---|---|
+| **block-ai-scrapers** | It works against this plan: we **want** AI assistants to read and cite us (§9). It also shows Google different content from everyone else, which can count as cloaking. It blocks Railway's own addresses, uptime checks and our SEO tools. And it puts legal claims on pages. |
+| **linkdr** | Buys backlinks. Paid links break Google's spam policies, and a money site caught doing it can lose its rankings. The skill also pushes the author's paid service with a promo code. |
+| **directory-submissions**, **awesome-tools** | Mass directory listings add little and can look spammy. List Leftover by hand in the few directories that matter (App Store, Product Hunt and a couple of fintech lists). |
+
+### Cautions
+- **These skills may favor the author's own products.** Several are sponsored by tools the author sells (LinkDR, AI SEO Tracker, Scribiz). Treat their recommendations as one opinion.
+- **Some fetch live instructions from other sites** while running. Their content can change, so keep skills pinned to the version reviewed.
+- **Read their helper scripts before running them,** for example the internal-link graph and the redirect checker.
+- **Keep API keys** (DataForSEO, Ahrefs) in environment variables, never in prompts or committed files.
 
 ---
 
