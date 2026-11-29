@@ -15,6 +15,7 @@
       },
       "usesAppleSignIn": true,
       "associatedDomains": [
+        "applinks:budget.hireshelby.com",
         "applinks:web-production-20224370.up.railway.app"
       ],
       "infoPlist": {

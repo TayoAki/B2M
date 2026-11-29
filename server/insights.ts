@@ -158,7 +158,7 @@ async function viaOpenRouter(prompt: string): Promise<Result> {
         authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
         'content-type': 'application/json',
         'x-title': 'Leftover',
-        'http-referer': process.env.BETTER_AUTH_URL || 'https://web-production-20224370.up.railway.app',
+        'http-referer': process.env.BETTER_AUTH_URL || 'https://budget.hireshelby.com',
       },
       body: JSON.stringify({
         model: OPENROUTER_MODEL,

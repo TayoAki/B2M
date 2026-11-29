@@ -55,13 +55,16 @@ export function redeemCode(email: string, code: string): string | null {
 /** The iPhone app's bundle ID: the audience of Apple ID tokens it sends. */
 export const APPLE_BUNDLE = process.env.APPLE_BUNDLE_ID || 'com.ugcmediakits.leftover';
 
+/** Other web addresses the site is served on (comma-separated), e.g. the Railway URL once a custom domain is the main one. */
+const EXTRA_ORIGINS = (process.env.TRUSTED_ORIGINS || '').split(',').map((o) => o.trim().replace(/\/$/, '')).filter(Boolean);
+
 export const auth = betterAuth({
   appName: 'Leftover',
   baseURL: BASE,
   basePath: '/api/auth',
   secret: process.env.BETTER_AUTH_SECRET || 'local-development-secret-change-me-0123456789',
   database: pool ?? undefined,
-  trustedOrigins: [BASE, 'leftover://', 'https://appleid.apple.com', ...(PROD ? [] : ['http://localhost:8081'])],
+  trustedOrigins: [BASE, ...EXTRA_ORIGINS, 'leftover://', 'https://appleid.apple.com', ...(PROD ? [] : ['http://localhost:8081'])],
   // Sign in with Apple from the iPhone app: it sends Apple's ID token, checked against the app's
   // bundle ID. No web redirect flow, so no Apple client secret is needed.
   socialProviders: {
