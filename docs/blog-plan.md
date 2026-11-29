@@ -1,6 +1,6 @@
 # Leftover blog plan
 
-A plan for a blog that brings people to Leftover and keeps them. It follows what the companies that grew from content actually did, adjusted for 2026, when Google answers many questions itself and holds money content to a higher standard.
+A plan for a blog that brings people to Leftover and keeps them. How the blog gets traffic from day one, before Google sends any, is in the [audience master plan](./audience-plan.md). It follows what the companies that grew from content actually did, adjusted for 2026, when Google answers many questions itself and holds money content to a higher standard.
 
 ---
 
