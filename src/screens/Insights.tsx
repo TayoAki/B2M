@@ -11,6 +11,7 @@ import { netWorth } from '../lib/networth';
 import { portfolioSummary } from '../lib/portfolio';
 import { CostCards } from '../components/CostCards';
 import { NiaInsights } from '../components/NiaInsights';
+import { usePage } from '../lib/layout';
 import { useStore } from '../store';
 import { colors, space, type } from '../theme';
 
@@ -18,6 +19,7 @@ const BAR_H = 96;
 
 export function Insights() {
   const { state } = useStore();
+  const page = usePage();
   const currency = state.settings.currency;
   const now = new Date();
   const b = computeBudget(state, now);
@@ -63,7 +65,7 @@ export function Insights() {
   const baseY = (Math.max(0, b.baseDaily) / max) * BAR_H;
 
   return (
-    <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+    <ScrollView contentContainerStyle={[styles.body, page]} showsVerticalScrollIndicator={false}>
       <View>
         <Text style={type.sub}>
           {shortDate(b.start)} to {shortDate(addDays(b.end, -1))}

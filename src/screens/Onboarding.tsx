@@ -16,6 +16,7 @@ import { WelcomeSlides } from '../components/WelcomeSlides';
 import { parseBackup, pickBackup } from '../lib/backup';
 import { joinHousehold } from '../lib/household';
 import { centsToInput, parseCents } from '../lib/budget';
+import { useWide } from '../lib/layout';
 import { useStore } from '../store';
 import { colors, radius, space, type } from '../theme';
 
@@ -28,6 +29,7 @@ type StepId = 'welcome' | 'join' | 'pay' | 'number' | 'account';
 export function Onboarding() {
   const { state, updateSettings, restore, updateHousehold } = useStore();
   const account = useAccount();
+  const wide = useWide();
   const [restoreError, setRestoreError] = useState('');
   const { settings } = state;
   const [id, setId] = useState<StepId>('welcome');
@@ -70,7 +72,8 @@ export function Onboarding() {
 
   if (id === 'welcome') {
     return (
-      <SafeAreaView style={[styles.wrap, { backgroundColor: colors.strong }]}>
+      <SafeAreaView style={[styles.wrap, { backgroundColor: colors.strong }, wide && styles.wideWrap]}>
+        <View style={wide ? styles.wideCol : { flex: 1 }}>
         <StatusBar style="light" />
         <WelcomeSlides />
         <View style={styles.footer}>
@@ -117,13 +120,14 @@ export function Onboarding() {
           </Pressable>
           {restoreError ? <Text style={{ color: colors.coralBright, textAlign: 'center' }}>{restoreError}</Text> : null}
         </View>
+        </View>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.wrap}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <SafeAreaView style={[styles.wrap, wide && styles.wideWrap]}>
+      <KeyboardAvoidingView style={wide ? styles.wideCol : { flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.top}>
           <Pressable onPress={back} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back">
             <Ionicons name="arrow-back" size={24} color={colors.ink} />
@@ -298,6 +302,9 @@ const styles = StyleSheet.create({
   choiceText: { flex: 1, fontSize: 16, fontWeight: '700', color: colors.ink },
   skip: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: space.lg },
   joinBanner: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.lg, backgroundColor: 'rgba(255,255,255,0.12)', marginBottom: space.sm },
+  // Desktop: a centered column, the page around it in the same color.
+  wideWrap: { alignItems: 'center' },
+  wideCol: { flex: 1, width: '100%', maxWidth: 480 },
   secondary: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: space.md },
   footer: { paddingHorizontal: space.lg, paddingBottom: space.md, paddingTop: space.sm },
 });

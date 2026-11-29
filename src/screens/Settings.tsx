@@ -7,6 +7,7 @@ import { Button, Card, Confirm, Label, Row, SheetHeader } from '../components/ui
 import { APP_NAME, APP_VERSION, PRIVACY_URL, SUPPORT_EMAIL, SUPPORT_URL } from '../config';
 import { describePay, FEATURE_LIST, featuresOf, fmt, monthlyCost, shortDate, toCsv } from '../lib/budget';
 import { parseBackup, pickBackup, shareBackup } from '../lib/backup';
+import { usePage } from '../lib/layout';
 import { useStore } from '../store';
 import { colors, space, type } from '../theme';
 
@@ -14,6 +15,7 @@ type Sheet = null | 'privacy';
 
 export function Settings() {
   const { state, reset, restore } = useStore();
+  const page = usePage();
   const account = useAccount();
   const { settings } = state;
   const [sheet, setSheet] = useState<Sheet>(null);
@@ -50,7 +52,7 @@ export function Settings() {
 
   return (
     <>
-      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.body, page]} showsVerticalScrollIndicator={false}>
         <Text style={type.title}>Settings</Text>
 
         <View style={{ gap: space.sm }}>

@@ -19,6 +19,7 @@ import {
   taxSummary,
 } from '../lib/business';
 import { haptic } from '../lib/haptics';
+import { usePage } from '../lib/layout';
 import { useStore } from '../store';
 import { colors, radius, space, type } from '../theme';
 
@@ -56,11 +57,12 @@ function Setup({
   onCancel?: () => void;
 }) {
   const { state } = useStore();
+  const page = usePage();
   const [name, setName] = useState(initial?.name ?? '');
   const [offer, setOffer] = useState(initial?.offer ?? '');
   const [price, setPrice] = useState(centsToInput(initial?.priceCents ?? 0));
   return (
-    <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={[styles.body, page]} keyboardShouldPersistTaps="handled">
       <View>
         <Text style={type.sub}>Business mode</Text>
         <Text style={type.title}>{initial ? 'Edit your business' : 'Make money, not just save it'}</Text>
@@ -106,6 +108,7 @@ function Setup({
 
 function Pipeline({ business: b, onEdit }: { business: BusinessT; onEdit: () => void }) {
   const { state, updateBusiness } = useStore();
+  const page = usePage();
   const currency = state.settings.currency;
   const money = (c: number) => fmt(c, currency, { trim: true });
   const [period, setPeriod] = useState<'30' | 'all'>('30');
@@ -134,7 +137,7 @@ function Pipeline({ business: b, onEdit }: { business: BusinessT; onEdit: () => 
         : `You made ${money(m.revenue)} and kept ${money(m.profit)}.`);
 
   return (
-    <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+    <ScrollView contentContainerStyle={[styles.body, page]} showsVerticalScrollIndicator={false}>
       <View style={styles.head}>
         <View style={{ flex: 1 }}>
           <Text style={type.sub}>Business mode</Text>

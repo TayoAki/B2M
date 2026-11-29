@@ -1,6 +1,7 @@
 import { router, useNavigation } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { BackHandler, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useWide } from '../lib/layout';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, space } from '../theme';
 import { Confirm, SheetHeader } from './ui';
@@ -73,7 +74,7 @@ export function RouteSheet({
   dirty?: boolean;
 }) {
   const { requestClose, guard } = useDiscardGuard(dirty);
-  return (
+  const sheet = (
     <SafeAreaView style={styles.wrap} edges={['top', 'bottom']}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <SheetHeader title={title} onClose={requestClose} right={right} />
@@ -90,10 +91,26 @@ export function RouteSheet({
       {guard}
     </SafeAreaView>
   );
+  return <DesktopPanel onClose={requestClose}>{sheet}</DesktopPanel>;
+}
+
+/** On desktop, a sheet sits in a centered panel; a click outside closes it. On phones it is the sheet as is. */
+export function DesktopPanel({ children, onClose = closeRoute }: { children: React.ReactNode; onClose?: () => void }) {
+  const wide = useWide();
+  const windowHeight = useWindowDimensions().height;
+  if (!wide) return <>{children}</>;
+  return (
+    <View style={styles.backdrop}>
+      <Pressable accessibilityLabel="Close" style={StyleSheet.absoluteFill} onPress={onClose} />
+      <View style={[styles.panel, { height: Math.min(860, windowHeight - 64) }]}>{children}</View>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: colors.bg },
+  backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.chip, padding: 32 },
+  panel: { flexShrink: 0, width: '100%', maxWidth: 560, borderRadius: 24, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, boxShadow: '0 24px 64px rgba(0,0,0,0.18)' },
   body: { padding: space.md, gap: space.lg, paddingBottom: space.xl },
   footer: { paddingHorizontal: space.md, paddingBottom: space.md, paddingTop: space.sm },
 });

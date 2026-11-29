@@ -19,6 +19,7 @@ import { StreakPill } from '../components/Streak';
 import { QuickAdds } from '../components/QuickAdds';
 import { BankNudge } from '../components/BankNudge';
 import { SetupCard } from '../components/SetupCard';
+import { useWide } from '../lib/layout';
 import { useStore } from '../store';
 import { colors, radius, space, type } from '../theme';
 
@@ -31,6 +32,7 @@ const POKES = [
 
 export function Today() {
   const { state, pulse, logNoSpend, decideRollover, updateSettings, setGoal, updateFunds } = useStore();
+  const wide = useWide();
   const { settings, bills } = state;
   const now = new Date();
   const b = computeBudget(state, now);
@@ -238,7 +240,9 @@ export function Today() {
   const suggestions = all.filter((x): x is Suggestion => !!x && !((snoozed[x.key] ?? 0) > now.getTime()));
 
   return (
-    <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+    <ScrollView contentContainerStyle={[styles.body, wide && styles.bodyWide]} showsVerticalScrollIndicator={false}>
+      {/* Desktop: the number on the left, everything else on the right. On a phone the two stack. */}
+      <View style={[styles.col, wide && styles.colLeft]}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
         <View>
           <Text style={type.sub}>{longDate(now)}</Text>
@@ -334,6 +338,8 @@ export function Today() {
         </View>
       </FadeInUp>
 
+      </View>
+      <View style={[styles.col, wide && styles.colRight]}>
       {askLogged ? (
         <Card testID="roll-ask" style={{ gap: space.sm }}>
           <Text style={[type.body, { fontWeight: '800' }]}>Did you log everything last paycheck?</Text>
@@ -512,6 +518,7 @@ export function Today() {
       <Text style={styles.cycle}>
         This paycheck runs {shortDate(b.start)} to {shortDate(new Date(b.end.getTime() - 86400000))} · next payday {shortDate(b.end)}
       </Text>
+      </View>
     </ScrollView>
   );
 }
@@ -621,6 +628,10 @@ const styles = StyleSheet.create({
   quickLink: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card },
   quickLinkText: { color: colors.ink, fontWeight: '700', fontSize: 14 },
   body: { padding: space.md, gap: space.lg, paddingBottom: 120 },
+  bodyWide: { flexDirection: 'row', alignItems: 'flex-start', gap: 32, padding: 32, paddingBottom: 64, width: '100%', maxWidth: 1180, alignSelf: 'center' },
+  col: { gap: space.lg },
+  colLeft: { flex: 5, minWidth: 0, position: 'sticky' as 'relative', top: 0 },
+  colRight: { flex: 6, minWidth: 0 },
   hero: {
     backgroundColor: colors.strong,
     borderRadius: radius.lg + 6,

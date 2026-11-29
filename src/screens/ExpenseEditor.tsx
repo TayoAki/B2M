@@ -7,7 +7,7 @@ import { applyKey, Keypad } from '../components/Keypad';
 import { NATIVE, useAnimatedValue } from '../components/motion';
 import { Button, Confirm, SheetHeader, tap } from '../components/ui';
 import { CalendarPicker } from '../components/CalendarPicker';
-import { useDiscardGuard } from '../components/RouteSheet';
+import { DesktopPanel, useDiscardGuard } from '../components/RouteSheet';
 import { QuickAdds } from '../components/QuickAdds';
 import { tripOn, tripSummary } from '../lib/trips';
 import { addEvent } from '../lib/household';
@@ -30,7 +30,13 @@ const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
 export function ExpenseEditor() {
   // Links and Shortcuts can fill the sheet: leftover://expense?amount=12&category=food&note=Lunch
-  const { id, shared: sharedParam, amount: amountParam, category: categoryParam, note: noteParam } = useLocalSearchParams<{
+  const {
+    id,
+    shared: sharedParam,
+    amount: amountParam,
+    category: categoryParam,
+    note: noteParam,
+  } = useLocalSearchParams<{
     id?: string;
     shared?: string;
     amount?: string;
@@ -88,9 +94,7 @@ export function ExpenseEditor() {
   const fund = !isShared ? (openFunds.find((f) => f.id === chosenFundId) ?? state.funds.find((f) => f.id === chosenFundId) ?? null) : null;
   const fundLeft = fund ? fundBalance(state, fund).balance + (editing?.fundId === fund.id ? editing.amountCents : 0) - cents : 0;
   // Editing an existing expense starts from its saved values; a new one starts empty.
-  const dirty = editing
-    ? cents !== editing.amountCents || category !== editing.category || note.trim() !== editing.note
-    : cents > 0 || note.trim().length > 0;
+  const dirty = editing ? cents !== editing.amountCents || category !== editing.category || note.trim() !== editing.note : cents > 0 || note.trim().length > 0;
   const { requestClose, guard } = useDiscardGuard(dirty);
   const preview = useMemo(() => {
     const b = computeBudget(state);
@@ -107,12 +111,7 @@ export function ExpenseEditor() {
 
   const save = () => {
     if (cents <= 0) return;
-    const ts =
-      daysAgo === 0
-        ? editing && diffDays(new Date(editing.ts), new Date()) === 0
-          ? editing.ts
-          : new Date().getTime()
-        : addDays(startOfDay(new Date()), -daysAgo).getTime() + 12 * 3600000;
+    const ts = daysAgo === 0 ? (editing && diffDays(new Date(editing.ts), new Date()) === 0 ? editing.ts : new Date().getTime()) : addDays(startOfDay(new Date()), -daysAgo).getTime() + 12 * 3600000;
     if (saveQuick && !editing) {
       const label = note.trim() || categoryById(category).label;
       updateSettings({ quickAdds: [...(state.settings.quickAdds ?? []), { id: uid(), label, amountCents: cents, category, note: note.trim() }].slice(-8) });
@@ -122,9 +121,7 @@ export function ExpenseEditor() {
     if (isShared && state.household) {
       const h = state.household;
       updateHousehold((x) =>
-        x
-          ? addEvent(x, { k: 'expense', id: uid(), amountCents: cents, category, note: note.trim(), ts, paidBy: paidByMe ? h.me : (household!.partnerId ?? h.me), split: 50 } as never)
-          : x,
+        x ? addEvent(x, { k: 'expense', id: uid(), amountCents: cents, category, note: note.trim(), ts, paidBy: paidByMe ? h.me : (household!.partnerId ?? h.me), split: 50 } as never) : x,
       );
       haptic.success();
       close();
@@ -144,10 +141,10 @@ export function ExpenseEditor() {
   };
 
   const dayOptions = daysAgo > 1 ? [0, 1, daysAgo] : [0, 1, -1];
-  const dayName = (n: number) =>
-    n === 0 ? 'Today' : n === 1 ? 'Yesterday' : n === -1 ? 'Earlier' : shortDate(addDays(startOfDay(new Date()), -n));
+  const dayName = (n: number) => (n === 0 ? 'Today' : n === 1 ? 'Yesterday' : n === -1 ? 'Earlier' : shortDate(addDays(startOfDay(new Date()), -n)));
 
   return (
+    <DesktopPanel onClose={requestClose}>
       <SafeAreaView style={styles.wrap} edges={['bottom', 'top']}>
         <SheetHeader
           title={editing ? 'Edit expense' : 'Add expense'}
@@ -222,9 +219,7 @@ export function ExpenseEditor() {
                 style={[styles.tripChip, { marginTop: 0 }, shared && styles.tripChipOn]}
               >
                 <Ionicons name="people" size={14} color={shared ? colors.onLime : colors.sub} />
-                <Text style={[styles.tripText, shared && { color: colors.onLime }]}>
-                  {shared ? `Shared with ${household.partnerName ?? 'your partner'}` : 'Shared?'}
-                </Text>
+                <Text style={[styles.tripText, shared && { color: colors.onLime }]}>{shared ? `Shared with ${household.partnerName ?? 'your partner'}` : 'Shared?'}</Text>
               </Pressable>
               {shared && household.partnerId ? (
                 <Pressable
@@ -293,9 +288,7 @@ export function ExpenseEditor() {
               style={[styles.tripChip, forTrip && styles.tripChipOn]}
             >
               <Ionicons name="airplane" size={14} color={forTrip ? colors.onLime : colors.sub} />
-              <Text style={[styles.tripText, forTrip && { color: colors.onLime }]}>
-                {forTrip ? `From your ${trip.name} budget` : `Not for ${trip.name}`}
-              </Text>
+              <Text style={[styles.tripText, forTrip && { color: colors.onLime }]}>{forTrip ? `From your ${trip.name} budget` : `Not for ${trip.name}`}</Text>
             </Pressable>
           ) : null}
           {!editing ? (
@@ -339,12 +332,7 @@ export function ExpenseEditor() {
         </View>
 
         <View>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.cats}
-            keyboardShouldPersistTaps="handled"
-          >
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.cats} keyboardShouldPersistTaps="handled">
             {[...cats.filter((c) => c.id === first), ...cats.filter((c) => c.id !== first)].map((c) => {
               const on = c.id === category;
               return (
@@ -410,13 +398,7 @@ export function ExpenseEditor() {
                 }}
               />
             ) : null}
-            <Button
-              testID="save-expense"
-              title={editing ? 'Save changes' : 'Add expense'}
-              disabled={cents <= 0}
-              onPress={trySave}
-              style={{ flex: 1 }}
-            />
+            <Button testID="save-expense" title={editing ? 'Save changes' : 'Add expense'} disabled={cents <= 0} onPress={trySave} style={{ flex: 1 }} />
           </View>
           <Text style={[styles.preview, (fund ? fundLeft : trip && forTrip ? tripLeft : preview) < 0 && { color: colors.coral }]}>
             {fund
@@ -424,29 +406,30 @@ export function ExpenseEditor() {
                 ? `Leaves ${fmt(fundLeft, currency)} in ${fund.name}`
                 : `${fmt(-fundLeft, currency)} more than ${fund.name} holds, from your paycheck`
               : isShared
-              ? `Your half, ${fmt(Math.round(cents / 2), currency)}, counts toward today`
-              : trip && forTrip
-              ? tripLeft >= 0
-                ? `Leaves ${fmt(tripLeft, currency)} of your ${trip.name} budget`
-                : `${fmt(-tripLeft, currency)} over the trip budget, from your paycheck`
-              : preview >= 0
-                ? `Leaves ${fmt(preview, currency)} for today`
-                : `${fmt(-preview, currency)} over today's number`}
+                ? `Your half, ${fmt(Math.round(cents / 2), currency)}, counts toward today`
+                : trip && forTrip
+                  ? tripLeft >= 0
+                    ? `Leaves ${fmt(tripLeft, currency)} of your ${trip.name} budget`
+                    : `${fmt(-tripLeft, currency)} over the trip budget, from your paycheck`
+                  : preview >= 0
+                    ? `Leaves ${fmt(preview, currency)} for today`
+                    : `${fmt(-preview, currency)} over today's number`}
           </Text>
         </View>
-      <Confirm
-        visible={confirmBig}
-        title={`Add ${fmt(cents, currency)}?`}
-        message="That is a lot more than you usually spend in a day. Check for an extra zero before adding it."
-        confirmLabel="Add it"
-        onCancel={() => setConfirmBig(false)}
-        onConfirm={() => {
-          setConfirmBig(false);
-          save();
-        }}
-      />
-      {guard}
+        <Confirm
+          visible={confirmBig}
+          title={`Add ${fmt(cents, currency)}?`}
+          message="That is a lot more than you usually spend in a day. Check for an extra zero before adding it."
+          confirmLabel="Add it"
+          onCancel={() => setConfirmBig(false)}
+          onConfirm={() => {
+            setConfirmBig(false);
+            save();
+          }}
+        />
+        {guard}
       </SafeAreaView>
+    </DesktopPanel>
   );
 }
 

@@ -11,7 +11,10 @@ import { Money } from './ui';
  * to page through them. The pictures are built from the app's own pieces with example numbers.
  */
 export function WelcomeSlides() {
-  const { width } = useWindowDimensions();
+  // Each slide is as wide as the space it has (the whole phone, or the column on a desktop).
+  const screen = useWindowDimensions().width;
+  const [measured, setMeasured] = useState(0);
+  const width = measured || screen;
   const [page, setPage] = useState(0);
   const onEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => setPage(Math.round(e.nativeEvent.contentOffset.x / Math.max(1, width)));
 
@@ -92,7 +95,7 @@ export function WelcomeSlides() {
   ];
 
   return (
-    <View testID="welcome-slides" style={{ flex: 1 }}>
+    <View testID="welcome-slides" style={{ flex: 1 }} onLayout={(e) => setMeasured(Math.round(e.nativeEvent.layout.width))}>
       <ScrollView
         horizontal
         pagingEnabled
