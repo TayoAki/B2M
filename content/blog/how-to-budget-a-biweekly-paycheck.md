@@ -22,7 +22,7 @@ Take out $40 for savings, and you have $620 to spend over 14 days:
 
 $620 ÷ 14 = $44.29 a day
 
-That's for groceries, gas, eating out and everything else that isn't a bill. Twice a year you'll get a third check, and since your bills are already covered, that whole $1,600 is free to plan.
+That's for groceries, gas, eating out and everything else that isn't a bill. Twice a year you'll get a third check, and since your bills are already covered, that whole $1,600 is free to plan. To see this fixed start to finish for one person, read our [paycheck teardown of $1,600 every two weeks](/blog/paycheck-teardown-biweekly-1600).
 
 ## Step 1: Map your next few paydays
 

@@ -91,12 +91,27 @@ Put each on its own line:
 
 | Pillar | Guide | Posts |
 |---|---|---|
-| paycheck | `how-to-budget-by-paycheck` | `how-to-budget-a-biweekly-paycheck`, `budgeting-when-paid-twice-a-month`, `three-paycheck-months`, `which-bills-from-which-paycheck`, `how-much-should-i-spend-a-day`, `paycheck-to-paycheck-way-out`, `daily-budget-vs-monthly-budget` |
+| paycheck | `how-to-budget-by-paycheck` | `paycheck-teardown-biweekly-1600`, `how-to-budget-a-biweekly-paycheck`, `budgeting-when-paid-twice-a-month`, `three-paycheck-months`, `which-bills-from-which-paycheck`, `how-much-should-i-spend-a-day`, `paycheck-to-paycheck-way-out`, `daily-budget-vs-monthly-budget` |
 | saving | `pay-yourself-first` | `sinking-funds-explained`, `save-for-christmas-from-every-paycheck`, `first-1000-emergency-fund`, `55-20-15-10-budget-split`, `saving-for-once-a-year-bills` |
 | irregular | `budget-when-your-pay-changes` | `budgeting-with-tips-and-commission`, `gig-work-taxes-what-to-set-aside`, `build-an-income-buffer`, `keep-side-business-money-separate` |
-| debt | `pay-off-debt-without-breaking-your-budget` | `cancel-forgotten-subscriptions`, `credit-card-interest-in-dollars`, `when-a-bill-is-bigger-than-usual` |
+| debt | `pay-off-debt-without-breaking-your-budget` | `cancel-forgotten-subscriptions`, `credit-card-interest-in-dollars`, `when-a-bill-is-bigger-than-usual`, `credit-card-rewards-carrying-a-balance`, `use-your-rewards-dont-hoard-them` |
 | together | `budgeting-as-a-couple` | `split-rent-fairly-different-incomes`, `talk-about-money-without-fighting`, `shared-goals-trips-and-moving-in` |
 
 **Other pages:**
 - `editorial-policy`
 - `/tools`, which lists all calculators
+
+## The paycheck teardown format
+
+A worked case study of one paycheck, start to finish. It's the Leftover version of "do the legwork, then post what you found". See [content-system.md](content-system.md).
+
+- **Kind:** `post`, with the title "Paycheck teardown: …".
+- **The person:** label it clearly as either a real reader, shared with permission and with details changed, or an example built for the post. Never present a made-up person as real.
+- **Sections:**
+  1. The paycheck
+  2. Where it goes now, as a table
+  3. What's leaking
+  4. The fix, with 3 changes
+  5. Before and after: the daily number
+  6. What you can copy
+  7. FAQ

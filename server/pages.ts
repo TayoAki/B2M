@@ -9,7 +9,7 @@ import { verifyOAuthQueryParams } from '@better-auth/oauth-provider';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
-function shell(title: string, body: string, script = '', wide = false) {
+export function shell(title: string, body: string, script = '', wide = false) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)} · Leftover</title><meta name="color-scheme" content="light dark"><meta name="robots" content="noindex">
 <style>
@@ -194,7 +194,7 @@ export function adminBlogList(posts: DbPost[], lastRun: { day: string; note: str
 table{border-collapse:collapse;width:100%;font-size:15px}td,th{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:12px;color:var(--sub);text-transform:uppercase}
 .scroll{overflow-x:auto;border:1px solid var(--line);border-radius:16px;margin-bottom:20px}h2{font-size:17px;margin:24px 0 8px}</style>
 <div class="top"><div><h1 style="margin:0">Blog drafts</h1><p class="small" style="margin:4px 0 0">Trending drafts are written by AI from the day's headlines. Read each one, check every fact against its sources, then publish or reject.</p></div>
-<div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="/admin" style="background:transparent;color:var(--ink);border:1.5px solid var(--line)">Dashboard</a><a class="btn" href="/blog" target="_blank" rel="noopener">View blog</a></div></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="/admin" style="background:transparent;color:var(--ink);border:1.5px solid var(--line)">Dashboard</a><a class="btn" href="/admin/stories">Reader paychecks</a><a class="btn" href="/blog" target="_blank" rel="noopener">View blog</a></div></div>
 <p class="small" style="margin-top:14px">${ready ? `Runs every morning.${lastRun ? ` Last run ${esc(lastRun.day)}: ${esc(lastRun.note)}.` : ' Not run yet.'}` : 'The daily run is off: OPENROUTER_API_KEY is not set.'}</p>
 ${ready ? `<button id="run" type="button" style="width:auto;padding:0 18px">Find trending topics now</button><p class="err" id="err"></p>` : ''}
 <h2>Waiting for review (${drafts.length})</h2>

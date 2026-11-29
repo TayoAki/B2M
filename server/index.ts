@@ -15,10 +15,11 @@ import { DEV_INBOX, devMail, emailReady, inbox } from './email';
 import * as Subs from './subscribers';
 import { mcpHandler } from './mcp';
 import * as Bank from './plaid';
-import { adminBlogEdit, adminBlogList, adminDashboard, adminDeniedPage, adminEnrollPage, adminMfaPage, consentPage, linkPage, resumeUrl, signInPage } from './pages';
+import { shell as adminShell, adminBlogEdit, adminBlogList, adminDashboard, adminDeniedPage, adminEnrollPage, adminMfaPage, consentPage, linkPage, resumeUrl, signInPage } from './pages';
 import * as Admin from './admin';
 import * as Blog from './blog';
 import * as Tools from './tools';
+import * as Teardowns from './teardowns';
 import { runTrends, scheduleTrends, trendsReady } from './trends';
 
 const ROOT = path.join(__dirname, '..');
@@ -671,6 +672,24 @@ async function route(req: Req, res: Res) {
   if (p === '/api/dev/inbox' && DEV_INBOX) return send(res, 200, { inbox, mail: devMail }, cors(req));
   // One-click unsubscribe from mail apps (List-Unsubscribe-Post).
   if (p === '/api/unsubscribe' && req.method === 'POST') return send(res, 200, { ok: await Subs.unsubscribe(url.searchParams.get('t') || '') });
+  if (p === '/api/story' && req.method === 'POST') {
+    if (limited(req, 'story', 4)) return send(res, 429, { error: 'Too many tries. Wait a minute.' });
+    const origin = String(req.headers.origin || '');
+    if (origin && origin !== BASE && !(process.env.TRUSTED_ORIGINS || '').split(',').includes(origin)) return send(res, 403, { error: 'bad origin' });
+    const b = await readBody(req, 12000);
+    const r = await Teardowns.saveStory(b).catch(() => ({ error: 'Could not send right now. Try again later.' }));
+    if ('ok' in r && b.course === true && typeof b.email === 'string') await Subs.subscribe(b.email, 'teardown', '/share-your-paycheck').catch(() => {});
+    return send(res, 'error' in r ? 400 : 200, r);
+  }
+  const storyApi = p.match(/^\/api\/admin\/story\/(\d+)$/);
+  if (storyApi && req.method === 'POST') {
+    const origin = String(req.headers.origin || '');
+    if (origin && origin !== BASE) return send(res, 403, { error: 'bad origin' });
+    const sess = await sessionOf(fromNodeHeaders(req.headers));
+    if (!pool || !sess || !Admin.isAdmin(sess.user.email) || !(await Admin.adminOk(sess.sessionId))) return send(res, 403, { error: 'Sign in to the admin again.' });
+    const r = await Teardowns.draftTeardown(Number(storyApi[1]));
+    return send(res, 'error' in r ? 400 : 200, r);
+  }
   if (p === '/api/subscribe' && req.method === 'POST') {
     if (limited(req, 'subscribe', 6)) return send(res, 429, { error: 'Too many tries. Wait a minute.' });
     const origin = String(req.headers.origin || '');
@@ -697,6 +716,12 @@ async function route(req: Req, res: Res) {
   if (p.startsWith('/api/')) return send(res, 404, { error: 'not found' });
 
   if (p === '/admin' || p === '/admin/') return adminPage(req, res);
+  if (p === '/admin/stories') {
+    const sess = await adminGate(req, res, '/admin/stories');
+    if (sess) html(res, Teardowns.storiesAdmin(await Teardowns.listStories(), (t, b, sc) => adminShell(t, b, sc, true)));
+    return;
+  }
+  if (p === '/share-your-paycheck') return blogHtml(res, Teardowns.sharePage());
   const adminBlog = p.match(/^\/admin\/blog(?:\/([a-z0-9-]+))?\/?$/);
   if (adminBlog) return adminBlogPage(req, res, adminBlog[1] ?? '');
   const bp = p.length > 1 ? p.replace(/\/$/, '') : p;
@@ -743,6 +768,7 @@ const server = http.createServer((req, res) => {
     await Admin.ensureSeenTable();
     await Blog.ensureBlogTables();
     await Subs.ensureSubscriberTable();
+    await Teardowns.ensureStoryTable();
     await Bank.ensurePlaidTables();
     await Mfa.ensureMfaTables();
     await Insights.ensureInsightsTable();
