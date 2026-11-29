@@ -16,7 +16,9 @@ import statistics
 import sys
 
 # --v2 runs the improved plan (docs/audience-plan.md, v2 changes); without it, the original plan.
-V2 = '--v2' in sys.argv
+V2 = '--v2' in sys.argv or '--web' in sys.argv
+# --web: v2, but launched on the web app first while Apple reviews the iPhone app (approval in 1-4 weeks).
+WEB = '--web' in sys.argv
 
 RUNS = 5000
 WEEKS = 12
@@ -33,6 +35,7 @@ def u(a, b):
 
 
 def run():
+    live = random.randint(7, 28) if WEB else APP_STORE_LIVE_DAY
     # Per-run rates (each run is one plausible world).
     tt_start, tt_end = u(150, 500), u(700, 2500)  # median views per video, week 1 -> week 12
     tt_sigma = u(1.0, 1.5)  # how heavy the viral tail is
@@ -74,7 +77,12 @@ def run():
         by[channel] += visits_web + visits_store
         e = visits_web * web_email
         emails += e
-        if day < APP_STORE_LIVE_DAY:
+        if WEB and day < live:
+            # Web first: every visit goes to the web app (phone visitors a little less likely to start in a browser).
+            users = (visits_web + visits_store) * web_install * 0.85 + e * email_install
+            installs_by[channel] += users
+            return users
+        if day < live:
             # Before the App Store: people join the beta waitlist instead of installing.
             waitlist += visits_web * web_install + visits_store * store_cr * 0.5 + e * 0.5
             return 0.0
@@ -126,11 +134,11 @@ def run():
             sv = 15 / u(6, 14) * 1000
             a = sv * act_rate * 0.8
             inst_today += arrive('Spark Ads', a * to_web, a * (1 - to_web), day)
-        if V2 and 28 <= day < 56:
+        if V2 and live <= day and 28 <= day < 56:
             # Apple Search Ads: $500 over weeks 5-8, $1.50-4 a tap, taps land on the App Store page.
             taps = (500 / 28) / u(1.5, 4)
             inst_today += arrive('Apple Search Ads', 0, taps * 1.6, day)  # search taps convert ~1.6x a normal page visit
-        if day == APP_STORE_LIVE_DAY and waitlist:
+        if day == live and waitlist:
             inst_today += waitlist * waitlist_convert
             installs_by['TikTok + Reels'] += waitlist * waitlist_convert * 0.6
             installs_by['Reddit'] += waitlist * waitlist_convert * 0.4
@@ -161,7 +169,7 @@ def pct(xs, p):
 
 
 random.seed(7)
-print('Plan', 'v2 (improved)' if V2 else 'v1 (original)')
+print('Plan', 'web first, then iPhone' if WEB else 'v2 (improved)' if V2 else 'v1 (original)')
 results = [run() for _ in range(RUNS)]
 keys = [k for k in results[0] if not k.startswith('_')]
 print(f"{'12 weeks, cold traffic':34} {'P10':>9} {'P50':>9} {'P90':>9}")

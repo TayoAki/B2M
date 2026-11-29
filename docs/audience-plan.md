@@ -17,7 +17,7 @@ How the blog and the app get traffic **from day one**, not after six months of w
 The [cold-traffic simulation](./audience-sim.md) showed the original plan reaching about 530 users in 12 weeks, about 10× below its targets. Reach wasn't the problem; **each hop between a video and the app lost most people.** v2 keeps the content strategy and fixes the path:
 
 1. **The calculator is the app.** The result opens straight into Leftover on the web with the numbers already in. No install, no re-typing (§5a).
-2. **In the App Store before daily posting starts.** No waitlist stage that loses half the people.
+2. **Launch on the web now, not after Apple approves.** The web app is live and has a desktop layout, so it's where people start while the iPhone app is in review (§5b). No waitlist stage that loses half the people.
 3. **Measurement is built in week 0**, not later, with rules for what to keep and what to drop (§11).
 4. **$1,000 a month of paid tests** (Spark Ads on proven posts, Apple Search Ads, 10 micro-creators), so results don't depend on one video going viral (§12).
 5. **Targets are ranges from the simulation**, with a stretch goal on top (§5).
@@ -98,9 +98,10 @@ Free calculator or blog post  ──►  the app (web: number already filled in;
 ## 5. Day one to week 12
 
 ### Week 0 (before the first daily video)
-**Gate:** the first daily video doesn't go out until these five are done:
-- the app is live in the App Store
+**Gate:** the first daily video doesn't go out until these are done (Apple's approval isn't one of them; see §5b):
+- the web app is on the real domain
 - the calculator opens into the web app
+- Umami is tracking the funnel
 - "How did you hear" works
 - every link carries its channel tag
 - the payday email works
@@ -113,7 +114,7 @@ Free calculator or blog post  ──►  the app (web: number already filled in;
   - the welcome email
   - an email tool (Resend is already connected; use a list tool such as Loops, Kit or Beehiiv for the newsletter)
 - **Offer an invite-only beta, short:** "Get Leftover early: 100 TestFlight spots", **for 2 weeks at most**, while you record a stock of 14 videos. The scarcity rule (Isenberg) still applies, but a long waitlist loses about half of its people before launch.
-- **Submit to the App Store first.** Daily posting starts the day it's approved.
+- **Submit to the App Store now**, but don't wait on it: daily posting starts on the web (§5b).
 
 ### Weeks 1–4: build the habit (expect 150–250 users and 150–250 emails; stretch: 500 users)
 
@@ -212,6 +213,38 @@ Every hop gets tested once traffic arrives. Change one hop at a time, and keep a
 
 ---
 
+## 5b. Web first while Apple reviews the iPhone app
+
+The web app at the Leftover domain does everything the iPhone app does. In the simulation, launching on the web while Apple reviews gets the same week-12 result as if the iPhone app were already approved: about 1,200 users, 81% chance of 1,000+, with about 75 users in the first 4 weeks. **Waiting for approval only costs the weeks spent waiting.**
+
+**Where desktop traffic comes from.** TikTok viewers are on phones, so lean on these first:
+
+| Channel | Why it fits the web |
+|---|---|
+| Reddit | Much of r/personalfinance and r/povertyfinance reads on desktop, at work. Already the top source in the simulation |
+| Google and the blog | People search "how much can I spend per day" at a computer |
+| Pinterest | Budget templates get saved and opened on desktop |
+| Newsletter swaps | Often read on desktop, by people who click through |
+| Product Hunt and Hacker News ("Show HN") | Desktop audiences that try web apps. One launch day each, in week 2 or 3 |
+| Communities: r/SideProject, Indie Hackers | Early users and feedback, mostly desktop |
+
+**On phones (TikTok, Reels):** the same link opens the web app in the phone's browser. "Add to Home Screen" makes it feel like an app: a web app manifest, an icon and a full-screen launch.
+
+**What the web phase needs:**
+1. **The real domain** for the web app, calculator and blog. Not the Railway URL: people trust a real domain, and the blog's Google credit builds on it from day one.
+2. **The calculator handoff** (§5a) into the web app, with email sign-in. Apple sign-in on the web needs its own setup later.
+3. **"Get it on iPhone" capture**, shown on phones: "Email me when the iPhone app is ready". The same account carries over, so nobody starts again.
+4. **Umami** web analytics, self-hosted on Railway. No cookies and no cookie banner. Funnel events by name only: `calculator_used`, `keep_number`, `email_signup`, `webapp_started`, `first_purchase`. Never amounts or bank data.
+5. **The web app manifest** for Add to Home Screen.
+
+**The day Apple approves:**
+- email everyone from "Get it on iPhone"
+- turn on the Smart App Banner and custom product pages
+- start the Apple Search Ads test
+- post a "Leftover is now on iPhone" video in each format
+
+---
+
 ## 9. What to add to the app
 
 1. **"How did you hear about Leftover?"** One tap after the first logged purchase, with these choices:
@@ -234,7 +267,7 @@ Every hop gets tested once traffic arrives. Change one hop at a time, and keep a
 7. **Smart App Banner** on the blog and calculator pages, and custom product pages in App Store Connect.
 8. **Payday reminder:** a push notification the morning of payday: "Payday. Here's your new number."
 
-Items 1, 5, 6 and 7 are part of the week-0 gate.
+Items 1, 5 and 6 are part of the week-0 gate. Item 7 waits for Apple's approval.
 
 ---
 
@@ -261,6 +294,7 @@ A weekly dashboard, one row per week:
 | Measure | Why |
 |---|---|
 | **Email signups** (by source) | The main measure of audience we own |
+| **Web funnel** in Umami: visit → calculator → "Keep this number" → web app → first purchase | Shows which hop loses people (§5a) |
 | **App installs and first logged purchase**, by "how did you hear" | Which channels bring real users |
 | Calculator uses | Whether the resource works on its own |
 | Followers on the main platform | Distribution we rent |
@@ -309,7 +343,9 @@ Without Spark Ads and Search Ads, the simulation's typical result is about 1,000
 
 1. **Claim the handles.**
 2. **Pick the domain** (blog plan §13).
-3. **I build (the week-0 gate):**
+3. **I build (the week-0 gate, web first):**
+   - Umami on Railway, with the funnel events
+   - the web app manifest (Add to Home Screen) and "Get it on iPhone" capture
    - the daily spending calculator, with its handoff into the web app
    - the "Email me my number every payday" signup and the 7-day course
    - "How did you hear"
@@ -317,5 +353,5 @@ Without Spark Ads and Search Ads, the simulation's typical result is about 1,000
    - the Smart App Banner
    - the payday reminder
 4. **You record:** 7 "What's left?" videos from the calculator, using sample paychecks.
-5. **Submit build 7 to App Store review**, and open the 100-spot TestFlight beta for the 2 weeks it takes.
+5. **Submit build 7 to App Store review.** Start posting on the web the same week. Don't wait for approval.
 6. **Set up App Store Connect:** two custom product pages, plus campaign links for TikTok, Reddit and the email list.

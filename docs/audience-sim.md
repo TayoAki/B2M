@@ -5,6 +5,7 @@ A simulation of [audience-plan.md](audience-plan.md) over the first 12 weeks, st
 To run it:
 - original plan: `python3 docs/sim/audience_sim.py`
 - improved plan: `python3 docs/sim/audience_sim.py --v2`
+- web first while Apple reviews (approval in 1–4 weeks): `python3 docs/sim/audience_sim.py --web`. Typical result: 1,206 users by week 12 (range 919–1,596), 81% chance of 1,000+, about 75 in the first 4 weeks. That's almost the same as having the iPhone app live from day one.
 
 ## v2 (the improved plan): 8.5 / 10
 
