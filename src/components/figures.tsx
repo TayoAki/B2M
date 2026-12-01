@@ -36,8 +36,8 @@ export function BodyFigure({ height = 260, highlight }: { height?: number; highl
   );
   return (
     <Svg width={height / 2} height={height} viewBox="0 0 200 400">
-      <Ellipse {...HEAD} fill="#E9E2D4" stroke="#CFC6B4" strokeWidth={1.5} />
-      <Path d={FRONT_BODY} fill="#E9E2D4" stroke="#CFC6B4" strokeWidth={1.5} />
+      <Ellipse {...HEAD} fill="rgba(201,169,106,0.14)" stroke="#C9A96A" strokeWidth={1.5} />
+      <Path d={FRONT_BODY} fill="rgba(201,169,106,0.14)" stroke="#C9A96A" strokeWidth={1.5} />
       {tape('neck', 'M91 60q9 4 18 0')}
       {tape('shoulders', 'M62 76h76')}
       {tape('chest', 'M65 112q35 9 70 0')}

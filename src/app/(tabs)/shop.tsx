@@ -120,7 +120,7 @@ function Chip({ label, on, onPress, gold }: { label: string; on: boolean; onPres
       accessibilityState={{ selected: on }}
       onPress={onPress}
       style={[s.chip, on && (gold ? s.chipGold : s.chipOn)]}>
-      <Text style={[s.chipText, on && !gold && { color: c.paper }]}>{label}</Text>
+      <Text style={[s.chipText, on && !gold && { color: c.night }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -142,7 +142,7 @@ function Card({ item, jacket }: { item: Item; jacket: number | null }) {
           </View>
         ) : !item.available ? (
           <View style={[s.badge, { backgroundColor: 'rgba(11,11,12,0.7)' }]}>
-            <Text style={[s.badgeText, { color: c.paper }]}>Sold out</Text>
+            <Text style={[s.badgeText, { color: c.night }]}>Sold out</Text>
           </View>
         ) : null}
       </View>
@@ -159,7 +159,7 @@ const s = StyleSheet.create({
   list: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.xl, gap: space.md, width: '100%', maxWidth: 760, alignSelf: 'center' },
   chips: { marginTop: space.md, marginBottom: space.md, marginRight: -space.lg },
   chip: { minHeight: 38, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: c.line, backgroundColor: c.card, justifyContent: 'center' },
-  chipOn: { backgroundColor: c.ink, borderColor: c.ink },
+  chipOn: { backgroundColor: c.gold, borderColor: c.gold },
   chipGold: { backgroundColor: c.gold, borderColor: c.gold },
   chipText: { fontSize: 14, fontWeight: '600', color: c.ink },
   card: { flex: 1, maxWidth: '50%' },

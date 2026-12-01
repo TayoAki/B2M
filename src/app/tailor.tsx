@@ -240,7 +240,7 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 2,
   },
-  boxOn: { backgroundColor: c.ink },
-  tick: { color: c.paper, fontSize: 15, fontWeight: '700', lineHeight: 18 },
+  boxOn: { backgroundColor: c.gold },
+  tick: { color: c.night, fontSize: 15, fontWeight: '700', lineHeight: 18 },
   checkLabel: { flex: 1, fontSize: 15, lineHeight: 21, color: c.ink },
 });

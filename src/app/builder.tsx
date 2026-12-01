@@ -363,7 +363,7 @@ export default function Builder() {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: space.lg }} style={{ marginHorizontal: -space.lg, paddingLeft: space.lg }}>
               {KINDS.filter((k) => fabrics.some((f) => f.kind === k)).map((k) => (
                 <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: k === kind }} onPress={() => setKind(k)} style={[s.kind, k === kind && s.kindOn]}>
-                  <Text style={[s.kindText, k === kind && { color: c.paper }]}>{KIND_LABEL[k]}</Text>
+                  <Text style={[s.kindText, k === kind && { color: c.night }]}>{KIND_LABEL[k]}</Text>
                 </Pressable>
               ))}
             </ScrollView>
@@ -475,7 +475,7 @@ export default function Builder() {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: space.lg }} style={{ marginHorizontal: -space.lg, paddingLeft: space.lg, marginTop: space.md }}>
               {BUTTON_KINDS.map(([k, name]) => (
                 <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: k === buttonKind }} onPress={() => setButtonKind(k)} style={[s.kind, k === buttonKind && s.kindOn]}>
-                  <Text style={[s.kindText, k === buttonKind && { color: c.paper }]}>{name}</Text>
+                  <Text style={[s.kindText, k === buttonKind && { color: c.night }]}>{name}</Text>
                 </Pressable>
               ))}
             </ScrollView>
@@ -586,11 +586,11 @@ const s = StyleSheet.create({
   more: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 48, paddingHorizontal: 14, borderRadius: radius.sm, borderWidth: 1, borderColor: c.line, backgroundColor: c.card },
   moreText: { fontSize: 15, fontWeight: '700', color: c.ink },
   underPhoto: { position: 'absolute', left: 0, right: 0, bottom: 30, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, flexWrap: 'wrap', paddingHorizontal: space.md },
-  pricePill: { minHeight: 32, paddingHorizontal: 12, borderRadius: 999, backgroundColor: c.ink, justifyContent: 'center', marginTop: 6 },
-  pricePillText: { color: c.paper, fontSize: 13, fontWeight: '700' },
+  pricePill: { minHeight: 32, paddingHorizontal: 12, borderRadius: 999, backgroundColor: c.gold, justifyContent: 'center', marginTop: 6 },
+  pricePillText: { color: c.night, fontSize: 13, fontWeight: '700' },
   fabricExtra: { fontSize: 11, color: c.chalk, fontWeight: '700' },
   photoNote: { fontSize: 11, lineHeight: 15, marginTop: 6, paddingHorizontal: space.lg, textAlign: 'center' },
-  photoBox: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#E3DCCD', borderRadius: 8, padding: space.md },
+  photoBox: { alignItems: 'center', justifyContent: 'center', backgroundColor: c.stage, borderRadius: 8, padding: space.md },
   photoStatus: { position: 'absolute', left: 0, right: 0, top: 8, alignItems: 'center' },
   photoChip: {
     flexDirection: 'row',
@@ -610,7 +610,7 @@ const s = StyleSheet.create({
   optLabel: { marginBottom: 6, fontWeight: '600', color: c.body },
   swatches: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12 },
   kind: { minHeight: 36, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: c.line, backgroundColor: c.card, justifyContent: 'center' },
-  kindOn: { backgroundColor: c.ink, borderColor: c.ink },
+  kindOn: { backgroundColor: c.gold, borderColor: c.gold },
   kindText: { fontSize: 14, fontWeight: '600', color: c.ink },
   fabricGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: space.md },
   fabric: { width: '31%' },

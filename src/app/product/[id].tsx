@@ -152,7 +152,7 @@ export default function Product() {
                       accessibilityLabel={`${v.name}${yours ? ', your size' : ''}${v.available ? '' : ', sold out'}`}
                       onPress={() => (setPicked(v.id), setError(null))}
                       style={[s.size, on && s.sizeOn, !v.available && s.sizeOut]}>
-                      <Text style={[s.sizeText, on && { color: c.paper }, !v.available && { textDecorationLine: 'line-through' }]}>{v.name}</Text>
+                      <Text style={[s.sizeText, on && { color: c.night }, !v.available && { textDecorationLine: 'line-through' }]}>{v.name}</Text>
                       {yours ? <Text style={[s.yours, on && { color: c.gold }]}>Your size</Text> : null}
                     </Pressable>
                   );
@@ -253,7 +253,7 @@ const s = StyleSheet.create({
   section: { marginTop: space.lg, marginBottom: space.sm },
   sizes: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   size: { minHeight: 44, minWidth: 64, paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.sm, borderWidth: 1, borderColor: c.line, backgroundColor: c.card, alignItems: 'center', justifyContent: 'center' },
-  sizeOn: { backgroundColor: c.ink, borderColor: c.ink },
+  sizeOn: { backgroundColor: c.gold, borderColor: c.gold },
   sizeOut: { opacity: 0.45 },
   sizeText: { fontSize: 14, fontWeight: '600', color: c.ink },
   yours: { fontSize: 11, fontWeight: '700', color: c.chalk, marginTop: 2 },

@@ -60,9 +60,9 @@ export function Button({
       <Text
         style={[
           s.btnLabel,
-          kind === 'primary' && { color: c.ink },
+          kind === 'primary' && { color: c.night },
           kind === 'ghost' && { fontWeight: '500', color: c.body },
-          kind === 'danger' && { color: '#A32D2D' },
+          kind === 'danger' && { color: c.danger },
         ]}>
         {label}
       </Text>
@@ -94,7 +94,7 @@ export function Segmented<T extends string>({
             accessibilityState={{ selected: on }}
             onPress={() => onChange(o.value)}
             style={[s.segItem, on && s.segOn]}>
-            <Text style={[s.segLabel, on && { color: c.paper }]}>{o.label}</Text>
+            <Text style={[s.segLabel, on && { color: c.night }]}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -220,7 +220,9 @@ const s = StyleSheet.create({
   },
   seg: {
     flexDirection: 'row',
-    backgroundColor: '#ECE7DD',
+    backgroundColor: c.card,
+    borderWidth: 1,
+    borderColor: c.line,
     borderRadius: radius.pill,
     padding: 3,
   },
@@ -232,6 +234,6 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 6,
   },
-  segOn: { backgroundColor: c.ink },
+  segOn: { backgroundColor: c.gold },
   segLabel: { fontSize: 14, fontWeight: '600', color: c.body },
 });

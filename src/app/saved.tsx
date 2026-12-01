@@ -55,7 +55,7 @@ export default function Saved() {
                     </Pressable>
                     {!item.available ? (
                       <View style={[s.badge, { backgroundColor: 'rgba(11,11,12,0.7)' }]}>
-                        <Text style={[s.badgeText, { color: c.paper }]}>Sold out</Text>
+                        <Text style={[s.badgeText, { color: c.night }]}>Sold out</Text>
                       </View>
                     ) : mine ? (
                       <View style={[s.badge, { backgroundColor: c.gold }]}>

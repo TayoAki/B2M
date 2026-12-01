@@ -135,8 +135,8 @@ function FittingCard({ f, muted, children }: { f: Fitting; muted?: boolean; chil
           <Small>Deposit refunded</Small>
         ) : null}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 }}>
-          <View style={[s.pill, f.status === 'cancelled' ? { backgroundColor: c.warnBg } : f.status === 'pending' ? { backgroundColor: '#EAE6F2' } : { backgroundColor: c.goodBg }]}>
-            <Text style={[s.pillText, { color: f.status === 'cancelled' ? c.warn : f.status === 'pending' ? '#3E3A6B' : c.good }]}>
+          <View style={[s.pill, f.status === 'cancelled' ? { backgroundColor: c.warnBg } : f.status === 'pending' ? { backgroundColor: '#1F2233' } : { backgroundColor: c.goodBg }]}>
+            <Text style={[s.pillText, { color: f.status === 'cancelled' ? c.warn : f.status === 'pending' ? '#B9BEF0' : c.good }]}>
               {f.status === 'cancelled' ? 'Cancelled' : f.status === 'pending' ? 'Waiting for the store to confirm' : 'Confirmed'}
             </Text>
           </View>
@@ -153,9 +153,9 @@ const s = StyleSheet.create({
   content: { paddingHorizontal: space.lg, paddingBottom: space.xl, gap: space.sm, width: '100%', maxWidth: 560, alignSelf: 'center' },
   head: { marginTop: space.md },
   card: { flexDirection: 'row', gap: space.md, backgroundColor: c.card, borderRadius: radius.md, padding: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: c.line },
-  date: { width: 56, height: 64, borderRadius: radius.sm, backgroundColor: c.ink, alignItems: 'center', justifyContent: 'center' },
+  date: { width: 56, height: 64, borderRadius: radius.sm, backgroundColor: c.gold, alignItems: 'center', justifyContent: 'center' },
   dateDay: { color: c.gold, fontSize: 12, fontWeight: '700', textTransform: 'uppercase' },
-  dateNum: { color: c.paper, fontSize: 24, fontWeight: '700' },
+  dateNum: { color: c.night, fontSize: 24, fontWeight: '700' },
   name: { fontSize: 16, fontWeight: '700', color: c.ink },
   pill: { borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
   pillText: { fontSize: 13, fontWeight: '700' },

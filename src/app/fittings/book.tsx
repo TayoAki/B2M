@@ -280,7 +280,7 @@ export default function BookFitting() {
                         return (
                           <Pressable key={d.key} accessibilityRole="radio" accessibilityLabel={d.label} accessibilityState={{ selected: on }} onPress={() => (setDayKey(d.key), setSlot(null))} style={[s.day, on && s.dayOn]}>
                             <Text style={[s.dayWeek, on && { color: c.gold }]}>{d.weekday}</Text>
-                            <Text style={[s.dayNum, on && { color: c.paper }]}>{d.date}</Text>
+                            <Text style={[s.dayNum, on && { color: c.night }]}>{d.date}</Text>
                           </Pressable>
                         );
                       })}
@@ -290,7 +290,7 @@ export default function BookFitting() {
                         const on = sl.startAt === slot?.startAt;
                         return (
                           <Pressable key={sl.startAt} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => (setSlot(sl), setError(null))} style={[s.time, on && s.timeOn]}>
-                            <Text style={[s.timeText, on && { color: c.paper }]}>{fittingTime(sl.startAt, store.timezone).time}</Text>
+                            <Text style={[s.timeText, on && { color: c.night }]}>{fittingTime(sl.startAt, store.timezone).time}</Text>
                           </Pressable>
                         );
                       })}
@@ -363,12 +363,12 @@ const s = StyleSheet.create({
   optionOn: { borderColor: c.ink, borderWidth: 2, padding: 13 },
   optionName: { fontSize: 16, fontWeight: '600', color: c.ink, flexShrink: 1 },
   day: { width: 58, height: 70, borderRadius: radius.sm, borderWidth: 1, borderColor: c.line, backgroundColor: c.card, alignItems: 'center', justifyContent: 'center' },
-  dayOn: { backgroundColor: c.ink, borderColor: c.ink },
+  dayOn: { backgroundColor: c.gold, borderColor: c.gold },
   dayWeek: { fontSize: 12, fontWeight: '700', color: c.muted, textTransform: 'uppercase' },
   dayNum: { fontSize: 22, fontWeight: '700', color: c.ink },
   times: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: space.sm },
   time: { minWidth: 92, minHeight: 44, borderRadius: radius.pill, borderWidth: 1, borderColor: c.line, backgroundColor: c.card, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
-  timeOn: { backgroundColor: c.ink, borderColor: c.ink },
+  timeOn: { backgroundColor: c.gold, borderColor: c.gold },
   timeText: { fontSize: 15, fontWeight: '600', color: c.ink },
   input: { backgroundColor: c.card, borderRadius: radius.sm, borderWidth: 1, borderColor: c.line, paddingHorizontal: space.md, minHeight: 54, fontSize: 17, color: c.ink },
   half: { flex: 1, minWidth: 0, width: '100%' },

@@ -49,7 +49,7 @@ const s = StyleSheet.create({
   card: { backgroundColor: c.card, borderRadius: radius.md, padding: space.md, borderWidth: 1, borderColor: c.gold, marginTop: space.md },
   check: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: space.md, minHeight: 44 },
   box: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: c.ink, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
-  boxOn: { backgroundColor: c.ink },
-  tick: { color: c.paper, fontSize: 14, fontWeight: '700', lineHeight: 17 },
+  boxOn: { backgroundColor: c.gold },
+  tick: { color: c.night, fontSize: 14, fontWeight: '700', lineHeight: 17 },
   checkLabel: { flex: 1, fontSize: 15, lineHeight: 21, color: c.ink },
 });

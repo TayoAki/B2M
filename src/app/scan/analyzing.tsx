@@ -1,26 +1,21 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
-import { BodyFigure } from '../../components/figures';
+import { ActivityIndicator, Image, View } from 'react-native';
+import { ScanGlow } from '../../components/scan-glow';
 import { Body, Button, Display, Screen } from '../../components/ui';
 import { analyzeScan, clearScanSession, ISSUE_TEXT, type FrameIssue, type ScanResult } from '../../lib/scan';
 import { blendScan, estimateFromBasics } from '../../lib/estimate';
 import { goHome } from '../../lib/nav';
 import { remindRemeasure } from '../../lib/notifications';
 import { useStore } from '../../lib/store';
-import { MEASUREMENT_KEYS } from '../../lib/types';
 import { c, space } from '../../theme';
+
+const logo = require('../../../assets/nyoni-logo.png');
 
 export default function Analyzing() {
   const { profile, setMeasurements, notify } = useStore();
-  const [tick, setTick] = useState(0);
   const { issue } = useLocalSearchParams<{ issue?: FrameIssue }>();
   const [failed, setFailed] = useState<Extract<ScanResult, { ok: false }> | null>(null);
-
-  useEffect(() => {
-    const t = setInterval(() => setTick((n) => n + 1), 1100);
-    return () => clearInterval(t);
-  }, []);
 
   useEffect(() => {
     // The photos were already read on the phone; this is just the maths, a moment's work.
@@ -82,10 +77,11 @@ export default function Analyzing() {
 
   return (
     <Screen scroll={false}>
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.lg }}>
-        <BodyFigure height={280} highlight={MEASUREMENT_KEYS[tick % MEASUREMENT_KEYS.length]} />
-        <ActivityIndicator color={c.ink} />
-        <Display style={{ fontSize: 30, lineHeight: 34, textAlign: 'center' }}>Reading your measurements</Display>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md }}>
+        <Image source={logo} accessibilityLabel="Nyoni Couture" style={{ width: 120, height: 66 }} resizeMode="contain" />
+        <ScanGlow height={360} />
+        <ActivityIndicator color={c.gold} />
+        <Display style={{ fontSize: 30, lineHeight: 34, textAlign: 'center', color: c.goldLight }}>Reading your measurements</Display>
         <Body style={{ textAlign: 'center' }}>Worked out on this phone. Your photos never leave it.</Body>
       </View>
     </Screen>

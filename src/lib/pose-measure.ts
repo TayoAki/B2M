@@ -492,3 +492,55 @@ function notes(p: Posture, legsApart: boolean) {
   if (!legsApart) out.push('Feet were close together, so the inseam is estimated.');
   return out;
 }
+
+// ---------- live framing advice ----------
+
+export type Advice =
+  | 'no_person' | 'more_than_one' | 'too_dark' | 'closer' | 'back' | 'feet' | 'head'
+  | 'step_left' | 'step_right' | 'arms' | 'face' | 'turn' | 'ok';
+
+/** How much of the photo's height the body should fill: big enough to measure, with a margin. */
+export const FILL = { min: 0.62, max: 0.9 };
+
+/**
+ * What the person should do next, from a quick low-resolution preview shot. Uses body points
+ * only, so it is fast. `mirrored`: the photo is mirrored like a selfie (front camera), so
+ * the person's left is on the photo's left.
+ */
+export function frameAdvice(d: Detection, pose: 'front' | 'side', mirrored: boolean): Advice {
+  if (!d.poses.length) return 'no_person';
+  if (d.poses.length > 1 && mean(...d.poses[1].map((p) => p[2])) > 0.6) return 'more_than_one';
+  if (d.light < DARK) return 'too_dark';
+  const P = d.poses[0];
+  const x = (i: number) => P[i][0];
+  const y = (i: number) => P[i][1];
+  const feetY = Math.max(y(L_HEEL), y(R_HEEL), y(L_FOOT), y(R_FOOT));
+  const feetSeen = Math.min(P[L_ANK][2], P[R_ANK][2]) > 0.3;
+  // Top of the head: from the mask when there is one, else a little above the eyes.
+  let topY = y(NOSE) - 0.6 * Math.abs(y(NOSE) - mean(y(L_SH), y(R_SH)));
+  if (d.mask) {
+    const firstRow = d.mask.rows.findIndex((r) => r.length > 0);
+    if (firstRow >= 0) topY = firstRow / d.mask.h;
+  }
+  if (feetY > 1.0 || !feetSeen) return 'feet';
+  if (topY < 0.01 || y(NOSE) < 0) return 'head';
+  const fill = feetY - topY;
+  if (fill > FILL.max) return 'back';
+  if (fill < FILL.min) return 'closer';
+  const cx = mean(x(L_SH), x(R_SH), x(L_HIP), x(R_HIP));
+  if (cx < 0.36 || cx > 0.64) {
+    // Mirrored: someone too far to the photo's left is too far to their own left.
+    const onTheirLeft = mirrored ? cx < 0.5 : cx > 0.5;
+    return onTheirLeft ? 'step_right' : 'step_left';
+  }
+  const span = Math.abs(x(L_SH) - x(R_SH));
+  if (pose === 'front') {
+    if (span < 0.12 * fill) return 'face';
+    // Arms held out like an A: each wrist clearly outside the hip on its side.
+    const gap = (wr: number, hip: number, other: number) => Math.sign(x(hip) - x(other)) * (x(wr) - x(hip));
+    if (gap(L_WR, L_HIP, R_HIP) < 0.03 * fill || gap(R_WR, R_HIP, L_HIP) < 0.03 * fill) return 'arms';
+  } else if (span > 0.12 * fill) {
+    return 'turn';
+  }
+  return 'ok';
+}

@@ -10,9 +10,9 @@ import { c, radius, space } from '../theme';
 
 const TONE = {
   good: { bg: c.goodBg, fg: c.good },
-  info: { bg: '#EAE6F2', fg: '#3E3A6B' },
+  info: { bg: '#1F2233', fg: '#B9BEF0' },
   warn: { bg: c.warnBg, fg: c.warn },
-  muted: { bg: '#ECE7DD', fg: c.muted },
+  muted: { bg: c.card, fg: c.muted },
 };
 
 export default function Orders() {

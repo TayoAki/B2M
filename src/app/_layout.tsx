@@ -60,7 +60,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <StoreProvider>
-        <StatusBar style="dark" />
+        <StatusBar style="light" />
         <Gate />
       </StoreProvider>
     </SafeAreaProvider>

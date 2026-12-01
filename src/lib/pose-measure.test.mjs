@@ -2,7 +2,7 @@
 // geometry/test_measure.py for the server version.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkPhoto, ellipsePerimeter, measure, personHeightPx, toView, Unusable } from './pose-measure.ts';
+import { checkPhoto, ellipsePerimeter, frameAdvice, measure, personHeightPx, toView, Unusable } from './pose-measure.ts';
 
 // A 180 cm person drawn at 2 px per cm in a 500 x 420 image. Top of head at row 20.
 const PX = 2, H = 420, W = 500, TOP = 20;
@@ -130,4 +130,23 @@ test('photo checks: arms against the body, feet cut off, dark, two people, wrong
   assert.equal(issue(() => checkPhoto({ ...det(landmarks(WIDTH), person(WIDTH)), poses: [landmarks(WIDTH), landmarks(WIDTH)] }, 'front')), 'more_than_one');
   assert.equal(issue(() => checkPhoto(det(landmarks(WIDTH), person(WIDTH)), 'side')), 'not_side_on');
   assert.equal(issue(() => checkPhoto({ ...det([], null), poses: [] }, 'front')), 'no_person');
+});
+
+test('the voice coach: closer, back, left or right, arms, turn, then ok', () => {
+  // Points only (no mask), so the coach works from body points as it does on a quick preview.
+  const shot = (lm, k = 1, dx = 0) => ({ width: W, height: H, poses: [lm.map(([x, y, v]) => [0.5 + (x - 0.5) * k + dx, 0.5 + (y - 0.5) * k, v])], mask: null, light: 140 });
+  const lm = landmarks(WIDTH);
+  assert.equal(frameAdvice(shot(lm), 'front', true), 'ok');
+  assert.equal(frameAdvice(shot(lm, 0.55), 'front', true), 'closer');
+  assert.ok(['back', 'head'].includes(frameAdvice(shot(lm, 1.08), 'front', true)), 'too close: step back');
+  assert.equal(frameAdvice(shot(lm, 1.3), 'front', true), 'feet');
+  // Standing on the photo's left. Selfie (mirrored): that is their left, so step right.
+  assert.equal(frameAdvice(shot(lm, 1, -0.2), 'front', true), 'step_right');
+  assert.equal(frameAdvice(shot(lm, 1, -0.2), 'front', false), 'step_left');
+  const armsDown = lm.map((p, i) => (i === 15 || i === 16 ? [lm[i === 15 ? 23 : 24][0], p[1], p[2]] : p));
+  assert.equal(frameAdvice(shot(armsDown), 'front', true), 'arms');
+  assert.equal(frameAdvice(shot(lm), 'side', true), 'turn');
+  assert.equal(frameAdvice(shot(landmarks(DEPTH, false)), 'side', true), 'ok');
+  assert.equal(frameAdvice({ ...shot(lm), light: 10 }, 'front', true), 'too_dark');
+  assert.equal(frameAdvice({ ...shot(lm), poses: [] }, 'front', true), 'no_person');
 });

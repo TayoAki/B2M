@@ -30,7 +30,7 @@ function Toggle({ label, help, value, onChange, first }: { label: string; help: 
         <Text style={s.rowLabel}>{label}</Text>
         <Small style={{ marginTop: 2 }}>{help}</Small>
       </View>
-      <Switch accessibilityLabel={label} value={value} onValueChange={onChange} trackColor={{ true: c.gold, false: '#D9D3C7' }} thumbColor="#FFFFFF" />
+      <Switch accessibilityLabel={label} value={value} onValueChange={onChange} trackColor={{ true: c.gold, false: '#3A3A40' }} thumbColor="#FFFFFF" />
     </View>
   );
 }
