@@ -2,7 +2,6 @@ import { CameraView } from 'expo-camera';
 import * as Haptics from 'expo-haptics';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import { router } from 'expo-router';
-import * as Speech from 'expo-speech';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -12,6 +11,8 @@ import { lux } from '../../components/lux';
 import { detectOnDevice, PoseEngine } from '../../components/pose-engine';
 import { frameAdvice, type Advice } from '../../lib/pose-measure';
 import { checkOnDevice, clearScanSession, ISSUE_TEXT, scanSession } from '../../lib/scan';
+import { hush, lastLine, say, sayNext, speaking } from '../../lib/voice';
+import { ADVICE, VOICE } from '../../lib/voice-lines';
 import { useLevel } from '../../lib/level';
 import { space } from '../../theme';
 
@@ -27,38 +28,15 @@ const guide = require('../../../assets/pose-guide.webp');
 const GUIDE_RATIO = 568 / 1300;
 
 const POSE: Record<Pose, { title: string; text: string }> = {
-  front: { title: 'Photo 1 of 2: Face the camera', text: 'Feet apart, arms held out from your sides like an A.' },
-  side: { title: 'Photo 2 of 2: Turn to your right', text: 'Side-on to the camera, arms straight down.' },
+  front: { title: 'Photo 1 of 2: Face the camera', text: VOICE.poseFront },
+  side: { title: 'Photo 2 of 2: Turn to your right', text: VOICE.poseSide },
 };
 
 // What the voice says while it guides someone into place.
-const ADVICE: Record<Advice, string> = {
-  no_person: 'I can’t see you yet. Stand in the middle of the picture.',
-  more_than_one: 'I can see someone else. Make sure only you are in the picture.',
-  too_dark: 'It’s too dark. Turn on a light or face a window.',
-  closer: 'Take a step closer.',
-  back: 'Take a step back.',
-  feet: 'I can’t see your feet. Take a step back.',
-  head: 'Your head is cut off. Take a step back.',
-  step_left: 'Move a little to your left.',
-  step_right: 'Move a little to your right.',
-  arms: 'Hold your arms out from your sides, like an A.',
-  face: 'Face the phone straight on.',
-  turn: 'Turn to your right, so your side faces the phone.',
-  ok: 'Perfect. Hold still.',
-};
+
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-let lastSaid = '';
-function say(t: string, again = false) {
-  try {
-    if (t === lastSaid && !again) return;
-    lastSaid = t;
-    Speech.stop();
-    Speech.speak(t, { rate: 1.0 });
-  } catch {}
-}
 const buzz = () => {
   if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
 };
@@ -77,22 +55,25 @@ export default function Capture() {
   const [paused, setPaused] = useState(false);
   const tries = useRef(0);
   const alive = useRef(true);
+  const finished = useRef(false);
   const sensorless = level.available === false;
 
   useEffect(() => {
     clearScanSession();
-    say('Prop your phone up so it stands upright, at about hip height. The camera does the rest.');
+    // Spoken once the Prep screen's "Opening the camera" line has finished.
+    sayNext(VOICE.setup);
     return () => {
       alive.current = false;
-      Speech.stop();
+      // Let the closing "All done" finish; anything else stops with the screen.
+      if (!finished.current) hush();
     };
   }, []);
 
   // Live coaching: read a quick preview shot on the phone, say what to do, repeat until in place.
-  const beginFraming = useCallback((line: string) => {
+  const beginFraming = useCallback((line: string | string[]) => {
     setMessage(null);
     setPhase('framing');
-    say(line, true);
+    sayNext(line);
   }, []);
 
   const startCountdown = useCallback((seconds: number, line: string) => {
@@ -102,14 +83,36 @@ export default function Capture() {
     say(line);
   }, []);
 
+  // While the phone is being set up, remind every few seconds what's needed.
+  const setupHint =
+    sensorless
+      ? VOICE.tapStart
+      : !level.upright
+        ? level.tilt && level.tilt.lean > 25
+          ? VOICE.straighter
+          : VOICE.propUp
+        : VOICE.holdItThere;
+  const hintRef = useRef(setupHint);
+  useEffect(() => {
+    hintRef.current = setupHint;
+  }, [setupHint]);
+  useEffect(() => {
+    if (phase !== 'setup' || paused) return;
+    const t = setInterval(async () => {
+      if (await speaking()) return;
+      say(hintRef.current, true);
+    }, 9000);
+    return () => clearInterval(t);
+  }, [phase, paused]);
+
   // Hands-free start: as soon as the phone is propped upright and still.
   useEffect(() => {
     if (phase !== 'setup' || paused || !ready || !level.settled) return;
     const t = setTimeout(() =>
       beginFraming(
         pose === 'front'
-          ? 'Great, leave it there. Walk back until your whole body is in the picture, face the phone and hold your arms out a little. I’ll tell you when you’re in the right spot.'
-          : 'Phone is steady again. Turn to your right, arms by your sides.',
+          ? VOICE.walkBack
+          : VOICE.steadySide,
       ),
     );
     return () => clearTimeout(t);
@@ -149,8 +152,8 @@ export default function Capture() {
         const lv = levelRef.current;
         if (lv.available && !lv.upright) {
           setPhase('setup');
-          setMessage('The phone moved. Prop it back up.');
-          say('The phone moved. Prop it back up.');
+          setMessage(VOICE.phoneMoved);
+          say(VOICE.phoneMoved);
           return;
         }
         const frame = await grabFrame();
@@ -166,25 +169,28 @@ export default function Capture() {
         if (!advice) {
           // The coach can't run here: fall back to a plain countdown.
           if (++misses >= 2) {
-            return startCountdown(NEXT_DELAY, 'Stand so your whole body fits the outline. Hold still.');
+            return startCountdown(NEXT_DELAY + 1, VOICE.fallback);
           }
           continue;
         }
         if (advice === 'ok') {
           if (++inPlace >= 2) {
-            setMessage('Perfect. Hold still.');
-            return startCountdown(4, 'Perfect. Stay right there and hold still.');
+            setMessage(VOICE.perfect);
+            return startCountdown(5, VOICE.perfect);
           }
+          setMessage('That’s it. Stay there.');
+          last = advice;
         } else {
           inPlace = 0;
           setMessage(ADVICE[advice]);
-          // Say it when it changes, and remind every few seconds.
-          if (advice !== last || Date.now() - saidAt > 6000) {
+          // Say it when it changes and remind every few seconds, without cutting off a longer
+          // instruction that is still being spoken.
+          if ((advice !== last || Date.now() - saidAt > 5000) && !(await speaking())) {
             say(ADVICE[advice], true);
             saidAt = Date.now();
+            last = advice;
           }
         }
-        last = advice;
         await wait(600);
       }
     })();
@@ -207,10 +213,11 @@ export default function Capture() {
     } catch {}
     if (!alive.current) return;
     if (!small) {
-      setMessage('That photo did not save. Trying again.');
-      return startCountdown(NEXT_DELAY, 'That photo did not save. Trying again.');
+      setMessage(VOICE.didNotSave);
+      return startCountdown(NEXT_DELAY, VOICE.didNotSave);
     }
     buzz();
+    say(VOICE.gotIt, true);
     setPhase('checking');
     setMessage('Checking the photo…');
     tries.current += 1;
@@ -232,30 +239,31 @@ export default function Capture() {
         clearScanSession();
         return router.replace({ pathname: '/scan/analyzing', params: { issue: verdict.issue } });
       }
-      return beginFraming(`${why} Let’s try again.`);
+      return beginFraming([why, VOICE.again]);
     }
     scanSession[pose] = verdict.view;
     tries.current = 0;
     setMessage(null);
     if (pose === 'front') {
       setPose('side');
-      beginFraming('Got it. Now turn to your right, so your side faces the phone, with your arms down by your sides.');
+      beginFraming(VOICE.photoTwo);
     } else {
-      say('All done. Reading your measurements.');
+      finished.current = true;
+      sayNext(VOICE.done);
       router.replace('/scan/analyzing');
     }
   }, [pose, startCountdown, beginFraming]);
 
   useEffect(() => {
     if (phase !== 'countdown') return;
-    if (count <= 3 && count > 0) say(String(count));
+    if (count <= 3 && count > 0) say([VOICE.one, VOICE.two, VOICE.three][count - 1], true);
     const t = setTimeout(() => {
       // If the phone is knocked over or picked up mid-countdown, wait for it to be propped again.
       const lv = levelRef.current;
       if (lv.available && !lv.upright) {
         setPhase('setup');
-        setMessage('The phone moved. Prop it back up.');
-        say('The phone moved. Prop it back up.');
+        setMessage(VOICE.phoneMoved);
+        say(VOICE.phoneMoved);
         return;
       }
       if (count <= 1) shoot();
@@ -272,7 +280,7 @@ export default function Capture() {
         ? 'Prop your phone upright, then tap Start and step back.'
         : !level.upright
           ? level.tilt && level.tilt.lean > 25
-            ? 'Stand the phone up straighter.'
+            ? VOICE.straighter
             : 'Prop your phone upright, about hip height.'
           : 'Hold it there…'
       : phase === 'framing'
@@ -315,6 +323,13 @@ export default function Capture() {
           </Pressable>
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel="Repeat the last instruction"
+            onPress={() => say(lastLine() || (phase === 'setup' ? hintRef.current : message ?? POSE[pose].text), true)}
+            style={s.pill}>
+            <Text style={s.pillText}>🔊 Repeat</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
             accessibilityLabel="Switch camera"
             onPress={() => setFacing((f) => (f === 'front' ? 'back' : 'front'))}
             style={s.pill}>
@@ -346,7 +361,14 @@ export default function Capture() {
           <View style={s.panelRow}>
             <View style={s.timerSlot} />
             {phase === 'setup' && paused && (
-              <Pressable accessibilityRole="button" accessibilityLabel="Resume" onPress={() => setPaused(false)} style={s.start}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Resume"
+                onPress={() => {
+                  say(VOICE.resume, true);
+                  setPaused(false);
+                }}
+                style={s.start}>
                 <Text style={s.startText}>Resume</Text>
               </Pressable>
             )}
@@ -359,8 +381,8 @@ export default function Capture() {
                 onPress={() =>
                   beginFraming(
                     pose === 'front'
-                      ? 'Walk back until your whole body is in the picture, face the phone and hold your arms out a little. I’ll tell you when you’re in the right spot.'
-                      : 'Turn to your right, arms by your sides.',
+                      ? VOICE.walkBackTapped
+                      : VOICE.turnTapped,
                   )
                 }
                 style={[s.start, !ready && { opacity: 0.4 }]}>
@@ -374,7 +396,7 @@ export default function Capture() {
                 onPress={() => {
                   setPaused(true);
                   setPhase('setup');
-                  Speech.stop();
+                  say(VOICE.paused, true);
                 }}
                 style={s.pause}>
                 <Text style={s.pauseText}>Pause</Text>
@@ -390,6 +412,7 @@ export default function Capture() {
             </View>
           </View>
           <Text style={s.hint} accessibilityLiveRegion="polite">{status}</Text>
+          {phase === 'setup' ? <Text style={s.sound}>Can’t hear the voice? Turn off silent mode, turn the volume up, then tap Repeat.</Text> : null}
         </View>
       </View>
     </View>
@@ -502,6 +525,7 @@ const s = StyleSheet.create({
     textShadowOffset: { width: 0, height: 1 },
   },
   live: { color: lux.gold, fontSize: 12, fontWeight: '700' },
+  sound: { color: 'rgba(255,255,255,0.6)', fontSize: 12, textAlign: 'center' },
   timerText: { color: '#fff', fontSize: 13, fontWeight: '600' },
   level: {
     flexDirection: 'row',

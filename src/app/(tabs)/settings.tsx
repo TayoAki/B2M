@@ -2,7 +2,7 @@ import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Alert, Linking, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
-import { Button, Card, Display, Eyebrow, H2, Screen, Segmented, Small } from '../../components/ui';
+import { Button, Card, Display, Logo, H2, Screen, Segmented, Small } from '../../components/ui';
 import { config } from '../../lib/config';
 import { askPermission, cancel, cancelAll, notificationsSupported, permission, remindRemeasure } from '../../lib/notifications';
 import { deleteAccount, signOut } from '../../lib/account';
@@ -116,7 +116,7 @@ export default function Settings() {
 
   return (
     <Screen>
-      <Eyebrow>Settings</Eyebrow>
+      <Logo />
       <Display style={{ marginTop: space.sm }}>Settings</Display>
 
       <H2 style={s.head}>Units</H2>

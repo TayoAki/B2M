@@ -1,6 +1,5 @@
 import { useCameraPermissions } from 'expo-camera';
 import { router } from 'expo-router';
-import * as Speech from 'expo-speech';
 import React, { useEffect, useState } from 'react';
 import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -10,6 +9,8 @@ import { estimateFromBasics } from '../../lib/estimate';
 import { requestLevelPermission } from '../../lib/level';
 import { goHome } from '../../lib/nav';
 import { useStore } from '../../lib/store';
+import { hush, say, speaking, unlockVoice } from '../../lib/voice';
+import { SCRIPT, VOICE } from '../../lib/voice-lines';
 
 const TIPS: [string, string][] = [
   ['Wear fitted clothes', 'A T-shirt and slim trousers or leggings, bare feet or socks. Take off jackets, hoodies, belts and anything baggy, and tie back long hair.'],
@@ -25,12 +26,6 @@ const ROOM: [string, string][] = [
   ['Only you in the picture', 'Ask anyone else to step out of view.'],
 ];
 
-const SCRIPT =
-  'Here’s how the scan works. Wear fitted clothes, and take off anything baggy. ' +
-  'Prop your phone upright at about hip height, with the screen facing you. ' +
-  'Then walk back, about six to nine feet. I’ll tell you to step closer or further back until your whole body is in the picture. ' +
-  'For the first photo, face the phone with your arms held out like an A. For the second, turn to your right, with your arms by your sides. ' +
-  'I’ll count down before each photo, and tell you if one needs a retake. Your photos never leave your phone.';
 
 /** Side view: phone at hip height on a stand, the person a few steps back. */
 function DistanceDiagram() {
@@ -62,21 +57,30 @@ export default function Prep() {
   const [permission, requestPermission] = useCameraPermissions();
   const blocked = permission && !permission.granted && !permission.canAskAgain;
   const [playing, setPlaying] = useState(false);
-  useEffect(() => () => void Speech.stop(), []);
+  // Stop the read-through when leaving the screen, unless the camera's voice has taken over.
+  useEffect(() => {
+    if (!playing) return;
+    const t = setInterval(async () => {
+      if (!(await speaking())) setPlaying(false);
+    }, 400);
+    return () => clearInterval(t);
+  }, [playing]);
   const listen = () => {
     if (playing) {
-      Speech.stop();
+      hush();
       return setPlaying(false);
     }
     setPlaying(true);
-    Speech.speak(SCRIPT, { rate: 1.0, onDone: () => setPlaying(false), onStopped: () => setPlaying(false), onError: () => setPlaying(false) });
+    say(SCRIPT, true);
   };
 
   const openCamera = async () => {
+    // Speak from this tap, before anything else: phone browsers only allow speech that starts
+    // from a tap, and once it has, the camera screen can talk you through the scan.
+    unlockVoice(VOICE.opening);
     // Ask for motion access on this tap too: mobile browsers only allow it from a tap.
     requestLevelPermission();
     const p = permission?.granted ? permission : await requestPermission();
-    Speech.stop();
     if (p.granted) router.push('/scan/capture');
   };
 
@@ -99,7 +103,7 @@ export default function Prep() {
       }>
       {!onboarded ? <Text style={s.step}>Step 2 of 3: Instructions</Text> : null}
       <LuxTitle size={30}>{'Prop it up.\nThe camera does the rest.'}</LuxTitle>
-      <LuxText>Two hands-free photos: one facing the camera, one side-on. A voice guides you into place, so turn your volume up.</LuxText>
+      <LuxText>Two hands-free photos: one facing the camera, one side-on. A voice talks you through every step, so turn your volume up and switch off silent mode.</LuxText>
 
       <Pressable accessibilityRole="button" accessibilityLabel={playing ? 'Stop the instructions' : 'Listen to the instructions'} onPress={listen} style={s.listen}>
         <Svg width={20} height={20} viewBox="0 0 24 24">

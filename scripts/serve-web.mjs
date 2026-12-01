@@ -9,7 +9,7 @@ const PORT = Number(process.env.PORT || 8080);
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.ttf': 'font/ttf', '.woff2': 'font/woff2',
-  '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.webp': 'image/webp', '.task': 'application/octet-stream',
+  '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.task': 'application/octet-stream',
 };
 
 http

@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BagIcon, HeartIcon, IconButton } from '../../components/icons';
-import { Body, Button, Display, Eyebrow, Small } from '../../components/ui';
+import { Body, Button, Display, Logo, Small } from '../../components/ui';
 import { formatPrice, inSize, loadCatalog, priceFrom, type Catalog, type Item } from '../../lib/shop';
 import { suitSize } from '../../lib/sizing';
 import { useStore } from '../../lib/store';
@@ -52,7 +52,7 @@ export default function Shop() {
   const header = (
     <View>
       <View style={s.headRow}>
-        <Eyebrow>Shop</Eyebrow>
+        <Logo />
         <View style={{ flexDirection: 'row', marginRight: -10 }}>
           <IconButton label="Saved" href="/saved" count={saved.length || undefined}>
             <HeartIcon />

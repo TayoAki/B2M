@@ -5,7 +5,7 @@ import { BodyFigure } from '../../components/figures';
 import { CalendarIcon } from '../../components/icons';
 import { InboxBell } from '../../components/inbox-bell';
 import { NotifyPrompt } from '../../components/notify';
-import { Body, Button, Card, Display, Eyebrow, H2, Screen, Small } from '../../components/ui';
+import { Body, Button, Card, Display, Logo, H2, Screen, Small } from '../../components/ui';
 import { dropAdvice, fmtHeight, fmtLen, fmtWeight, suitSize, tailorNotes } from '../../lib/sizing';
 import { useStore } from '../../lib/store';
 import { MEASUREMENT_KEYS, MEASUREMENT_LABELS, type Source } from '../../lib/types';
@@ -32,7 +32,7 @@ export default function Sizes() {
     return (
       <Screen footer={<Button label="Scan with camera" onPress={() => router.push('/basics')} />}>
         <View style={s.headRow}>
-          <Eyebrow>My sizes</Eyebrow>
+          <Logo />
           <InboxBell />
         </View>
         <Display style={{ marginTop: space.sm }}>No sizes yet</Display>
@@ -69,7 +69,7 @@ export default function Sizes() {
   return (
     <Screen>
       <View style={s.headRow}>
-        <Eyebrow>My sizes</Eyebrow>
+        <Logo />
         <InboxBell />
       </View>
       <View style={s.heroRow}>

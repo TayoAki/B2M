@@ -56,12 +56,24 @@ async function cached(key, ttlMs, load) {
   return p;
 }
 
-/** Active physical stores. */
+/**
+ * Stores the app leaves out even though Square still lists them: names containing any of
+ * these words (comma-separated, any case). Default: Houston. Set HIDDEN_STORES to change it,
+ * or to "none" to show every store.
+ */
+const hiddenStores = () =>
+  (process.env.HIDDEN_STORES ?? 'Houston')
+    .split(',')
+    .map((w) => w.trim().toLowerCase())
+    .filter((w) => w && w !== 'none');
+export const isHiddenStore = (name) => hiddenStores().some((w) => String(name || '').toLowerCase().includes(w));
+
+/** Active physical stores the app offers: shop stock, bookings, store picker. */
 export const locations = () =>
   cached('locations', 60 * 60 * 1000, async () => {
     const { locations: all = [] } = await sq('/v2/locations');
     return all
-      .filter((l) => l.status === 'ACTIVE' && l.type === 'PHYSICAL')
+      .filter((l) => l.status === 'ACTIVE' && l.type === 'PHYSICAL' && !isHiddenStore(l.name))
       .map((l) => ({
         id: l.id,
         name: l.name,

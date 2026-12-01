@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import React from 'react';
 import {
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -25,6 +26,13 @@ export function Body({ style, ...p }: TextProps) {
 export function Small({ style, ...p }: TextProps) {
   return <Text {...p} style={[s.small, style]} />;
 }
+const logo = require('../../assets/nyoni-logo.png');
+
+/** The Nyoni Couture logo, top-left on the main tabs. */
+export function Logo({ width = 104 }: { width?: number }) {
+  return <Image source={logo} accessibilityRole="image" accessibilityLabel="Nyoni Couture" style={{ width, height: width * (537 / 938), marginLeft: -4 }} resizeMode="contain" />;
+}
+
 export function Eyebrow({ style, ...p }: TextProps) {
   return <Text {...p} style={[s.eyebrow, style]} />;
 }

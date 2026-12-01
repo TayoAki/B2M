@@ -5,20 +5,11 @@ import calibration from '../../geometry/calibration.json';
 import { detectOnDevice } from '../components/pose-engine';
 import { checkPhoto, measure, Unusable, type Calibration, type Issue, type View } from './pose-measure';
 import type { Measurements, Profile, ScanMethod, ScanRecord } from './types';
+import { ISSUE_TEXT } from './voice-lines';
 
 export type FrameIssue = Issue;
 
-export const ISSUE_TEXT: Record<FrameIssue, string> = {
-  no_person: 'I could not see you. Stand in the middle of the picture.',
-  arms_too_close: 'Hold your arms out from your sides, so there is a gap at your waist.',
-  too_far: 'You are too far away. Take a step closer.',
-  feet_cut_off: 'Your feet are cut off. Take a step back.',
-  head_cut_off: 'Your head is cut off. Take a step back.',
-  not_facing: 'Face the camera straight on.',
-  not_side_on: 'Turn fully sideways to the camera.',
-  too_dark: 'It is too dark. Turn on a light or face a window.',
-  more_than_one: 'Make sure only you are in the picture.',
-};
+export { ISSUE_TEXT };
 
 /** The two body outlines between the camera and the results screen. Never photos. */
 export const scanSession: { front: View | null; side: View | null } = { front: null, side: null };

@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import React from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Body, Button, Display, Eyebrow, Screen, Small } from '../../components/ui';
+import { Body, Button, Display, Logo, Screen, Small } from '../../components/ui';
 import { designSpec, designTitle } from '../../lib/designs';
 import { config } from '../../lib/config';
 import { photoSource } from '../../lib/photos';
@@ -14,7 +14,7 @@ export default function Build() {
   if (designs.length === 0) {
     return (
       <Screen footer={<Button label="Start a design" onPress={() => router.push('/builder')} />}>
-        <Eyebrow>Build a suit</Eyebrow>
+        <Logo />
         <Display style={{ marginTop: space.sm }}>Design it before you order it</Display>
         <Body style={{ marginTop: space.sm }}>
           Pick the cloth, lapel, pockets and trouser cut, and see a photo of your suit update as
@@ -35,7 +35,7 @@ export default function Build() {
 
   return (
     <Screen footer={<Button label="Start a new design" onPress={() => router.push('/builder')} />}>
-      <Eyebrow>Build a suit</Eyebrow>
+      <Logo />
       <Display style={{ marginTop: space.sm }}>Your designs</Display>
       <View style={{ gap: space.sm, marginTop: space.md }}>
         {designs.map((d) => (
