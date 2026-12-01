@@ -8,6 +8,7 @@ import { serif, space } from '../theme';
 
 const logo = require('../../assets/nyoni-logo.png');
 const figure = require('../../assets/fit-figure.webp');
+const scanGrid = require('../../assets/scan-grid.webp'); // 772 × 900: scan lines and corners
 
 // The figure image is 506 × 1100. Where its glowing points sit, as fractions of its size.
 const FIG_RATIO = 506 / 1100;
@@ -24,7 +25,26 @@ const MUTED = 'rgba(244,240,232,0.68)';
 function SizeCard({ label, value, style, size = 30 }: { label: string; value: string; style: object; size?: number }) {
   return (
     <View style={[s.card, style]} accessibilityLabel={`${label} ${value}`}>
+      <Svg style={StyleSheet.absoluteFill} preserveAspectRatio="none" viewBox="0 0 100 100">
+        <Defs>
+          <LinearGradient id="glass" x1="0" y1="0" x2="0.6" y2="1">
+            <Stop offset="0" stopColor="#4A4743" />
+            <Stop offset="0.55" stopColor="#2A2826" />
+            <Stop offset="1" stopColor="#1C1B1A" />
+          </LinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100" height="100" fill="url(#glass)" />
+      </Svg>
       <View style={s.pill}>
+        <Svg style={StyleSheet.absoluteFill} preserveAspectRatio="none" viewBox="0 0 100 100">
+          <Defs>
+            <LinearGradient id="pill" x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0" stopColor={GOLD_LIGHT} />
+              <Stop offset="1" stopColor={GOLD_DEEP} />
+            </LinearGradient>
+          </Defs>
+          <Rect x="0" y="0" width="100" height="100" fill="url(#pill)" />
+        </Svg>
         <Text style={s.pillText}>{label}</Text>
       </View>
       <Text style={[s.cardValue, { fontSize: size, lineHeight: size * 1.2 }]}>{value}</Text>
@@ -50,6 +70,7 @@ function Hero({ width }: { width: number }) {
   const trousers = { left: 0, top: thigh[1] - 38 * k, w: 118 * k };
   const shirt = { left: 214 * k, top: arm[1] + 74 * k, w: 124 * k };
   const elbowX = shirt.left + shirt.w * 0.72;
+  const gridW = width * 0.66;
 
   return (
     <View style={{ width, height: H, alignSelf: 'center' }}>
@@ -62,13 +83,8 @@ function Hero({ width }: { width: number }) {
           </RadialGradient>
         </Defs>
         <Ellipse cx={width / 2} cy={H * 0.46} rx={width * 0.42} ry={H * 0.5} fill="url(#glow)" />
-        {/* Viewfinder corners around the body. */}
-        {(() => {
-          const l = 66 * k, r = width - 66 * k, t = 82 * k, b = H - 54 * k, a = 26 * k;
-          const p = `M${l} ${t + a}V${t}H${l + a} M${r - a} ${t}H${r}V${t + a} M${l} ${b - a}V${b}H${l + a} M${r - a} ${b}H${r}V${b - a}`;
-          return <Path d={p} stroke="rgba(244,240,232,0.28)" strokeWidth={1.6} fill="none" strokeLinecap="round" />;
-        })()}
       </Svg>
+      <Image source={scanGrid} style={{ position: 'absolute', left: (width - gridW) / 2, top: H * 0.17, width: gridW, height: gridW * (900 / 772) }} resizeMode="contain" />
       <Image source={figure} style={{ position: 'absolute', left: figX, top: figY, width: figW, height: figH }} resizeMode="contain" accessibilityIgnoresInvertColors />
       <Svg width={width} height={H} style={StyleSheet.absoluteFill} pointerEvents="none">
         {/* Chest to the jacket card. */}
@@ -193,15 +209,15 @@ const s = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 8,
     borderRadius: 14,
-    backgroundColor: 'rgba(34,32,30,0.88)',
+    overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(201,169,106,0.55)',
+    borderColor: 'rgba(233,210,155,0.6)',
     shadowColor: '#000',
     shadowOpacity: 0.5,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 6 },
   },
-  pill: { backgroundColor: GOLD, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 2 },
+  pill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 2, overflow: 'hidden' },
   pillText: { fontSize: 11, fontWeight: '700', letterSpacing: 0.6, color: INK },
   cardValue: { fontFamily: serif, color: TEXT, marginTop: 4 },
   footer: { paddingHorizontal: space.lg, paddingTop: space.sm, gap: 6, width: '100%', maxWidth: 560, alignSelf: 'center' },
