@@ -1,0 +1,494 @@
+// Body measurements from a front and a side photo, worked out on the phone.
+//
+// A line-for-line port of geometry/measure.py (the server version), so both give the same
+// numbers and the same tailor calibration (geometry/calibration.json) applies to both.
+// MediaPipe (public/pose/detect.mjs) supplies 33 body points and a person mask per photo;
+// everything here is plain maths on those, with no photo involved.
+//
+// Lengths (shoulders, sleeve, inseam, outseam) come from distances between body points.
+// Girths come from the body's width in the front photo and its depth in the side photo at the
+// same height, treated as an ellipse. The person's height is the scale.
+//
+// Posture and the trouser outseam are additions the server never measured; their thresholds
+// are starting values from tailoring norms, to be adjusted once tailor checks come in.
+
+import type { Measurements, Posture } from './types';
+
+// MediaPipe pose landmark indices.
+const NOSE = 0, L_EAR = 7, R_EAR = 8, MOUTH_L = 9, MOUTH_R = 10;
+const L_SH = 11, R_SH = 12, L_EL = 13, R_EL = 14, L_WR = 15, R_WR = 16;
+const L_HIP = 23, R_HIP = 24, L_ANK = 27, R_ANK = 28;
+const L_HEEL = 29, R_HEEL = 30, L_FOOT = 31, R_FOOT = 32;
+
+export const KEYS = ['chest', 'waist', 'hips', 'shoulders', 'sleeve', 'neck', 'inseam'] as const;
+
+/** What detect.mjs hands back for one photo. Points are fractions of the photo's size. */
+export type Detection = {
+  width: number;
+  height: number;
+  poses: [number, number, number][][];
+  mask: { w: number; h: number; rows: number[][] } | null;
+  light: number;
+};
+
+export type Issue =
+  | 'no_person' | 'more_than_one' | 'too_dark' | 'arms_too_close' | 'too_far'
+  | 'feet_cut_off' | 'head_cut_off' | 'not_facing' | 'not_side_on';
+
+export class Unusable extends Error {
+  issue: Issue;
+  constructor(issue: Issue) {
+    super(issue);
+    this.issue = issue;
+  }
+}
+
+type Pt = [number, number];
+type Mask = { data: Uint8Array; w: number; h: number };
+export type View = { pts: Pt[]; vis: number[]; inframe: boolean[]; mask: Mask; width: number; height: number };
+
+export type Calibration = { version?: string; fitted_on?: number; measurements: Record<string, { scale: number; offset: number }> };
+
+// ---------- small numeric helpers, matching numpy ----------
+
+/** Python's round(): halves go to the even neighbour. */
+function pyRound(x: number) {
+  const f = Math.floor(x);
+  const d = x - f;
+  if (d > 0.5) return f + 1;
+  if (d < 0.5) return f;
+  return f % 2 === 0 ? f : f + 1;
+}
+const clamp = (x: number, lo: number, hi: number) => Math.min(Math.max(x, lo), hi);
+const mean = (...ys: number[]) => ys.reduce((s, y) => s + y, 0) / ys.length;
+
+function linspace(a: number, b: number, n: number) {
+  if (n === 1) return [a];
+  return Array.from({ length: n }, (_, i) => a + ((b - a) * i) / (n - 1));
+}
+
+/** numpy.percentile with linear interpolation. */
+export function percentile(xs: number[], q: number) {
+  const s = [...xs].sort((a, b) => a - b);
+  const i = (q / 100) * (s.length - 1);
+  const lo = Math.floor(i);
+  const hi = Math.ceil(i);
+  return s[lo] + (s[hi] - s[lo]) * (i - lo);
+}
+
+// ---------- the mask ----------
+
+/** Rebuilds the mask from its row runs and keeps only the biggest blob (the person). */
+export function maskFromRuns(m: NonNullable<Detection['mask']>): Mask {
+  const data = new Uint8Array(m.w * m.h);
+  m.rows.forEach((row, y) => {
+    for (let i = 0; i + 1 < row.length; i += 2) data.fill(1, y * m.w + row[i], y * m.w + row[i + 1] + 1);
+  });
+  return { data: largestComponent(data, m.w, m.h), w: m.w, h: m.h };
+}
+
+/** Like OpenCV's connectedComponentsWithStats (8-connected), keeping the largest. */
+function largestComponent(bin: Uint8Array, w: number, h: number): Uint8Array {
+  const label = new Int32Array(w * h);
+  const stack = new Int32Array(w * h);
+  let next = 0, best = 0, bestSize = 0;
+  for (let start = 0; start < bin.length; start++) {
+    if (!bin[start] || label[start]) continue;
+    next += 1;
+    let size = 0, top = 0;
+    stack[top++] = start;
+    label[start] = next;
+    while (top) {
+      const p = stack[--top];
+      size += 1;
+      const x = p % w, y = (p - x) / w;
+      for (let dy = -1; dy <= 1; dy++) {
+        const yy = y + dy;
+        if (yy < 0 || yy >= h) continue;
+        for (let dx = -1; dx <= 1; dx++) {
+          const xx = x + dx;
+          if (xx < 0 || xx >= w) continue;
+          const q = yy * w + xx;
+          if (bin[q] && !label[q]) {
+            label[q] = next;
+            stack[top++] = q;
+          }
+        }
+      }
+    }
+    if (size > bestSize) {
+      bestSize = size;
+      best = next;
+    }
+  }
+  if (next <= 1) return bin;
+  const out = new Uint8Array(w * h);
+  for (let i = 0; i < out.length; i++) out[i] = label[i] === best ? 1 : 0;
+  return out;
+}
+
+const on = (m: Mask, x: number, y: number) => m.data[y * m.w + x] === 1;
+
+export function toView(d: Detection, pose = 0): View {
+  if (!d.mask || !d.poses[pose]) throw new Unusable('no_person');
+  const mask = maskFromRuns(d.mask);
+  const { w, h } = mask;
+  const lm = d.poses[pose];
+  return {
+    pts: lm.map(([x, y]) => [x * w, y * h] as Pt),
+    vis: lm.map(([, , v]) => v || 0),
+    inframe: lm.map(([x, y]) => x >= -0.01 && x <= 1.01 && y >= -0.01 && y <= 1.005),
+    mask,
+    width: w,
+    height: h,
+  };
+}
+
+/** Width in pixels of the solid run of person pixels on row y that contains x = cx. */
+function runWidth(m: Mask, y: number, cx: number, clip?: [number, number] | null) {
+  const row = pyRound(clamp(y, 0, m.h - 1));
+  let x = pyRound(clamp(cx, 0, m.w - 1));
+  if (!on(m, x, row)) {
+    let bestX = -1, bestD = Infinity;
+    for (let i = 0; i < m.w; i++) {
+      if (on(m, i, row) && Math.abs(i - x) < bestD) {
+        bestD = Math.abs(i - x);
+        bestX = i;
+      }
+    }
+    if (bestX < 0) return 0;
+    x = bestX;
+  }
+  let left = x, right = x;
+  while (left > 0 && on(m, left - 1, row)) left--;
+  while (right < m.w - 1 && on(m, right + 1, row)) right++;
+  let l = left, r = right;
+  if (clip) {
+    l = Math.max(left, clip[0]);
+    r = Math.min(right, clip[1]);
+  }
+  return Math.max(0, r - l + 1);
+}
+
+function runEdges(m: Mask, y: number, cx: number): [number, number] | null {
+  const row = pyRound(clamp(y, 0, m.h - 1));
+  const x = pyRound(clamp(cx, 0, m.w - 1));
+  if (!on(m, x, row)) return null;
+  let left = x, right = x;
+  while (left > 0 && on(m, left - 1, row)) left--;
+  while (right < m.w - 1 && on(m, right + 1, row)) right++;
+  return [left, right];
+}
+
+const band = (m: Mask, y0: number, y1: number, cx: number, clip?: [number, number] | null, steps = 24) =>
+  linspace(y0, y1, steps).map((y) => runWidth(m, y, cx, clip));
+
+type Arms = (y: number) => [number, number];
+
+/** Torso widths between y0 and y1 on rows where neither arm touches the body. */
+function torsoBand(m: Mask, y0: number, y1: number, cx: number, arms: Arms, minClear = 0.3, steps = 24) {
+  const widths: number[] = [];
+  for (const y of linspace(y0, y1, steps)) {
+    const e = runEdges(m, y, cx);
+    if (!e) continue;
+    const [ax0, ax1] = arms(y);
+    if (e[0] > ax0 && e[1] < ax1) widths.push(e[1] - e[0] + 1);
+  }
+  if (widths.length < Math.max(3, minClear * steps)) throw new Unusable('arms_too_close');
+  return widths;
+}
+
+/** Torso widths on the first rows below y0 where the arms come clear of the chest. */
+function firstClearRows(m: Mask, y0: number, y1: number, cx: number, arms: Arms, want = 5, steps = 60) {
+  const widths: number[] = [];
+  for (const y of linspace(y0, y1, steps)) {
+    const e = runEdges(m, y, cx);
+    if (!e) continue;
+    const [ax0, ax1] = arms(y);
+    if (e[0] > ax0 && e[1] < ax1) {
+      widths.push(e[1] - e[0] + 1);
+      if (widths.length === want) break;
+    }
+  }
+  if (widths.length < 3) throw new Unusable('arms_too_close');
+  return widths;
+}
+
+/** x of each arm's centre line at a row, from shoulder, elbow and wrist points. */
+function armLines(P: Pt[]): Arms {
+  const sides = [[P[L_SH], P[L_EL], P[L_WR]], [P[R_SH], P[R_EL], P[R_WR]]].sort((a, b) => a[0][0] - b[0][0]);
+  const xAt = ([[sx, sy], [ex, ey], [wx, wy]]: Pt[], y: number) => {
+    if (y <= ey) {
+      const t = ey === sy ? 0 : (y - sy) / (ey - sy);
+      return sx + t * (ex - sx);
+    }
+    const t = wy === ey ? 0 : (y - ey) / (wy - ey);
+    return ex + t * (wx - ex);
+  };
+  return (y) => [xAt(sides[0], y), xAt(sides[1], y)];
+}
+
+/** Ramanujan's approximation for an ellipse with semi-axes a and b. */
+export const ellipsePerimeter = (a: number, b: number) => Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b)));
+
+// ---------- checks ----------
+
+export function personHeightPx(v: View) {
+  let top = -1, bottom = -1;
+  for (let y = 0; y < v.mask.h; y++) {
+    const rowOn = v.mask.data.subarray(y * v.mask.w, (y + 1) * v.mask.w).some((b) => b === 1);
+    if (rowOn) {
+      if (top < 0) top = y;
+      bottom = y;
+    }
+  }
+  if (top < 0) throw new Unusable('no_person');
+  const heel = Math.max(...[L_HEEL, R_HEEL, L_FOOT, R_FOOT].map((i) => v.pts[i][1]));
+  // The mask can run into a shadow on the floor; never trust it far below the heels.
+  bottom = Math.min(bottom, heel + 0.012 * (heel - top));
+  return bottom - top;
+}
+
+export function checkFrame(v: View, pose: 'front' | 'side') {
+  const need = [NOSE, L_SH, R_SH, L_HIP, R_HIP, L_ANK, R_ANK, L_HEEL, R_HEEL];
+  if (![L_HEEL, R_HEEL, L_ANK, R_ANK, L_FOOT, R_FOOT].every((i) => v.inframe[i])) throw new Unusable('feet_cut_off');
+  const topRows = Math.max(1, Math.floor(v.height / 200));
+  if (v.mask.data.subarray(0, topRows * v.mask.w).some((b) => b === 1) || !v.inframe[NOSE]) throw new Unusable('head_cut_off');
+  if (pose === 'front' && Math.min(...need.map((i) => v.vis[i])) < 0.5) throw new Unusable('not_facing');
+  const bodyH = personHeightPx(v);
+  if (bodyH < 0.45 * v.height) throw new Unusable('too_far');
+  const span = Math.abs(v.pts[L_SH][0] - v.pts[R_SH][0]);
+  if (pose === 'front' && span < 0.12 * bodyH) throw new Unusable('not_facing');
+  if (pose === 'side' && span > 0.12 * bodyH) throw new Unusable('not_side_on');
+}
+
+function frontTorso(v: View) {
+  const P = v.pts;
+  const shY = mean(P[L_SH][1], P[R_SH][1]);
+  const hipY = mean(P[L_HIP][1], P[R_HIP][1]);
+  const cx = mean(P[L_SH][0], P[R_SH][0], P[L_HIP][0], P[R_HIP][0]);
+  return { shY, T: hipY - shY, cx, arms: armLines(P) };
+}
+
+/** Chest and waist widths in pixels. Throws arms_too_close if the arms hide the torso. */
+export function frontWidths(v: View): [number, number] {
+  const { shY, T, cx, arms } = frontTorso(v);
+  const chest = Math.max(...firstClearRows(v.mask, shY + 0.22 * T, shY + 0.55 * T, cx, arms));
+  const waist = percentile(torsoBand(v.mask, shY + 0.6 * T, shY + 0.86 * T, cx, arms), 10);
+  return [chest, waist];
+}
+
+// Below this average brightness (0-255) the outline gets unreliable.
+const DARK = 50;
+
+/**
+ * Is this photo usable? The same test the server ran, plus lighting and a second person,
+ * which the server left to the AI. Throws Unusable with the reason.
+ */
+export function checkPhoto(d: Detection, pose: 'front' | 'side'): View {
+  if (!d.poses.length || !d.mask) throw new Unusable('no_person');
+  if (d.poses.length > 1 && mean(...d.poses[1].map((p) => p[2])) > 0.6) throw new Unusable('more_than_one');
+  if (d.light < DARK) throw new Unusable('too_dark');
+  const v = toView(d);
+  checkFrame(v, pose);
+  if (pose === 'front') frontWidths(v);
+  return v;
+}
+
+// ---------- posture ----------
+
+// Starting thresholds from tailoring norms; adjust from tailor checks.
+export const POSTURE_RULES = {
+  /** Shoulder slope in degrees, from beside the neck to the shoulder tip (front photo). */
+  slopedAbove: 24,
+  squareBelow: 12,
+  /** Body lean in degrees from ankle to shoulder (side photo), positive = forward. */
+  forwardAbove: 3.5,
+  backwardBelow: -2.5,
+  /** Waist depth minus chest depth, cm (side photo). */
+  stomachSlight: 0,
+  stomachProminent: 4,
+  /** Ear ahead of the shoulder, cm (side photo). */
+  headForward: 6,
+  /** Seat behind the back of the waist, cm (side photo). */
+  seatProminent: 9,
+};
+
+/** Top edge of the body in column x, walking up from row y while the mask stays on. */
+function topEdge(m: Mask, x: number, y: number) {
+  let xi = pyRound(clamp(x, 0, m.w - 1));
+  let yi = pyRound(clamp(y, 0, m.h - 1));
+  if (!on(m, xi, yi)) return null;
+  while (yi > 0 && on(m, xi, yi - 1)) yi--;
+  return yi;
+}
+
+/** Shoulder slope in degrees from the front photo's outline, or null if it can't be read. */
+function shoulderSlope(v: View): number | null {
+  const P = v.pts;
+  const { shY, cx } = frontTorso(v);
+  const angles: number[] = [];
+  for (const i of [L_SH, R_SH]) {
+    const dx = P[i][0] - cx;
+    const xIn = cx + 0.5 * dx;
+    const xOut = cx + 0.95 * dx;
+    const yIn = topEdge(v.mask, xIn, shY);
+    const yOut = topEdge(v.mask, xOut, shY);
+    if (yIn == null || yOut == null) continue;
+    angles.push((Math.atan2(yOut - yIn, Math.abs(xOut - xIn)) * 180) / Math.PI);
+  }
+  return angles.length ? mean(...angles) : null;
+}
+
+// ---------- measuring ----------
+
+export type DeviceScan = {
+  measurements: Measurements;
+  uncalibrated: Measurements;
+  lengths: { outseam: number };
+  posture: Posture;
+  observations: string[];
+  confidence: 'low' | 'medium' | 'high';
+  calibration: string;
+  calibrated: boolean;
+};
+
+const r1 = (x: number) => Math.round(x * 10) / 10;
+const r2 = (x: number) => Math.round(x * 100) / 100;
+
+export function measure(front: View, side: View, heightCm: number, calib: Calibration): DeviceScan {
+  checkFrame(front, 'front');
+  checkFrame(side, 'side');
+
+  const fScale = heightCm / personHeightPx(front);
+  const sScale = heightCm / personHeightPx(side);
+  const P = front.pts, Q = side.pts;
+
+  // Front photo: torso landmarks.
+  const shY = mean(P[L_SH][1], P[R_SH][1]);
+  const hipY = mean(P[L_HIP][1], P[R_HIP][1]);
+  const T = hipY - shY;
+  const cx = mean(P[L_SH][0], P[R_SH][0], P[L_HIP][0], P[R_HIP][0]);
+  // Hands hang beside the hips; keep them out of the hip width.
+  const hand = 0.022 * personHeightPx(front);
+  const wr = [P[L_WR][0], P[R_WR][0]].sort((a, b) => a - b);
+  const hipClip: [number, number] = [wr[0] + hand, wr[1] - hand];
+
+  const [chestW, waistW] = frontWidths(front);
+  const hipsW = percentile(band(front.mask, shY + 0.92 * T, shY + 1.18 * T, cx, hipClip), 90);
+  const mouthY = mean(P[MOUTH_L][1], P[MOUTH_R][1]);
+  const neckW = percentile(band(front.mask, mouthY + 0.25 * (shY - mouthY), shY - 0.06 * T, cx), 10);
+
+  // Side photo: the same heights, as fractions of that photo's torso.
+  const sShY = mean(Q[L_SH][1], Q[R_SH][1]);
+  const sHipY = mean(Q[L_HIP][1], Q[R_HIP][1]);
+  const sT = sHipY - sShY;
+  const scx = mean(Q[L_SH][0], Q[R_SH][0], Q[L_HIP][0], Q[R_HIP][0]);
+  const chestD = percentile(band(side.mask, sShY + 0.22 * sT, sShY + 0.36 * sT, scx), 50);
+  const waistD = percentile(band(side.mask, sShY + 0.6 * sT, sShY + 0.86 * sT, scx), 10);
+  const hipsD = percentile(band(side.mask, sShY + 0.92 * sT, sShY + 1.18 * sT, scx), 90);
+  const ear = side.vis[L_EAR] >= side.vis[R_EAR] ? Q[L_EAR] : Q[R_EAR];
+  const ncx = mean(ear[0], Q[L_SH][0], Q[R_SH][0]);
+  const sMouthY = mean(Q[MOUTH_L][1], Q[MOUTH_R][1]);
+  const neckD = percentile(band(side.mask, sMouthY + 0.25 * (sShY - sMouthY), sShY - 0.06 * sT, ncx), 10);
+
+  const girth = (wPx: number, dPx: number) => ellipsePerimeter((wPx * fScale) / 2, (dPx * sScale) / 2);
+
+  // Lengths from the front photo.
+  const dist = (a: number, b: number) => Math.hypot(P[a][0] - P[b][0], P[a][1] - P[b][1]);
+  const shoulders = Math.abs(P[L_SH][0] - P[R_SH][0]) * fScale;
+  const sleeve = mean(dist(L_SH, L_EL) + dist(L_EL, L_WR), dist(R_SH, R_EL) + dist(R_EL, R_WR)) * fScale;
+
+  // Crotch: walk down the centre line from the hips until it leaves the body.
+  const midX = mean(P[L_HIP][0], P[R_HIP][0]);
+  const ankY = mean(P[L_ANK][1], P[R_ANK][1]);
+  let crotchY: number | null = null;
+  for (let y = hipY; y < ankY; y += 1) {
+    if (!on(front.mask, pyRound(midX), Math.trunc(y))) {
+      crotchY = y;
+      break;
+    }
+  }
+  const legsApart = crotchY != null;
+  if (crotchY == null) crotchY = hipY + 0.14 * T; // legs together: the usual crotch height
+  const inseam = (ankY - crotchY) * fScale;
+
+  const raw: Measurements = {
+    chest: girth(chestW, chestD),
+    waist: girth(waistW, waistD),
+    hips: girth(hipsW, hipsD),
+    neck: girth(neckW, neckD),
+    shoulders,
+    sleeve,
+    inseam,
+  };
+  const out = {} as Measurements;
+  for (const k of KEYS) {
+    const c = calib.measurements[k] ?? { scale: 1, offset: 0 };
+    out[k] = r1(raw[k] * c.scale + c.offset);
+  }
+
+  // Trouser outseam: from where trousers sit (a quarter-torso above the hip joints) to the floor.
+  const floorY = topOfMask(front.mask) + personHeightPx(front);
+  const oc = calib.measurements.outseam ?? { scale: 1, offset: -1.5 };
+  const outseam = r1((floorY - (hipY - 0.25 * T)) * fScale * oc.scale + oc.offset);
+
+  // Posture, from the side photo (and the front for the shoulders).
+  const R = POSTURE_RULES;
+  const nose = Q[NOSE];
+  const ahead = Math.sign(nose[0] - ear[0]) || 1; // which way they face in the photo
+  const sSh: Pt = [mean(Q[L_SH][0], Q[R_SH][0]), sShY];
+  const sAnk: Pt = [mean(Q[L_ANK][0], Q[R_ANK][0]), mean(Q[L_ANK][1], Q[R_ANK][1])];
+  const lean = (Math.atan2((sSh[0] - sAnk[0]) * ahead, sAnk[1] - sSh[1]) * 180) / Math.PI;
+  const headAhead = (ear[0] - sSh[0]) * ahead * sScale;
+  const belly = (waistD - chestD) * sScale;
+  const rear = (y: number) => {
+    const e = runEdges(side.mask, y, scx);
+    return e ? (ahead > 0 ? e[0] : e[1]) : null;
+  };
+  const waistRear = rear(sShY + 0.75 * sT);
+  const seatRear = rear(sShY + 1.05 * sT);
+  const seatOut = waistRear != null && seatRear != null ? (waistRear - seatRear) * ahead * sScale : 0;
+  const slope = shoulderSlope(front);
+
+  const posture: Posture = {
+    shoulders: slope == null ? 'normal' : slope > R.slopedAbove ? 'sloped' : slope < R.squareBelow ? 'square' : 'normal',
+    stance: lean > R.forwardAbove ? 'forward' : lean < R.backwardBelow ? 'backward' : 'normal',
+    stomach: belly > R.stomachProminent ? 'prominent' : belly > R.stomachSlight ? 'slight' : 'flat',
+    head: headAhead > R.headForward ? 'forward' : 'normal',
+    seat: seatOut > R.seatProminent ? 'prominent' : 'normal',
+  };
+
+  const vis = Math.min(...[L_SH, R_SH, L_HIP, R_HIP, L_ANK, R_ANK].map((i) => front.vis[i]));
+  const confidence: DeviceScan['confidence'] = vis > 0.8 && legsApart ? 'high' : vis > 0.6 ? 'medium' : 'low';
+
+  return {
+    measurements: out,
+    uncalibrated: Object.fromEntries(KEYS.map((k) => [k, r2(raw[k])])) as Measurements,
+    lengths: { outseam },
+    posture,
+    observations: notes(posture, legsApart),
+    confidence,
+    calibration: calib.version ?? 'default',
+    calibrated: (calib.fitted_on ?? 0) > 0,
+  };
+}
+
+function topOfMask(m: Mask) {
+  for (let y = 0; y < m.h; y++) if (m.data.subarray(y * m.w, (y + 1) * m.w).some((b) => b === 1)) return y;
+  return 0;
+}
+
+/** Short notes for the tailor, from what the scan read. */
+function notes(p: Posture, legsApart: boolean) {
+  const out: string[] = [];
+  if (p.shoulders === 'sloped') out.push('Shoulders look sloped; the jacket may need a sloping-shoulder adjustment.');
+  if (p.shoulders === 'square') out.push('Shoulders look square.');
+  if (p.stance === 'forward') out.push('Stands leaning slightly forward.');
+  if (p.stance === 'backward') out.push('Stands leaning slightly back.');
+  if (p.head === 'forward') out.push('Head sits forward of the shoulders.');
+  if (p.stomach === 'prominent') out.push('Fuller stomach; allow room at the front of the jacket.');
+  if (p.seat === 'prominent') out.push('Fuller seat; allow room in the trouser seat.');
+  if (!legsApart) out.push('Feet were close together, so the inseam is estimated.');
+  return out;
+}

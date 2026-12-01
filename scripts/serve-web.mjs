@@ -9,6 +9,7 @@ const PORT = Number(process.env.PORT || 8080);
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.ttf': 'font/ttf', '.woff2': 'font/woff2',
+  '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.webp': 'image/webp', '.task': 'application/octet-stream',
 };
 
 http
@@ -27,7 +28,7 @@ http
     const ext = path.extname(file);
     res.writeHead(200, {
       'content-type': TYPES[ext] || 'application/octet-stream',
-      'cache-control': url.startsWith('/_expo/') || url.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
+      'cache-control': url.startsWith('/_expo/') || url.startsWith('/assets/') || url.startsWith('/pose/vendor/') ? 'public, max-age=31536000, immutable' : 'no-cache',
     });
     fs.createReadStream(file).pipe(res);
   })

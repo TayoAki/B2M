@@ -52,7 +52,8 @@ export type ScanRecord = {
   method: ScanMethod;
   shown: Measurements;
   raw: {
-    ai: Measurements;
+    /** Older scans used an AI model; on-device scans have none. */
+    ai: Measurements | null;
     geometry: { measurements: Measurements; uncalibrated: Measurements; calibration: string } | null;
     config: string;
   };

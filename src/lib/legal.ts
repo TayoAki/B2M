@@ -6,7 +6,7 @@ export const privacy: Section[] = [
   {
     title: 'The short version',
     body: [
-      `${config.appName} works without an account; then your measurements, sizes and suit designs stay on your phone. You can choose to sign in, which saves them to your Nyoni Couture account. If you use the camera scan, two photos are sent to our measuring service and deleted as soon as your measurements are worked out.`,
+      `${config.appName} works without an account; then your measurements, sizes and suit designs stay on your phone. You can choose to sign in, which saves them to your Nyoni Couture account. If you use the camera scan, your measurements are worked out on your phone; the photos never leave it.`,
     ],
   },
   {
@@ -22,8 +22,8 @@ export const privacy: Section[] = [
   {
     title: 'How scan photos are handled',
     body: [
-      'When you finish a scan, the two photos, your height and your weight are sent over an encrypted connection to our server. The server passes them to a third-party AI model provider, which returns estimated measurements.',
-      'The photos are processed in memory and are not written to storage or logs by us. We do not use them to train AI models, and our agreement with the AI provider does not permit them to do so.',
+      'Scan photos are measured on your phone by a body-reading model that runs inside the app (Google’s MediaPipe, downloaded from our website). Each photo is read for body points and an outline, then discarded straight away. Photos are never uploaded, stored or seen by us or anyone else.',
+      'Only the resulting measurements are kept, on your phone, and in your account if you sign in. No AI service receives your photos, your height or your weight.',
       'Only the resulting measurements are sent back to your phone. Our server keeps no copy of them. To limit abuse, it briefly holds the network address of the request in memory.',
       'You can use the app without the camera by typing your measurements or by using the height and weight estimate.',
       'If you ask for an AI photo of a suit design, only the design choices (colour, cloth, cut) are sent to the AI provider to make the picture. No photos of you and no measurements are sent.',
@@ -76,7 +76,7 @@ export const privacy: Section[] = [
   {
     title: 'Sharing',
     body: [
-      'We do not sell or share your data with advertisers or data brokers. Data leaves your phone only for the scan, notifications and shopping described above, or when you choose to share your size card or a design using your phone\'s share sheet.',
+      'We do not sell or share your data with advertisers or data brokers. Data leaves your phone only for notifications and shopping described above, or when you choose to share your size card or a design using your phone\'s share sheet.',
     ],
   },
   {

@@ -47,3 +47,6 @@ yarn-error.*
 __pycache__/
 *.pyc
 *.task
+
+# pose engine copied in by scripts/pose-files.mjs
+public/pose/vendor/

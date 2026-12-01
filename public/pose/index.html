@@ -1,0 +1,21 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Nyoni pose</title></head>
+<body>
+<!-- Loaded by the app's hidden web view. Photos come in from the app and stay on the phone. -->
+<script type="module">
+import { load, detect } from './detect.mjs';
+const send = (m) => window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify(m));
+window.nyoniPose = {
+  async run(id, src) {
+    try {
+      send({ id, ok: true, result: await detect(src) });
+    } catch (e) {
+      send({ id, ok: false, error: String((e && e.message) || e) });
+    }
+  },
+};
+load().then(() => send({ ready: true }), (e) => send({ ready: false, error: String((e && e.message) || e) }));
+</script>
+</body>
+</html>

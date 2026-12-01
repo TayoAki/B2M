@@ -7,8 +7,8 @@ import { FRONT_BODY, HEAD, SIDE_ARM, SIDE_BODY } from './silhouette';
 /** Dashed outline shown over the camera so people know where to stand. */
 export function PoseOverlay({ pose, ok }: { pose: 'front' | 'side'; ok?: boolean }) {
   const p = {
-    fill: 'rgba(255,255,255,0.10)',
-    stroke: ok ? '#8FE0B0' : '#FFFFFF',
+    fill: 'rgba(233,210,155,0.12)',
+    stroke: ok ? '#F3E2B3' : '#E9D29B',
     strokeWidth: 1.8,
     strokeDasharray: '6 4',
   };

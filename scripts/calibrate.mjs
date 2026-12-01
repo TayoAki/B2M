@@ -75,7 +75,9 @@ scanConfig.aiOffset ??= Object.fromEntries(KEYS.map((k) => [k, 0]));
 const chosen = {};
 
 for (const k of KEYS) {
-  const rows = records.filter((r) => r.tape?.[k] != null && r.ai?.[k] != null);
+  // Since December 2026 scans are measured on the phone and have no AI reading.
+  const rows = records.filter((r) => r.tape?.[k] != null && (r.ai?.[k] != null || r.geometry?.uncalibrated?.[k] != null));
+  const aiRows = rows.filter((r) => r.ai?.[k] != null);
   const geoRows = rows.filter((r) => r.geometry?.uncalibrated?.[k] != null);
   const ts = rows.map((r) => r.tape[k]);
   if (rows.length < 3) {
@@ -83,23 +85,24 @@ for (const k of KEYS) {
     continue;
   }
   const shown = summary(rows.map((r) => r.shown[k]), ts);
-  const aiX = rows.map((r) => r.ai[k]);
-  const aiPred = leaveOneOut(aiX, ts, offsetOnly);
-  const ai = summary(aiPred, ts);
+  const aiX = aiRows.map((r) => r.ai[k]);
+  const aiT = aiRows.map((r) => r.tape[k]);
+  const ai = aiRows.length >= 3 ? summary(leaveOneOut(aiX, aiT, offsetOnly), aiT) : null;
   let geo = null, mix = null, best = { w: 0 };
   if (geoRows.length >= 3) {
     const gt = geoRows.map((r) => r.tape[k]);
     const gX = geoRows.map((r) => r.geometry.uncalibrated[k]);
     const gPred = leaveOneOut(gX, gt, fit);
     geo = summary(gPred, gt);
-    const aiG = leaveOneOut(geoRows.map((r) => r.ai[k]), gt, offsetOnly);
-    for (let w = 0; w <= 1.0001; w += 0.1) {
+    const both = geoRows.every((r) => r.ai?.[k] != null);
+    const aiG = both ? leaveOneOut(geoRows.map((r) => r.ai[k]), gt, offsetOnly) : gPred;
+    for (let w = both ? 0 : 1; w <= 1.0001; w += 0.1) {
       const s = summary(gPred.map((g, i) => w * g + (1 - w) * aiG[i]), gt);
       if (!mix || s.mae < mix.mae) (mix = s), (best = { w: Math.round(w * 10) / 10 });
     }
     best.geoFit = fit(gX, gt);
   }
-  best.aiOffset = offsetOnly(aiX, ts).offset;
+  best.aiOffset = aiRows.length ? offsetOnly(aiX, aiT).offset : 0;
   best.n = Math.min(rows.length, geoRows.length || rows.length);
   chosen[k] = best;
   console.log(`${k.padEnd(12)} ${String(rows.length).padStart(2)}   shown      ${fmt(shown)}`);

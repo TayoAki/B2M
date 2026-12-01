@@ -1,39 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Body, Button, Display, H2, Screen, Segmented, Small } from '../components/ui';
+import { KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
+import { GoldButton, lux, LuxDots, LuxField as Field, LuxLabel, LuxLink, LuxScreen, LuxSegmented, LuxText, LuxTitle } from '../components/lux';
 import { cmToIn, inToCm, kgToLb, lbToKg } from '../lib/sizing';
 import { useStore } from '../lib/store';
 import type { Fit } from '../lib/types';
-import { c, radius, space } from '../theme';
-
-function Field({
-  value,
-  onChange,
-  unit,
-  label,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  unit: string;
-  label: string;
-}) {
-  return (
-    <View style={s.field}>
-      <TextInput
-        accessibilityLabel={label}
-        value={value}
-        onChangeText={(t) => onChange(t.replace(/[^0-9.]/g, '').slice(0, 5))}
-        keyboardType="decimal-pad"
-        inputMode="decimal"
-        returnKeyType="done"
-        selectTextOnFocus
-        style={s.input}
-      />
-      <Text style={s.unit}>{unit}</Text>
-    </View>
-  );
-}
 
 const FIT_HELP: Record<Fit, string> = {
   slim: 'Close to the body. Between two sizes, we pick the smaller.',
@@ -63,18 +34,21 @@ export default function Basics() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Screen
-        back
-        step={edit ? undefined : 'Step 1 of 3'}
-        footer={<Button label={edit ? 'Save' : 'Continue'} onPress={next} disabled={!valid} />}>
-        <Display>A few basics</Display>
-        <Body style={{ marginTop: space.sm }}>
-          Your height gives the photos a scale. Enter it as accurately as you can.
-        </Body>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: lux.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <LuxScreen
+        onClose={edit ? undefined : () => router.replace('/')}
+        footer={
+          <>
+            <GoldButton label={edit ? 'Save' : 'Continue'} onPress={next} disabled={!valid} />
+            <LuxLink label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+          </>
+        }>
+        {!edit ? <Text style={s.step}>Step 1 of 3: Basics</Text> : null}
+        <LuxTitle>A few basics</LuxTitle>
+        <LuxText>Your height gives the photos a scale. Enter it as accurately as you can.</LuxText>
 
-        <View style={{ marginTop: space.lg }}>
-          <Segmented
+        <View style={{ marginTop: 22 }}>
+          <LuxSegmented
             value={units}
             onChange={setUnits}
             options={[
@@ -84,7 +58,7 @@ export default function Basics() {
           />
         </View>
 
-        <H2 style={s.label}>Height</H2>
+        <LuxLabel>Height</LuxLabel>
         {units === 'imperial' ? (
           <View style={s.row}>
             <Field label="Height feet" value={ft} onChange={setFt} unit="ft" />
@@ -94,15 +68,15 @@ export default function Basics() {
           <Field label="Height centimetres" value={cm} onChange={setCm} unit="cm" />
         )}
 
-        <H2 style={s.label}>Weight</H2>
+        <LuxLabel>Weight</LuxLabel>
         {units === 'imperial' ? (
           <Field label="Weight pounds" value={lb} onChange={setLb} unit="lb" />
         ) : (
           <Field label="Weight kilograms" value={kg} onChange={setKg} unit="kg" />
         )}
 
-        <H2 style={s.label}>How do you like a suit to fit?</H2>
-        <Segmented
+        <LuxLabel>How do you like a suit to fit?</LuxLabel>
+        <LuxSegmented
           value={fit}
           onChange={setFit}
           options={[
@@ -111,31 +85,19 @@ export default function Basics() {
             { value: 'relaxed', label: 'Relaxed' },
           ]}
         />
-        <Small style={{ marginTop: space.sm }}>{FIT_HELP[fit]}</Small>
+        <LuxText style={{ fontSize: 13 }}>{FIT_HELP[fit]}</LuxText>
         {!valid && (
-          <Small style={{ marginTop: space.md, color: c.warn }}>
+          <LuxText style={{ color: lux.warn, fontSize: 13 }}>
             {'Enter a height between 4\'7" and 7\'0" (140–215 cm) and a weight between 88 and 440 lb (40–200 kg).'}
-          </Small>
+          </LuxText>
         )}
-      </Screen>
+        {!edit ? <LuxDots index={1} count={4} /> : null}
+      </LuxScreen>
     </KeyboardAvoidingView>
   );
 }
 
 const s = StyleSheet.create({
-  label: { marginTop: space.lg, marginBottom: space.sm },
-  row: { flexDirection: 'row', gap: space.sm },
-  field: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: c.card,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: c.line,
-    paddingHorizontal: space.md,
-    minHeight: 56,
-  },
-  input: { flex: 1, fontSize: 22, color: c.ink, paddingVertical: 10, minWidth: 0 },
-  unit: { fontSize: 15, color: c.muted, marginLeft: 8 },
+  step: { color: lux.gold, fontSize: 13, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 6 },
+  row: { flexDirection: 'row', gap: 10 },
 });

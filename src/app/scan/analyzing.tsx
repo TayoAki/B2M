@@ -1,9 +1,9 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { BodyFigure } from '../../components/figures';
 import { Body, Button, Display, Screen } from '../../components/ui';
-import { analyzeScan, clearScanSession, type ScanResult } from '../../lib/api';
+import { analyzeScan, clearScanSession, ISSUE_TEXT, type FrameIssue, type ScanResult } from '../../lib/scan';
 import { blendScan, estimateFromBasics } from '../../lib/estimate';
 import { goHome } from '../../lib/nav';
 import { remindRemeasure } from '../../lib/notifications';
@@ -14,8 +14,8 @@ import { c, space } from '../../theme';
 export default function Analyzing() {
   const { profile, setMeasurements, notify } = useStore();
   const [tick, setTick] = useState(0);
+  const { issue } = useLocalSearchParams<{ issue?: FrameIssue }>();
   const [failed, setFailed] = useState<Extract<ScanResult, { ok: false }> | null>(null);
-  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const t = setInterval(() => setTick((n) => n + 1), 1100);
@@ -23,34 +23,31 @@ export default function Analyzing() {
   }, []);
 
   useEffect(() => {
-    let live = true;
-    analyzeScan(profile.heightCm, profile.weightKg).then((r) => {
-      if (!live) return;
-      if (r.ok) {
-        // AI-only readings are steadied with the height-and-weight estimate; calibrated
-        // geometry readings are used as measured.
-        const shown = r.method === 'ai' ? blendScan(r.measurements, profile.heightCm, profile.weightKg) : r.measurements;
-        setMeasurements(shown, 'scan', r.observations, {
-          at: Date.now(),
-          method: r.method,
-          shown,
-          raw: r.raw,
-          heightCm: profile.heightCm,
-          weightKg: profile.weightKg,
-          fit: profile.fit,
-        }, { lengths: r.lengths ?? null, posture: r.posture ?? null });
-        clearScanSession();
-        if (notify.reminders) remindRemeasure();
-        goHome();
-      } else {
-        setFailed(r);
-      }
-    });
-    return () => {
-      live = false;
-    };
+    // The photos were already read on the phone; this is just the maths, a moment's work.
+    // A short pause lets the screen show before it runs.
+    const t = setTimeout(() => {
+      if (issue && ISSUE_TEXT[issue]) return setFailed({ ok: false, reason: 'unusable_photos', message: ISSUE_TEXT[issue] });
+      const r = analyzeScan(profile.heightCm);
+      if (!r.ok) return setFailed(r);
+      // Until the scan is calibrated against tailors' tape measurements, its readings are
+      // steadied with the height-and-weight estimate; calibrated readings are used as measured.
+      const shown = r.calibrated ? r.measurements : blendScan(r.measurements, profile.heightCm, profile.weightKg);
+      setMeasurements(shown, 'scan', r.observations, {
+        at: Date.now(),
+        method: r.method,
+        shown,
+        raw: r.raw,
+        heightCm: profile.heightCm,
+        weightKg: profile.weightKg,
+        fit: profile.fit,
+      }, { lengths: r.lengths ?? null, posture: r.posture ?? null });
+      clearScanSession();
+      if (notify.reminders) remindRemeasure();
+      goHome();
+    }, 600);
+    return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [attempt]);
+  }, []);
 
   const retake = () => {
     clearScanSession();
@@ -64,31 +61,20 @@ export default function Analyzing() {
 
   if (failed) {
     const photos = failed.reason === 'unusable_photos';
-    const busy = failed.reason === 'busy';
     return (
       <Screen
         footer={
           <>
-            {photos ? (
-              <Button label="Retake photos" onPress={retake} />
-            ) : (
-              <Button label="Try again" onPress={() => {
-                  setFailed(null);
-                  setAttempt((n) => n + 1);
-                }} />
-            )}
-            <Button kind="ghost" label="Use an estimate from height and weight" onPress={useEstimate} />
+            {photos ? <Button label="Retake photos" onPress={retake} /> : null}
+            <Button kind={photos ? 'ghost' : 'primary'} label="Use an estimate from height and weight" onPress={useEstimate} />
+            {!photos ? <Button kind="ghost" label="Type my measurements" onPress={() => router.replace('/measurements')} /> : null}
           </>
         }>
-        <Display style={{ marginTop: space.xl }}>
-          {photos ? 'Those photos need a retake' : busy ? 'Too many scans for now' : 'The scan isn’t working right now'}
-        </Display>
+        <Display style={{ marginTop: space.xl }}>{photos ? 'Those photos need a retake' : 'This phone couldn’t run the scan'}</Display>
         <Body style={{ marginTop: space.sm }}>
           {photos
             ? failed.message
-            : busy
-              ? 'There have been a lot of scans from this network in the last hour. Try again later, or use an estimate for now.'
-              : 'Our measuring service had a problem, not your photos. Try again in a few minutes, or use an estimate for now. Your photos were not kept.'}
+            : 'The scan measures you on the phone itself, and this phone or browser couldn’t load the measuring part. Try again on a newer phone or another browser, or use an estimate for now. Your photos never left your phone.'}
         </Body>
       </Screen>
     );
@@ -100,7 +86,7 @@ export default function Analyzing() {
         <BodyFigure height={280} highlight={MEASUREMENT_KEYS[tick % MEASUREMENT_KEYS.length]} />
         <ActivityIndicator color={c.ink} />
         <Display style={{ fontSize: 30, lineHeight: 34, textAlign: 'center' }}>Reading your measurements</Display>
-        <Body style={{ textAlign: 'center' }}>This can take up to a minute. Keep the app open.</Body>
+        <Body style={{ textAlign: 'center' }}>Worked out on this phone. Your photos never leave it.</Body>
       </View>
     </Screen>
   );
