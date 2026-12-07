@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PoseOverlay } from '../../components/figures';
 import { lux } from '../../components/lux';
 import { detectOnDevice, PoseEngine } from '../../components/pose-engine';
-import { frameAdvice, type Advice } from '../../lib/pose-measure';
+import { FILL, frameReport, type FrameReport } from '../../lib/pose-measure';
 import { checkOnDevice, clearScanSession, ISSUE_TEXT, scanSession } from '../../lib/scan';
 import { hush, lastLine, say, sayNext, speaking } from '../../lib/voice';
 import { ADVICE, VOICE } from '../../lib/voice-lines';
@@ -35,6 +35,13 @@ const POSE: Record<Pose, { title: string; text: string }> = {
 // What the voice says while it guides someone into place.
 
 
+/** What to say for a reading: how far to move, when it's a distance problem. */
+function adviceLine(r: FrameReport) {
+  if (r.advice === 'back') return [VOICE.backSmall, ADVICE.back, VOICE.backTwo][r.steps];
+  if (r.advice === 'closer') return [VOICE.closerSmall, ADVICE.closer, VOICE.closerTwo][r.steps];
+  return ADVICE[r.advice];
+}
+
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const buzz = () => {
@@ -56,6 +63,8 @@ export default function Capture() {
   const tries = useRef(0);
   const alive = useRef(true);
   const finished = useRef(false);
+  const [fill, setFill] = useState<number | null>(null);
+  const [inPlace, setInPlace] = useState(false);
   const sensorless = level.available === false;
 
   useEffect(() => {
@@ -143,11 +152,13 @@ export default function Capture() {
     let stopped = false;
     const live = () => alive.current && !stopped;
     (async () => {
-      await wait(3500); // time to walk back or turn
-      let inPlace = 0;
+      await wait(3000); // time to walk back or turn
+      let good = 0;
       let misses = 0;
-      let last: Advice | null = null;
+      let last = '';
       let saidAt = Date.now();
+      let tooBig = 0; // readings in a row asking to step back
+      let roomHint = false;
       while (live()) {
         const lv = levelRef.current;
         if (lv.available && !lv.upright) {
@@ -157,41 +168,51 @@ export default function Capture() {
           return;
         }
         const frame = await grabFrame();
-        let advice: Advice | null = null;
+        let rep: FrameReport | null = null;
         if (frame) {
           try {
-            advice = frameAdvice(await detectOnDevice(frame), poseRef.current, facingRef.current === 'front');
+            rep = frameReport(await detectOnDevice(frame), poseRef.current, facingRef.current === 'front');
           } catch {
-            advice = null;
+            rep = null;
           }
         }
         if (!live()) return;
-        if (!advice) {
+        if (!rep) {
           // The coach can't run here: fall back to a plain countdown.
-          if (++misses >= 2) {
-            return startCountdown(NEXT_DELAY + 1, VOICE.fallback);
-          }
+          if (++misses >= 2) return startCountdown(NEXT_DELAY + 1, VOICE.fallback);
           continue;
         }
-        if (advice === 'ok') {
-          if (++inPlace >= 2) {
+        setFill(rep.fill);
+        setInPlace(rep.advice === 'ok');
+        if (rep.advice === 'ok') {
+          // Two good readings in a row, then the photo straight away, before anyone drifts.
+          if (++good >= 2) {
             setMessage(VOICE.perfect);
-            return startCountdown(5, VOICE.perfect);
+            return startCountdown(2, VOICE.perfect);
           }
           setMessage('That’s it. Stay there.');
-          last = advice;
-        } else {
-          inPlace = 0;
-          setMessage(ADVICE[advice]);
+          last = 'ok';
+          continue; // read again at once to confirm
+        }
+        good = 0;
+        tooBig = rep.advice === 'back' || rep.advice === 'head' || rep.advice === 'feet' ? tooBig + 1 : 0;
+        const line = adviceLine(rep);
+        setMessage(line);
+        // A small room: after several tries of stepping back, suggest moving the phone instead.
+        if (tooBig >= 8 && !roomHint && !(await speaking())) {
+          roomHint = true;
+          setMessage(VOICE.roomTooSmall);
+          say(VOICE.roomTooSmall, true);
+          saidAt = Date.now();
+          last = VOICE.roomTooSmall;
+        } else if ((line !== last || Date.now() - saidAt > 4500) && !(await speaking())) {
           // Say it when it changes and remind every few seconds, without cutting off a longer
           // instruction that is still being spoken.
-          if ((advice !== last || Date.now() - saidAt > 5000) && !(await speaking())) {
-            say(ADVICE[advice], true);
-            saidAt = Date.now();
-            last = advice;
-          }
+          say(line, true);
+          saidAt = Date.now();
+          last = line;
         }
-        await wait(600);
+        await wait(250);
       }
     })();
     return () => {
@@ -256,7 +277,7 @@ export default function Capture() {
 
   useEffect(() => {
     if (phase !== 'countdown') return;
-    if (count <= 3 && count > 0) say([VOICE.one, VOICE.two, VOICE.three][count - 1], true);
+    if (countFrom >= 4 && count <= 3 && count > 0) say([VOICE.one, VOICE.two, VOICE.three][count - 1], true);
     const t = setTimeout(() => {
       // If the phone is knocked over or picked up mid-countdown, wait for it to be propped again.
       const lv = levelRef.current;
@@ -270,7 +291,7 @@ export default function Capture() {
       else setCount(count - 1);
     }, 1000);
     return () => clearTimeout(t);
-  }, [phase, count, shoot]);
+  }, [phase, count, countFrom, shoot]);
 
   const status =
     phase === 'setup'
@@ -308,9 +329,9 @@ export default function Capture() {
       <Frame />
       <View style={[StyleSheet.absoluteFill, s.guideWrap, { paddingTop: insets.top + 120, paddingBottom: insets.bottom + 150 }]} pointerEvents="none">
         {pose === 'front' ? (
-          <Image source={guide} style={[s.guide, phase === 'countdown' && { opacity: 1 }]} resizeMode="contain" accessibilityIgnoresInvertColors />
+          <Image source={guide} style={[s.guide, (phase === 'countdown' || (phase === 'framing' && inPlace)) && { opacity: 1 }]} resizeMode="contain" accessibilityIgnoresInvertColors />
         ) : (
-          <PoseOverlay pose="side" ok={phase === 'countdown'} />
+          <PoseOverlay pose="side" ok={phase === 'countdown' || (phase === 'framing' && inPlace)} />
         )}
       </View>
 
@@ -343,6 +364,8 @@ export default function Capture() {
           <Text style={s.text}>{message ?? POSE[pose].text}</Text>
         </View>
       </View>
+
+      {phase === 'framing' ? <DistanceMeter fill={fill} top={insets.top + 150} /> : null}
 
       {phase === 'framing' && message ? (
         <View style={[s.adviceWrap, { bottom: insets.bottom + 150 }]} pointerEvents="none">
@@ -439,6 +462,28 @@ function Frame() {
   );
 }
 
+/**
+ * How big you are in the picture, live: the dot moves up as you come closer and down as you
+ * step back; the gold band is the right distance.
+ */
+function DistanceMeter({ fill, top }: { fill: number | null; top: number }) {
+  const H = 240;
+  const lo = 0.3;
+  const hi = 1.1;
+  const at = (f: number) => H - ((Math.min(hi, Math.max(lo, f)) - lo) / (hi - lo)) * H;
+  const ok = fill != null && fill >= FILL.min && fill <= FILL.max;
+  return (
+    <View style={[s.meter, { top }]} pointerEvents="none" accessibilityLabel={fill == null ? 'Looking for you' : ok ? 'Right distance' : fill > FILL.max ? 'Too close' : 'Too far'}>
+      <Text style={s.meterLabel}>Too{'\n'}close</Text>
+      <View style={[s.meterTrack, { height: H }]}>
+        <View style={[s.meterZone, { top: at(FILL.max), height: at(FILL.min) - at(FILL.max) }]} />
+        {fill != null ? <View style={[s.meterDot, { top: at(fill) - 11 }, ok && s.meterDotOk]} /> : null}
+      </View>
+      <Text style={s.meterLabel}>Too{'\n'}far</Text>
+    </View>
+  );
+}
+
 /** Countdown ring: seconds left, with a gold arc that empties. */
 function Timer({ value, total, running }: { value: number; total: number; running: boolean }) {
   const r = 20;
@@ -513,6 +558,12 @@ const s = StyleSheet.create({
   panelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   timerSlot: { width: 48, alignItems: 'center' },
   timer: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  meter: { position: 'absolute', right: 10, alignItems: 'center', gap: 6 },
+  meterLabel: { color: '#fff', fontSize: 11, fontWeight: '700', textAlign: 'center', textShadowColor: 'rgba(0,0,0,0.8)', textShadowRadius: 4 },
+  meterTrack: { width: 14, borderRadius: 7, backgroundColor: 'rgba(0,0,0,0.45)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.5)' },
+  meterZone: { position: 'absolute', left: 1, right: 1, borderRadius: 6, backgroundColor: 'rgba(201,169,106,0.75)' },
+  meterDot: { position: 'absolute', left: -5, width: 22, height: 22, borderRadius: 11, backgroundColor: '#fff', borderWidth: 3, borderColor: '#0B0B0C' },
+  meterDotOk: { backgroundColor: lux.goldLight },
   adviceWrap: { position: 'absolute', left: 16, right: 16, alignItems: 'center' },
   advice: {
     color: lux.goldLight,

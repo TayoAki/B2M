@@ -2,7 +2,7 @@
 // geometry/test_measure.py for the server version.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkPhoto, ellipsePerimeter, frameAdvice, measure, personHeightPx, toView, Unusable } from './pose-measure.ts';
+import { checkPhoto, ellipsePerimeter, frameAdvice, frameReport, measure, personHeightPx, toView, Unusable } from './pose-measure.ts';
 
 // A 180 cm person drawn at 2 px per cm in a 500 x 420 image. Top of head at row 20.
 const PX = 2, H = 420, W = 500, TOP = 20;
@@ -149,4 +149,20 @@ test('the voice coach: closer, back, left or right, arms, turn, then ok', () => 
   assert.equal(frameAdvice(shot(landmarks(DEPTH, false)), 'side', true), 'ok');
   assert.equal(frameAdvice({ ...shot(lm), light: 10 }, 'front', true), 'too_dark');
   assert.equal(frameAdvice({ ...shot(lm), poses: [] }, 'front', true), 'no_person');
+});
+
+test('the coach does not loop on a hidden ankle or on something above the head', () => {
+  const shot = (lm, mask = null) => ({ width: W, height: H, poses: [lm], mask, light: 140 });
+  // Side-on, the far ankle is hidden behind the near leg.
+  const side = landmarks(DEPTH, false).map((p, i) => (i === 27 || i === 29 || i === 31 ? [p[0], p[1], 0.1] : p));
+  assert.equal(frameAdvice(shot(side), 'side', true), 'ok');
+  // A lamp or door frame at the very top of the picture, away from the head.
+  const lamp = person(WIDTH);
+  for (let y = 0; y < 6; y++) lamp.rows[y] = [10, 40];
+  const r = frameReport(shot(landmarks(WIDTH), lamp), 'front', true);
+  assert.notEqual(r.advice, 'head');
+  // How far to move: well too far away asks for two steps, nearly right for a small one.
+  const scaled = (k) => shot(landmarks(WIDTH).map(([x, y, v]) => [0.5 + (x - 0.5) * k, 0.5 + (y - 0.5) * k, v]));
+  assert.deepEqual([frameReport(scaled(0.45), 'front', true).advice, frameReport(scaled(0.45), 'front', true).steps], ['closer', 2]);
+  assert.deepEqual([frameReport(scaled(0.6), 'front', true).advice, frameReport(scaled(0.6), 'front', true).steps], ['closer', 1]);
 });

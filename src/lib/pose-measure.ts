@@ -499,48 +499,115 @@ export type Advice =
   | 'no_person' | 'more_than_one' | 'too_dark' | 'closer' | 'back' | 'feet' | 'head'
   | 'step_left' | 'step_right' | 'arms' | 'face' | 'turn' | 'ok';
 
-/** How much of the photo's height the body should fill: big enough to measure, with a margin. */
-export const FILL = { min: 0.62, max: 0.9 };
+/**
+ * How much of the photo's height the body should fill. Wide on purpose: one step can change
+ * it by a fifth, and a narrow band made people overshoot back and forth. The measuring itself
+ * only needs the body to fill 45% of the photo (checkFrame).
+ */
+export const FILL = { min: 0.55, max: 0.93, target: 0.76 };
+
+export type FrameReport = {
+  advice: Advice;
+  /** Share of the photo's height the body fills, 0-1, or null if no body was found. */
+  fill: number | null;
+  /** How far to move for 'closer' and 'back': a small step, one step or two. */
+  steps: 0 | 1 | 2;
+};
+
+/** Top of the person: the first mask row with person pixels near the head, else from the face. */
+function headTop(d: Detection, P: [number, number, number][]) {
+  const nose = P[NOSE];
+  const fallback = nose[1] - 0.6 * Math.abs(nose[1] - mean(P[L_SH][1], P[R_SH][1]));
+  if (!d.mask) return fallback;
+  // Only look in the columns around the head, so a door frame or lamp at the top of the
+  // picture isn't taken for the person's head.
+  const half = Math.max(0.06, Math.abs(P[L_SH][0] - P[R_SH][0]) * 0.6);
+  const x0 = (nose[0] - half) * d.mask.w;
+  const x1 = (nose[0] + half) * d.mask.w;
+  const limit = Math.max(0, nose[1]) * d.mask.h;
+  for (let y = 0; y < Math.min(d.mask.h, limit); y++) {
+    const row = d.mask.rows[y];
+    for (let i = 0; i + 1 < row.length; i += 2) if (row[i + 1] >= x0 && row[i] <= x1) return y / d.mask.h;
+  }
+  return fallback;
+}
+
+/** Does the person's own outline run into the bottom edge of the picture? */
+function touchesBottom(d: Detection, P: [number, number, number][]) {
+  if (!d.mask) return false;
+  const xs = [L_HEEL, R_HEEL, L_FOOT, R_FOOT].map((i) => P[i][0]);
+  const x0 = (Math.min(...xs) - 0.05) * d.mask.w;
+  const x1 = (Math.max(...xs) + 0.05) * d.mask.w;
+  const row = d.mask.rows[d.mask.h - 1] || [];
+  for (let i = 0; i + 1 < row.length; i += 2) if (row[i + 1] >= x0 && row[i] <= x1) return true;
+  return false;
+}
+
+const MEASURE_ISSUE: Partial<Record<Issue, Advice>> = {
+  arms_too_close: 'arms',
+  too_far: 'closer',
+  feet_cut_off: 'feet',
+  head_cut_off: 'head',
+  not_facing: 'face',
+  not_side_on: 'turn',
+  no_person: 'no_person',
+  more_than_one: 'more_than_one',
+  too_dark: 'too_dark',
+};
 
 /**
- * What the person should do next, from a quick low-resolution preview shot. Uses body points
- * only, so it is fast. `mirrored`: the photo is mirrored like a selfie (front camera), so
- * the person's left is on the photo's left.
+ * What the person should do next, from a quick low-resolution preview shot. When it says
+ * 'ok' it has also run the full photo check (checkPhoto) on the same preview, so the real
+ * photo taken a moment later passes too. `mirrored`: the photo is mirrored like a selfie
+ * (front camera), so the person's left is on the photo's left.
  */
-export function frameAdvice(d: Detection, pose: 'front' | 'side', mirrored: boolean): Advice {
-  if (!d.poses.length) return 'no_person';
-  if (d.poses.length > 1 && mean(...d.poses[1].map((p) => p[2])) > 0.6) return 'more_than_one';
-  if (d.light < DARK) return 'too_dark';
+export function frameReport(d: Detection, pose: 'front' | 'side', mirrored: boolean): FrameReport {
+  const r = (advice: Advice, fill: number | null = null, steps: 0 | 1 | 2 = 0): FrameReport => ({ advice, fill, steps });
+  if (!d.poses.length) return r('no_person');
+  if (d.poses.length > 1 && mean(...d.poses[1].map((p) => p[2])) > 0.6) return r('more_than_one');
+  if (d.light < DARK) return r('too_dark');
   const P = d.poses[0];
   const x = (i: number) => P[i][0];
   const y = (i: number) => P[i][1];
   const feetY = Math.max(y(L_HEEL), y(R_HEEL), y(L_FOOT), y(R_FOOT));
-  const feetSeen = Math.min(P[L_ANK][2], P[R_ANK][2]) > 0.3;
-  // Top of the head: from the mask when there is one, else a little above the eyes.
-  let topY = y(NOSE) - 0.6 * Math.abs(y(NOSE) - mean(y(L_SH), y(R_SH)));
-  if (d.mask) {
-    const firstRow = d.mask.rows.findIndex((r) => r.length > 0);
-    if (firstRow >= 0) topY = firstRow / d.mask.h;
-  }
-  if (feetY > 1.0 || !feetSeen) return 'feet';
-  if (topY < 0.01 || y(NOSE) < 0) return 'head';
-  const fill = feetY - topY;
-  if (fill > FILL.max) return 'back';
-  if (fill < FILL.min) return 'closer';
+  const topY = headTop(d, P);
+  const fill = Math.max(0, Math.min(1.2, feetY - topY));
+  // Side-on, one leg hides the other, so one clearly seen ankle is enough.
+  const ankleSeen = pose === 'side' ? Math.max(P[L_ANK][2], P[R_ANK][2]) : Math.min(P[L_ANK][2], P[R_ANK][2]);
+  // One step at about 2.5 m changes your size in the picture by about a quarter. Aim for
+  // halfway between the edge of the good zone and its middle.
+  const stepsFor = (ratio: number): 0 | 1 | 2 => (ratio > 1.45 ? 2 : ratio > 1.15 ? 1 : 0);
+  const backBy = fill / ((FILL.max + FILL.target) / 2);
+  const closerBy = (FILL.min + FILL.target) / 2 / Math.max(fill, 0.05);
+  if (feetY > 0.995 || touchesBottom(d, P) || (ankleSeen < 0.15 && feetY > 0.9)) return r('feet', fill, stepsFor(backBy));
+  if (topY < 0.012 || y(NOSE) < 0) return r('head', fill, stepsFor(backBy));
+  if (fill > FILL.max) return r('back', fill, stepsFor(backBy));
+  if (fill < FILL.min) return r('closer', fill, stepsFor(closerBy));
   const cx = mean(x(L_SH), x(R_SH), x(L_HIP), x(R_HIP));
-  if (cx < 0.36 || cx > 0.64) {
+  if (cx < 0.33 || cx > 0.67) {
     // Mirrored: someone too far to the photo's left is too far to their own left.
     const onTheirLeft = mirrored ? cx < 0.5 : cx > 0.5;
-    return onTheirLeft ? 'step_right' : 'step_left';
+    return r(onTheirLeft ? 'step_right' : 'step_left', fill);
   }
   const span = Math.abs(x(L_SH) - x(R_SH));
   if (pose === 'front') {
-    if (span < 0.12 * fill) return 'face';
+    if (span < 0.12 * fill) return r('face', fill);
     // Arms held out like an A: each wrist clearly outside the hip on its side.
     const gap = (wr: number, hip: number, other: number) => Math.sign(x(hip) - x(other)) * (x(wr) - x(hip));
-    if (gap(L_WR, L_HIP, R_HIP) < 0.03 * fill || gap(R_WR, R_HIP, L_HIP) < 0.03 * fill) return 'arms';
+    if (gap(L_WR, L_HIP, R_HIP) < 0.03 * fill || gap(R_WR, R_HIP, L_HIP) < 0.03 * fill) return r('arms', fill);
   } else if (span > 0.12 * fill) {
-    return 'turn';
+    return r('turn', fill);
   }
-  return 'ok';
+  // Same test the real photo gets, so "Perfect" is never followed by a retake.
+  if (d.mask) {
+    try {
+      checkPhoto(d, pose);
+    } catch (e) {
+      if (e instanceof Unusable) return r(MEASURE_ISSUE[e.issue] ?? 'no_person', fill);
+      throw e;
+    }
+  }
+  return r('ok', fill);
 }
+
+export const frameAdvice = (d: Detection, pose: 'front' | 'side', mirrored: boolean): Advice => frameReport(d, pose, mirrored).advice;
