@@ -30,6 +30,8 @@ const PART = {
 };
 const FIT = { slim: 3, regular: 5, relaxed: 6 }; // Slim fit, Standard, Relaxed fit
 const CLASSIC_LENGTH = 2;
+/** The factory's "Brand label" item; empty on our account until the Nyoni label is registered. */
+const BRAND_LABEL_ITEM = 1733;
 const POINTS = {
   jacket: { backLength: 1116, shoulders: 1110, chest: 1106, waist: 1107, hips: 1108, sleeve: [1111, 1112], neck: 1105 },
   trousers: { outseam: [1152, 1153], waist: 1150, hips: 1151 },
@@ -61,7 +63,14 @@ export function lengths(profile) {
 const opt = (group, value) => OPTIONS[group]?.[value]?.factory;
 
 /** The order for one design. Returns { order, notes, problems }; problems block sending. */
+/** Link to the label artwork (server/catalog/label/nyoni.jpg) that the factory can open. */
+function labelLink() {
+  const base = process.env.PUBLIC_URL || (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : '');
+  return base ? `${base.replace(/\/$/, '')}/v1/catalog/image?f=label/nyoni.jpg` : null;
+}
+
 export function buildOrder({ design: d, profile, customer, eventDate }) {
+  const labelUrl = labelLink();
   const problems = [];
   const notes = [];
   const m = profile?.measurements;
@@ -139,9 +148,20 @@ export function buildOrder({ design: d, profile, customer, eventDate }) {
     ? [{ typeID: 1, optionID: Number(d.monogramPosition ?? 1214), colorID: Number(d.monogramColor ?? 1210), fontID: Number(d.monogramFont ?? 1658), content: d.monogram.trim().slice(0, 12), img: [], imgID: 0, remark: '', standardID: 8397, bodyImg: [] }]
     : [];
 
+  // Brand label. The factory registers a label on our account and gives it an id; an order
+  // names it by that id (tradeMark). Until FACTORY_BRAND_MARK_ID is set, every order carries
+  // a written instruction with a link to the artwork instead, so nothing ships unbranded.
+  const markId = Number(process.env.FACTORY_BRAND_MARK_ID) || 0;
+  const tradeMark = markId ? [{ id: Number(process.env.FACTORY_BRAND_LABEL_ITEM) || BRAND_LABEL_ITEM, markID: markId }] : [];
+  const labelNote = markId
+    ? null
+    : `Brand label: Nyoni woven label, white script "Nyoni" on black, inside the jacket.${labelUrl ? ` Artwork: ${labelUrl}` : ''}`;
+  if (!markId) notes.push('Nyoni brand label not registered with the factory yet: sent as a written instruction.');
+
   const tailorNotes = (profile.observations || []).slice(0, 3);
   const requirement = [
     ...(notes.length || tailorNotes.length ? [{ typeValue: 1, requirements: [...notes, ...tailorNotes].join(' ').slice(0, 900) }] : []),
+    ...(labelNote ? [{ typeValue: 2, requirements: labelNote }] : []),
     { typeValue: 3, requirements: `Nyoni Couture app order. Fit: ${profile.fit}. ${profile.source === 'scan' ? 'Measured by photo scan' : 'Measurements entered by customer'}; confirmed by a Nyoni tailor.` },
   ];
 
@@ -159,6 +179,7 @@ export function buildOrder({ design: d, profile, customer, eventDate }) {
     materials,
     specialBodyList: part === 'trousers' ? [] : special,
     monograms: part === 'jacket' ? monograms : [],
+    ...(part === 'jacket' && tradeMark.length ? { tradeMark } : {}),
     styleMaps: [],
     bodyPictureAndShapes: [],
     requirement,

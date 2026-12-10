@@ -99,6 +99,8 @@ test('option drawings are served, other paths are not', async () => {
   for (const f of Object.values(options).flatMap((g) => Object.values(g).map((v) => v.image))) assert.ok(catalog.image(f)?.length > 500, f);
   assert.equal(catalog.image('options/../pricing.json'), null);
   assert.equal(catalog.image('options/LAPEL-peak.jpg'), null);
+  assert.ok(catalog.image('label/nyoni.jpg').length > 5000, 'the brand label artwork');
+  assert.equal(catalog.image('label/other.jpg'), null);
 });
 
 test('buttons, linings and thread colours are served from the trims catalog', async () => {

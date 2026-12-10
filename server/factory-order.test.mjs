@@ -85,3 +85,22 @@ test('choices from "All factory options" go into the order by id; unknown ids ar
   assert.equal(jacket.orderOptions.some((o) => o.id === 99999), false);
   assert.equal(trousers.orderOptions.some((o) => o.optionID === 424242), false);
 });
+
+test('the Nyoni brand label: a written instruction with the artwork until the factory registers it, then by id', () => {
+  process.env.PUBLIC_URL = 'https://api.test';
+  delete process.env.FACTORY_BRAND_MARK_ID;
+  let { order, notes } = buildOrder({ design, profile, customer: 'A' });
+  let [jacket, trousers] = order.orderDetail.productDetails;
+  assert.equal(jacket.tradeMark, undefined);
+  const said = jacket.requirement.map((r) => r.requirements).join(' ');
+  assert.match(said, /Nyoni woven label/);
+  assert.match(said, /https:\/\/api\.test\/v1\/catalog\/image\?f=label\/nyoni\.jpg/);
+  assert.ok(notes.some((n) => /not registered/.test(n)));
+  process.env.FACTORY_BRAND_MARK_ID = '5521';
+  ({ order, notes } = buildOrder({ design, profile, customer: 'A' }));
+  [jacket, trousers] = order.orderDetail.productDetails;
+  assert.deepEqual(jacket.tradeMark, [{ id: 1733, markID: 5521 }]);
+  assert.equal(trousers.tradeMark, undefined, 'label goes in the jacket');
+  assert.ok(!jacket.requirement.some((r) => /woven label/.test(r.requirements)));
+  delete process.env.FACTORY_BRAND_MARK_ID;
+});
