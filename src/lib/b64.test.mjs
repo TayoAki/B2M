@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import { b64ToBytes, b64ToFloat32 } from './b64.ts';
 
 test('depth maps from the iPhone decode exactly: bytes and Float32 metres', () => {
