@@ -50,7 +50,7 @@
     "server": "node server/index.mjs",
     "test": "node --test src/lib/*.test.mjs server/*.test.mjs",
     "lint": "expo lint",
-    "build:web": "node scripts/pose-files.mjs && expo export --platform web --output-dir dist",
+    "build:web": "node scripts/pose-files.mjs && expo export --platform web --output-dir dist && node scripts/site-url.mjs",
     "start:web": "node scripts/serve-web.mjs dist",
     "calibrate": "node scripts/calibrate.mjs",
     "announce": "node scripts/announce.mjs",

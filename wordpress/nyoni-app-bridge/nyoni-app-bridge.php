@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Nyoni Couture App Bridge
- * Description: Connects the Nyoni Couture app. Receives Square webhooks at /wp-json/nyoni/v1/square-webhook and forwards them to the app so customers get order updates,, emails app sign-in codes through this site's mail set-up (/wp-json/nyoni/v1/app-mail), and tells the app when a website order changes status.
- * Version: 1.2.0
+ * Description: Connects the Nyoni Couture app. Adds [nyoni_button] and [nyoni_app] shortcodes, an optional floating "Get my size" button and a size link on product pages. Receives Square webhooks at /wp-json/nyoni/v1/square-webhook and forwards them to the app so customers get order updates,, emails app sign-in codes through this site's mail set-up (/wp-json/nyoni/v1/app-mail), and tells the app when a website order changes status.
+ * Version: 1.3.0
  * Requires PHP: 7.4
  *
  * Settings go in wp-config.php (never in the database or this file):
@@ -17,6 +17,9 @@
 if (!defined('ABSPATH')) {
     exit;
 }
+
+// Buttons, the embedded app and size links on the website (1.3+).
+require_once __DIR__ . '/site-buttons.php';
 
 /** The exact URL registered in Square; Square signs this URL followed by the raw body. */
 function nyoni_app_bridge_notification_url() {
