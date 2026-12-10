@@ -22,7 +22,7 @@ export default function Analyzing() {
     // A short pause lets the screen show before it runs.
     const t = setTimeout(() => {
       if (issue && ISSUE_TEXT[issue]) return setFailed({ ok: false, reason: 'unusable_photos', message: ISSUE_TEXT[issue] });
-      const r = analyzeScan(profile.heightCm, profile.weightKg);
+      const r = analyzeScan(profile.heightCm, profile.weightKg, profile.usualJacket);
       if (!r.ok) return setFailed(r);
       // The body model already weighs the photo readings against height and weight (and
       // falls back to them for a reading that is clearly wrong), so its result is shown as is.
@@ -50,7 +50,7 @@ export default function Analyzing() {
   };
   const useEstimate = () => {
     clearScanSession();
-    setMeasurements(estimateFromBasics(profile.heightCm, profile.weightKg), 'estimate');
+    setMeasurements(estimateFromBasics(profile.heightCm, profile.weightKg, profile.usualJacket), 'estimate');
     goHome();
   };
 

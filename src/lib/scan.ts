@@ -54,11 +54,11 @@ export type ScanResult =
   | { ok: false; reason: 'unusable_photos'; message: string }
   | { ok: false; reason: 'unavailable' };
 
-export function analyzeScan(heightCm: number, weightKg: number): ScanResult {
+export function analyzeScan(heightCm: number, weightKg: number, usualJacket?: number | null): ScanResult {
   const { front, side } = scanSession;
   if (!front?.length || !side?.length) return { ok: false, reason: 'unavailable' };
   try {
-    const r = measure(front, side, heightCm, calibration as Calibration, weightKg);
+    const r = measure(front, side, heightCm, calibration as Calibration, weightKg, usualJacket);
     return {
       ok: true,
       measurements: r.measurements,

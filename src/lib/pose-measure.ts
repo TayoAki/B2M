@@ -462,7 +462,7 @@ function readSide(v: View, heightCm: number): SideRead {
  * doesn't move the result), and the ANSUR II model turns them into girths and lengths. The
  * tailor-day calibration, once fitted, is applied last.
  */
-export function measure(front: View | View[], side: View | View[], heightCm: number, calib: Calibration, weightKg?: number): DeviceScan {
+export function measure(front: View | View[], side: View | View[], heightCm: number, calib: Calibration, weightKg?: number, usualJacket?: number | null): DeviceScan {
   const fronts = (Array.isArray(front) ? front : [front]).map((v) => readFront(v, heightCm));
   const sides = (Array.isArray(side) ? side : [side]).map((v) => readSide(v, heightCm));
   const fm = (k: keyof FrontRead) => median(fronts.map((f) => f[k] as number));
@@ -485,7 +485,7 @@ export function measure(front: View | View[], side: View | View[], heightCm: num
   // Weight isn't known (older callers): use a typical weight for the height, so the model
   // leans on the photos.
   const weight = weightKg ?? 22.5 * (heightCm / 100) ** 2;
-  const raw = fromReadings(readings, heightCm, weight, (calib.fitted_on ?? 0) > 0);
+  const raw = fromReadings(readings, heightCm, weight, (calib.fitted_on ?? 0) > 0, usualJacket);
   const out = {} as Measurements;
   for (const k of KEYS) {
     const c = calib.measurements[k] ?? { scale: 1, offset: 0 };

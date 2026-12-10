@@ -50,3 +50,12 @@ test('a whole-inch chest is not tipped down by floating point', () => {
   assert.equal(s.jacketChest, 42);
   assert.equal(suitSize({ ...m(40, 34), chest: inToCm(39) }, 178, 'regular').jacketChest, 40);
 });
+
+test('between sizes: near the line, both sizes; clearly inside one, just that one', () => {
+  const at = (inches) => suitSize({ ...m(40, 34), chest: inToCm(inches) }, 178, 'regular');
+  assert.deepEqual([at(45.2).jacketLabel, at(45.2).jacketAlt], ['46R', '44R']);
+  assert.deepEqual([at(44.7).jacketLabel, at(44.7).jacketAlt], ['44R', '46R']);
+  assert.equal(at(44).jacketAlt, null);
+  assert.deepEqual([at(43.2).jacketLabel, at(43.2).jacketAlt], ['44R', '42R']);
+  assert.equal(at(42.1).jacketAlt, null);
+});

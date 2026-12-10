@@ -85,7 +85,7 @@ export default function Prep() {
   };
 
   const useEstimate = () => {
-    setMeasurements(estimateFromBasics(profile.heightCm, profile.weightKg), 'estimate');
+    setMeasurements(estimateFromBasics(profile.heightCm, profile.weightKg, profile.usualJacket), 'estimate');
     goHome();
   };
 

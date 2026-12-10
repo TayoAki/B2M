@@ -23,7 +23,15 @@ export type SuitSize = {
   eu: number;
   alpha: string;
   jacketSleeveIn: number;
+  /**
+   * When the chest sits within about half an inch of the line between two jacket sizes: the
+   * other size, worth trying too (jacketLabel is the one to try first). Null when it's clear.
+   */
+  jacketAlt: string | null;
 };
+
+// How close to the line between two jacket sizes counts as "between sizes", in inches.
+const BETWEEN_IN = 0.6;
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
@@ -51,8 +59,13 @@ function alphaFor(chest: number) {
 }
 
 export function suitSize(m: Measurements, heightCm: number, fit: Fit): SuitSize {
-  const jacketChest = clamp(toEven(cmToIn(m.chest), fit), 32, 60);
+  const chestIn = cmToIn(m.chest);
+  const jacketChest = clamp(toEven(chestIn, fit), 32, 60);
   const jacketLength = jacketLengthFor(heightCm);
+  // Near a size line, the size on the other side is just as likely to fit.
+  const lo = clamp(toEven(chestIn - BETWEEN_IN, fit), 32, 60);
+  const hi = clamp(toEven(chestIn + BETWEEN_IN, fit), 32, 60);
+  const alt = lo !== hi ? (jacketChest === lo ? hi : lo) : null;
   const trouserWaist = clamp(Math.round(cmToIn(m.waist)), 26, 56);
   const trouserInseam = clamp(Math.round(cmToIn(m.inseam)), 26, 40);
   const shirtNeck = Math.round((cmToIn(m.neck) + 0.5) * 2) / 2;
@@ -72,6 +85,7 @@ export function suitSize(m: Measurements, heightCm: number, fit: Fit): SuitSize 
     eu: jacketChest + 10,
     alpha: alphaFor(jacketChest),
     jacketSleeveIn: Math.round(cmToIn(m.sleeve) * 2) / 2,
+    jacketAlt: alt ? `${alt}${jacketLength}` : null,
   };
 }
 

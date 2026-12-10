@@ -7,10 +7,10 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
  * Statistical starting point from height and weight alone. Used when there is
  * no scan, and as an anchor that keeps a scan result inside a plausible range.
  */
-export function estimateFromBasics(heightCm: number, weightKg: number): Measurements {
+export function estimateFromBasics(heightCm: number, weightKg: number, usualJacket?: number | null): Measurements {
   // Fitted on the ANSUR II survey of 4,082 men (see body-model.ts): about 1 to 3.5 cm from a
   // tape measure on average, depending on the measurement.
-  return fromBasics(heightCm, weightKg);
+  return fromBasics(heightCm, weightKg, usualJacket);
 }
 
 /**

@@ -29,13 +29,31 @@ export type Readings = {
   inseam: number | null;
 };
 
+// A man's usual jacket size is about his chest in inches, give or take an inch (brands and fit
+// preferences differ). As evidence it's about as strong as a good photo reading.
+const USUAL_JACKET_ERROR_CM = 2.54;
+
+/**
+ * Bring in the customer's usual jacket size, if they gave one: the chest is pulled towards it
+ * in proportion to how reliable each is. `chestErrorCm` is the typical error of the chest
+ * worked out so far. The neck follows the chest.
+ */
+function withUsualJacket(m: Measurements, usualJacket: number | null | undefined, chestErrorCm: number, H: number, W: number): Measurements {
+  if (!usualJacket || usualJacket < 30 || usualJacket > 64) return m;
+  const prior = usualJacket * 2.54;
+  const wUsual = 1 / USUAL_JACKET_ERROR_CM ** 2;
+  const wModel = 1 / chestErrorCm ** 2;
+  const chest = (m.chest * wModel + prior * wUsual) / (wModel + wUsual);
+  return { ...m, chest: r1(chest), neck: r1(lin(M.photo.neck, [chest, H, W])) };
+}
+
 /** Typical measurements for a height and weight: used with no photos, and as a safety net. */
-export function fromBasics(heightCm: number, weightKg: number): Measurements {
+export function fromBasics(heightCm: number, weightKg: number, usualJacket?: number | null): Measurements {
   const H = heightCm;
   const W = weightKg;
   const bmi = W / (H / 100) ** 2;
   const x = [H, W, bmi];
-  return {
+  const m = {
     chest: r1(lin(M.basics.chest, x)),
     waist: r1(lin(M.basics.waist, x)),
     hips: r1(lin(M.basics.hips, x)),
@@ -44,6 +62,7 @@ export function fromBasics(heightCm: number, weightKg: number): Measurements {
     sleeve: r1(lin(M.basics.sleeve, x)),
     inseam: r1(lin(M.basics.inseam, x)),
   };
+  return withUsualJacket(m, usualJacket, typical(M.accuracy_cm.chest.basics), H, W);
 }
 
 // A photo girth more than this far from the typical value for the height and weight is more
@@ -77,7 +96,7 @@ function photoShare(k: 'chest' | 'waist' | 'hips', calibrated: boolean) {
  * and the gap between the legs starts below the crotch). The neck follows the chest. The photo
  * lengths are still kept with the scan, so tailor checks can teach the model to use them.
  */
-export function fromReadings(r: Readings, heightCm: number, weightKg: number, calibrated = false): Measurements {
+export function fromReadings(r: Readings, heightCm: number, weightKg: number, calibrated = false, usualJacket?: number | null): Measurements {
   const H = heightCm;
   const W = weightKg;
   const base = fromBasics(H, W);
@@ -89,7 +108,7 @@ export function fromReadings(r: Readings, heightCm: number, weightKg: number, ca
     return base[k] + share * (Math.min(hi, Math.max(lo, photo)) - base[k]);
   };
   const chest = girth('chest', r.chestW, r.chestD);
-  return {
+  const m = {
     chest: r1(chest),
     waist: r1(girth('waist', r.waistW, r.waistD)),
     hips: r1(girth('hips', r.hipsW, r.hipsD)),
@@ -98,24 +117,28 @@ export function fromReadings(r: Readings, heightCm: number, weightKg: number, ca
     sleeve: base.sleeve,
     inseam: base.inseam,
   };
+  // The chest's typical error so far: photo and height-and-weight combined.
+  const b = typical(M.accuracy_cm.chest.basics);
+  const p = calibrated ? typical(M.accuracy_cm.chest.photoNoisy1cm) : PHOTO_ERROR_CM.uncalibrated;
+  return withUsualJacket(m, usualJacket, 1 / Math.sqrt(1 / b ** 2 + 1 / p ** 2), H, W);
 }
 
 export const modelSource = M.source;
 /** Bumped whenever the model changes how readings become measurements. */
-export const MODEL_VERSION = 'ansur-ii-v2-weighted';
+export const MODEL_VERSION = 'ansur-ii-v3-usual-size';
 
 /**
  * A saved scan worked out again with the current model, from the photo readings it kept
  * (the photos themselves are never kept). Null if there's nothing to redo.
  */
-export function refreshScan(p: Profile, calib?: { fitted_on?: number; measurements: Record<string, { scale: number; offset: number }> }): Profile | null {
+export function refreshScan(p: Profile, calib?: { fitted_on?: number; measurements: Record<string, { scale: number; offset: number }> }, force = false): Profile | null {
   const scan = p.lastScan;
   const geo = scan?.raw?.geometry;
   const r = geo?.readings as Readings | undefined;
-  if (p.source !== 'scan' || !scan || !geo || !r || geo.model === MODEL_VERSION) return null;
+  if (p.source !== 'scan' || !scan || !geo || !r || (geo.model === MODEL_VERSION && !force)) return null;
   if (!['chestW', 'chestD', 'waistW', 'waistD', 'hipsW', 'hipsD'].every((k) => typeof r[k as keyof Readings] === 'number')) return null;
   const calibrated = (calib?.fitted_on ?? 0) > 0;
-  const raw = fromReadings(r, p.heightCm, p.weightKg, calibrated);
+  const raw = fromReadings(r, p.heightCm, p.weightKg, calibrated, p.usualJacket);
   // The tailor-day corrections, as a fresh scan gets them.
   const m = { ...raw };
   for (const k of Object.keys(m) as (keyof Measurements)[]) {

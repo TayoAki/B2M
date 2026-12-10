@@ -82,7 +82,7 @@ export default function Sizes() {
   const share = () => {
     const lines = [
       `My suit sizes (${config.appName})`,
-      `Jacket: ${size.jacketLabel} (EU ${size.eu})`,
+      `Jacket: ${size.jacketLabel} (EU ${size.eu})${size.jacketAlt ? `, or ${size.jacketAlt}` : ''}`,
       `Trousers: ${size.trouserWaist}W ${size.trouserInseam}L`,
       `Shirt: ${size.shirtNeck}" neck, ${size.shirtSleeve}" sleeve`,
       `Fit: ${profile.fit}`,
@@ -104,6 +104,11 @@ export default function Sizes() {
         <View style={{ flex: 1 }}>
           <Small>Jacket</Small>
           <Text style={s.hero} accessibilityLabel={`Jacket size ${size.jacketLabel}`}>{size.jacketLabel}</Text>
+          {size.jacketAlt ? (
+            <Text style={s.between} accessibilityLabel={`Between sizes: try ${size.jacketLabel} first, or ${size.jacketAlt}`}>
+              Between sizes: try {size.jacketLabel} first, or {size.jacketAlt}
+            </Text>
+          ) : null}
         </View>
         <BodyFigure height={150} />
       </View>
@@ -205,6 +210,7 @@ const s = StyleSheet.create({
   personInitial: { color: c.night, fontSize: 14, fontWeight: '700' },
   personText: { color: c.body, fontSize: 14 },
   personChevron: { color: c.chalk, fontSize: 16, fontWeight: '700' },
+  between: { color: c.chalk, fontSize: 14, fontWeight: '600', marginTop: -4, marginBottom: 4 },
   headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: -10, marginRight: -10 },
   backup: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: c.card, borderRadius: 16, padding: space.md, marginTop: space.md, borderWidth: StyleSheet.hairlineWidth, borderColor: c.line },
   backupTitle: { fontSize: 15, fontWeight: '600', color: c.ink },

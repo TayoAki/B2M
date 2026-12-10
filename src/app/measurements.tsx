@@ -32,7 +32,7 @@ const LIMITS_CM: Record<Key, [number, number]> = {
 
 export default function EditMeasurements() {
   const { profile, units, onboarded, setMeasurements } = useStore();
-  const base = profile.measurements ?? estimateFromBasics(profile.heightCm, profile.weightKg);
+  const base = profile.measurements ?? estimateFromBasics(profile.heightCm, profile.weightKg, profile.usualJacket);
   const lengths = patternLengths({ ...profile, measurements: base });
   const start: Record<Key, number> = { ...base, backLength: lengths.backLength, outseam: lengths.outseam };
   const show = (cm: number) =>

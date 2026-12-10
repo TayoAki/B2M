@@ -209,3 +209,20 @@ test('the coach does not loop on a hidden ankle or on something above the head',
   assert.deepEqual([frameReport(scaled(0.45), 'front', true).advice, frameReport(scaled(0.45), 'front', true).steps], ['closer', 2]);
   assert.deepEqual([frameReport(scaled(0.6), 'front', true).advice, frameReport(scaled(0.6), 'front', true).steps], ['closer', 1]);
 });
+
+test('the usual jacket size pulls the chest towards it, weighed against how sure the rest is', () => {
+  // 5'10", 230 lb: height and weight alone say a 46, but men like him range from 44 to 48.
+  const H = 177.8, W = 104.3;
+  const none = suitSize(fromBasics(H, W), H, 'regular');
+  const says48 = suitSize(fromBasics(H, W, 48), H, 'regular');
+  const says44 = suitSize(fromBasics(H, W, 44), H, 'regular');
+  assert.equal(none.jacketLabel, '46R');
+  assert.equal(says48.jacketLabel, '48R');
+  assert.equal(says44.jacketLabel, '44R');
+  assert.ok(says48.jacketAlt === '46R' && says44.jacketAlt === '46R', 'still flags the size between');
+  // Nyoni: the scan already says 44; saying 44 keeps it there.
+  const r = { chestW: 33.4, chestD: 30.6, waistW: 35.5, waistD: 27.5, hipsW: 37.5, hipsD: 27.5, armJoints: 52, shoulderJoints: 34, inseam: 65 };
+  assert.equal(suitSize(fromReadings(r, 185.4, 96.2, false, 44), 185.4, 'regular').jacketLabel, '44L');
+  // Nonsense sizes are ignored.
+  assert.deepEqual(fromBasics(H, W, 7), fromBasics(H, W));
+});

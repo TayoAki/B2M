@@ -75,6 +75,8 @@ export type Profile = {
   lastScan?: ScanRecord | null;
   /** Pattern lengths from the scan (cm). Older profiles don't have them; see patternLengths(). */
   lengths?: { backLength?: number; outseam?: number } | null;
+  /** The jacket size they usually buy (chest in inches, e.g. 44), if they said: helps the scan. */
+  usualJacket?: number | null;
   /** Posture read from the scan, for the factory's posture corrections. */
   posture?: Posture | null;
 };

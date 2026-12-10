@@ -3,7 +3,7 @@ import { randomUUID } from 'expo-crypto';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { setRequestTailorCode } from './api';
 import calibration from '../../geometry/calibration.json';
-import { refreshScan } from './body-model';
+import { fromBasics, refreshScan } from './body-model';
 import { dropPhoto } from './photos';
 import type { Account } from './account';
 import type { NotifyPrefs } from './shop';
@@ -86,7 +86,7 @@ type Store = State & {
   renamePerson: (id: string, name: string) => void;
   removePerson: (id: string) => void;
   setUnits: (u: Units) => void;
-  setBasics: (b: { heightCm: number; weightKg: number; fit: Fit }) => void;
+  setBasics: (b: { heightCm: number; weightKg: number; fit: Fit; usualJacket?: number | null }) => void;
   setMeasurements: (m: Measurements, source: Source, observations?: string[], scan?: ScanRecord | null, extra?: Pick<Profile, 'lengths' | 'posture'>) => void;
   setTailorCode: (code: string) => void;
   setNotify: (prefs: NotifyPrefs, asked?: boolean) => void;
@@ -144,8 +144,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const setUnits = useCallback((units: Units) => setState((s) => ({ ...s, units })), []);
   const setBasics = useCallback(
-    (b: { heightCm: number; weightKg: number; fit: Fit }) =>
-      setState((s) => ({ ...s, profile: { ...s.profile, ...b } })),
+    (b: { heightCm: number; weightKg: number; fit: Fit; usualJacket?: number | null }) =>
+      setState((s) => {
+        const p: Profile = { ...s.profile, ...b };
+        // Sizes worked out from height, weight or the usual jacket size follow a change to them.
+        // Measurements typed in by hand are left alone.
+        if (p.source === 'scan') return { ...s, profile: refreshScan(p, calibration, true) ?? p };
+        if (p.source === 'estimate') return { ...s, profile: { ...p, measurements: fromBasics(p.heightCm, p.weightKg, p.usualJacket) } };
+        return { ...s, profile: p };
+      }),
     [],
   );
   const setMeasurements = useCallback(
