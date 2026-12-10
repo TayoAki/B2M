@@ -3,8 +3,8 @@ import * as Haptics from 'expo-haptics';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import { router } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
+import { Image, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Svg, { Circle, Line, Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PoseOverlay } from '../../components/figures';
 import { lux } from '../../components/lux';
@@ -44,6 +44,11 @@ function adviceLine(r: FrameReport) {
   return ADVICE[r.advice];
 }
 
+// In the app, front-camera photos come out mirrored like the preview (the mirror prop). In a
+// browser the preview is mirrored but photos aren't unless asked, which would flip the coach's
+// "move left / right": ask for the same mirroring there.
+const webMirror = (facing: 'front' | 'back') => Platform.OS === 'web' && facing === 'front';
+
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const buzz = () => {
@@ -66,6 +71,7 @@ export default function Capture() {
   const alive = useRef(true);
   const finished = useRef(false);
   const [fill, setFill] = useState<number | null>(null);
+  const [joints, setJoints] = useState<Joints | null>(null);
   const [inPlace, setInPlace] = useState(false);
   const sensorless = level.available === false;
 
@@ -141,7 +147,7 @@ export default function Capture() {
   /** A small silent preview shot for the coach, as base64. Never kept. */
   const grabFrame = useCallback(async () => {
     try {
-      const photo = await cam.current!.takePictureAsync({ quality: 0.4, shutterSound: false });
+      const photo = await cam.current!.takePictureAsync({ quality: 0.4, shutterSound: false, isImageMirror: webMirror(facingRef.current) });
       const out = await manipulateAsync(photo.uri, [{ resize: { height: 480 } }], { compress: 0.5, format: SaveFormat.JPEG, base64: true });
       return out.base64 ?? null;
     } catch {
@@ -173,7 +179,9 @@ export default function Capture() {
         let rep: FrameReport | null = null;
         if (frame) {
           try {
-            rep = frameReport(await detectOnDevice(frame), poseRef.current, facingRef.current === 'front');
+            const found = await detectOnDevice(frame);
+            setJoints(found.poses[0] ? { pts: found.poses[0], w: found.width, h: found.height } : null);
+            rep = frameReport(found, poseRef.current, facingRef.current === 'front');
           } catch {
             rep = null;
           }
@@ -229,7 +237,7 @@ export default function Capture() {
     let shots: string[] = [];
     for (let i = 0; i < BURST; i++) {
       try {
-        const photo = await cam.current!.takePictureAsync({ quality: 0.7, shutterSound: i === 0 });
+        const photo = await cam.current!.takePictureAsync({ quality: 0.7, shutterSound: i === 0, isImageMirror: webMirror(facingRef.current) });
         const out = await manipulateAsync(photo.uri, [{ resize: { height: 1100 } }], { compress: 0.6, format: SaveFormat.JPEG, base64: true });
         if (out.base64) shots.push(out.base64);
       } catch {}
@@ -371,6 +379,7 @@ export default function Capture() {
         </View>
       </View>
 
+      {phase === 'framing' && joints ? <Skeleton joints={joints} ok={inPlace} /> : null}
       {phase === 'framing' ? <DistanceMeter fill={fill} top={insets.top + 150} /> : null}
 
       {phase === 'framing' && message ? (
@@ -465,6 +474,45 @@ function Frame() {
         <View style={[s.corner, { bottom: 0, right: 0, borderBottomWidth: 2, borderRightWidth: 2, borderBottomRightRadius: 8 }]} />
       </View>
     </View>
+  );
+}
+
+type Joints = { pts: [number, number, number][]; w: number; h: number };
+
+// MediaPipe's body points joined into a stick figure (no face points).
+const BONES: [number, number][] = [
+  [11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24],
+  [23, 25], [25, 27], [27, 29], [29, 31], [27, 31], [24, 26], [26, 28], [28, 30], [30, 32], [28, 32],
+];
+const DOTS = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
+
+/**
+ * The body points the camera found, as a stick figure over the picture: white while it's
+ * finding you, gold once you're in the right spot. Points it isn't sure of are left out.
+ * The preview fills the screen and crops the photo's edges, so points are placed the same way.
+ */
+function Skeleton({ joints, ok }: { joints: Joints; ok: boolean }) {
+  const { width: W, height: H } = useWindowDimensions();
+  const scale = Math.max(W / joints.w, H / joints.h);
+  const dx = (W - joints.w * scale) / 2;
+  const dy = (H - joints.h * scale) / 2;
+  const at = (i: number) => {
+    const [x, y, v] = joints.pts[i];
+    return v < 0.4 ? null : { x: x * joints.w * scale + dx, y: y * joints.h * scale + dy };
+  };
+  const color = ok ? lux.goldLight : '#FFFFFF';
+  return (
+    <Svg width={W} height={H} style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {BONES.map(([a, b]) => {
+        const p = at(a);
+        const q = at(b);
+        return p && q ? <Line key={`${a}-${b}`} x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke={color} strokeWidth={4} strokeLinecap="round" opacity={0.9} /> : null;
+      })}
+      {DOTS.map((i) => {
+        const p = at(i);
+        return p ? <Circle key={i} cx={p.x} cy={p.y} r={i === 0 ? 9 : 6} fill={ok ? lux.gold : '#FFFFFF'} stroke="#0B0B0C" strokeWidth={2} /> : null;
+      })}
+    </Svg>
   );
 }
 
