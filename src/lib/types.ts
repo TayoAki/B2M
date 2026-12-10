@@ -55,7 +55,7 @@ export type ScanRecord = {
     /** Older scans used an AI model; on-device scans have none. */
     ai: Measurements | null;
     /** readings: what the photos measured (widths, depths, joint lengths, cm), for calibration. */
-    geometry: { measurements: Measurements; uncalibrated: Measurements; calibration: string; readings?: Record<string, number | null> } | null;
+    geometry: { measurements: Measurements; uncalibrated: Measurements; calibration: string; readings?: Record<string, number | null>; model?: string } | null;
     config: string;
   };
   heightCm: number;

@@ -2,7 +2,8 @@
 // geometry/test_measure.py for the server version.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fromBasics, fromReadings } from './body-model.ts';
+import { fromBasics, fromReadings, photoShares } from './body-model.ts';
+import { suitSize } from './sizing.ts';
 import { checkPhoto, ellipsePerimeter, frameAdvice, frameReport, measure, personHeightPx, toView, Unusable } from './pose-measure.ts';
 
 // A 180 cm person drawn at 2 px per cm in a 500 x 420 image. Top of head at row 20.
@@ -101,7 +102,22 @@ test('girths come from the ANSUR II model, steadied by height and weight', () =>
   assert.ok(wild.chest <= basics.chest * 1.12 + 0.1, `chest held: ${wild.chest} vs ${basics.chest}`);
   // Wider in the photo means a bigger girth.
   const wider = fromReadings({ ...read, chestW: read.chestW + 2 }, 175.6, 85.5);
-  assert.ok(wider.chest > avg.chest + 1, 'chest follows the photo');
+  assert.ok(wider.chest > avg.chest, 'chest follows the photo');
+});
+
+test('a 6\'1", 212 lb man with a 43" chest whose loose shirt reads big gets a 44, not a 46', () => {
+  // Real case: the scan's outline read his chest about 2.5 inches big (clothes); height and
+  // weight alone say 43.1". The photo's say is limited until tailor checks calibrate it.
+  const H = 185.4, W = 96.2;
+  const base = fromBasics(H, W);
+  // Readings that put the photo's own chest at about 116 cm (45.7").
+  const r = { chestW: 33.4, chestD: 30.6, waistW: 35.5, waistD: 27.5, hipsW: 37.5, hipsD: 27.5, armJoints: 52, shoulderJoints: 34, inseam: 65 };
+  const m = fromReadings(r, H, W);
+  assert.equal(suitSize(m, H, 'regular').jacketLabel, '44L', `chest ${(m.chest / 2.54).toFixed(1)}in`);
+  assert.ok(m.chest < base.chest + 3, 'within about an inch of height and weight');
+  const s = photoShares();
+  assert.ok(s.chest < 0.35 && s.hips < 0.35 && s.waist > s.chest, JSON.stringify(s));
+  assert.ok(photoShares(true).chest > s.chest, 'more say once calibrated');
 });
 
 test('several frames per pose are combined by their median', () => {

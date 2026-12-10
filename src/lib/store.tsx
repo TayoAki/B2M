@@ -2,6 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { randomUUID } from 'expo-crypto';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { setRequestTailorCode } from './api';
+import calibration from '../../geometry/calibration.json';
+import { refreshScan } from './body-model';
 import { dropPhoto } from './photos';
 import type { Account } from './account';
 import type { NotifyPrefs } from './shop';
@@ -114,7 +116,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       .then((raw) => {
         if (raw) {
           const saved = JSON.parse(raw) as Partial<State>;
-          setState({ ...initial, ...saved, profile: { ...initial.profile, ...saved.profile }, contact: { ...initial.contact, ...saved.contact }, others: saved.others ?? [] });
+          const profile = { ...initial.profile, ...saved.profile };
+          const redo = (p: Profile) => refreshScan(p, calibration) ?? p;
+          setState({
+            ...initial,
+            ...saved,
+            profile: redo(profile),
+            contact: { ...initial.contact, ...saved.contact },
+            others: (saved.others ?? []).map((o) => ({ ...o, profile: redo(o.profile) })),
+          });
         }
       })
       .catch(() => {})

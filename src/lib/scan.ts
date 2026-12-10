@@ -5,6 +5,7 @@ import calibration from '../../geometry/calibration.json';
 import { detectOnDevice } from '../components/pose-engine';
 import { checkPhoto, measure, Unusable, type Calibration, type Issue, type View } from './pose-measure';
 import type { Measurements, Profile, ScanMethod, ScanRecord } from './types';
+import { MODEL_VERSION } from './body-model';
 import { ISSUE_TEXT } from './voice-lines';
 
 export type FrameIssue = Issue;
@@ -63,7 +64,7 @@ export function analyzeScan(heightCm: number, weightKg: number): ScanResult {
       measurements: r.measurements,
       method: 'geometry',
       calibrated: r.calibrated,
-      raw: { ai: null, geometry: { measurements: r.measurements, uncalibrated: r.uncalibrated, calibration: r.calibration, readings: r.readings }, config: 'on-device' },
+      raw: { ai: null, geometry: { measurements: r.measurements, uncalibrated: r.uncalibrated, calibration: r.calibration, readings: r.readings, model: MODEL_VERSION }, config: 'on-device' },
       observations: r.observations,
       confidence: r.confidence,
       lengths: r.lengths,

@@ -7,7 +7,7 @@
 // girths come from what real bodies are like rather than from treating them as ellipses,
 // which missed chest girth by about 20 cm on the same data.
 import M from './body-model-data.ts';
-import type { Measurements } from './types';
+import type { Measurements, Profile } from './types';
 
 type Coef = { coef: number[] };
 const lin = (m: Coef, xs: number[]) => xs.reduce((a, x, i) => a + m.coef[i] * x, m.coef[xs.length]);
@@ -49,11 +49,23 @@ export function fromBasics(heightCm: number, weightKg: number): Measurements {
 // A photo girth more than this far from the typical value for the height and weight is more
 // likely a bad outline (baggy clothes, an arm in the way) than a real body.
 const TRUST = 0.12;
-// The outline includes the clothes: about half a centimetre each side in a T-shirt.
+// The outline includes the clothes: about half a centimetre each side in a T-shirt (more in a
+// loose shirt, which is why the photo's say is limited until calibration).
 const CLOTHING_CM = 1.0;
-// How much of the photo's girth reading to use over the height-and-weight value, until tailor
-// checks have calibrated the scan (then 1, all of it).
-const PHOTO_SHARE = 0.75;
+// How much to trust the photo against height and weight, per girth: each gets a say in
+// proportion to how reliable it is (inverse-variance weighting). Height and weight are
+// reliable for the chest and hips (within about an inch on ANSUR II) and less so for the
+// waist, where builds differ most. A phone photo of a clothed person is noisier than the
+// survey's calipers until tailor checks have calibrated it: assumed 5 cm typical error before,
+// and the survey's own (with 1 cm of photo noise) after.
+const PHOTO_ERROR_CM = { uncalibrated: 5, calibrated: 0 };
+const typical = (mae: number) => mae * 1.25; // mean absolute error to standard deviation
+function photoShare(k: 'chest' | 'waist' | 'hips', calibrated: boolean) {
+  const acc = M.accuracy_cm[k];
+  const b = typical(acc.basics);
+  const p = calibrated ? typical(acc.photoNoisy1cm) : PHOTO_ERROR_CM.uncalibrated;
+  return 1 / p ** 2 / (1 / p ** 2 + 1 / b ** 2);
+}
 
 /**
  * Measurements from the photo readings and the person's height and weight.
@@ -69,8 +81,8 @@ export function fromReadings(r: Readings, heightCm: number, weightKg: number, ca
   const H = heightCm;
   const W = weightKg;
   const base = fromBasics(H, W);
-  const share = calibrated ? 1 : PHOTO_SHARE;
   const girth = (k: 'chest' | 'waist' | 'hips', w: number, d: number) => {
+    const share = photoShare(k, calibrated);
     const photo = lin(M.photo[k], [w - CLOTHING_CM, d - CLOTHING_CM, H, W]);
     const lo = base[k] * (1 - TRUST);
     const hi = base[k] * (1 + TRUST);
@@ -89,3 +101,28 @@ export function fromReadings(r: Readings, heightCm: number, weightKg: number, ca
 }
 
 export const modelSource = M.source;
+/** Bumped whenever the model changes how readings become measurements. */
+export const MODEL_VERSION = 'ansur-ii-v2-weighted';
+
+/**
+ * A saved scan worked out again with the current model, from the photo readings it kept
+ * (the photos themselves are never kept). Null if there's nothing to redo.
+ */
+export function refreshScan(p: Profile, calib?: { fitted_on?: number; measurements: Record<string, { scale: number; offset: number }> }): Profile | null {
+  const scan = p.lastScan;
+  const geo = scan?.raw?.geometry;
+  const r = geo?.readings as Readings | undefined;
+  if (p.source !== 'scan' || !scan || !geo || !r || geo.model === MODEL_VERSION) return null;
+  if (!['chestW', 'chestD', 'waistW', 'waistD', 'hipsW', 'hipsD'].every((k) => typeof r[k as keyof Readings] === 'number')) return null;
+  const calibrated = (calib?.fitted_on ?? 0) > 0;
+  const raw = fromReadings(r, p.heightCm, p.weightKg, calibrated);
+  // The tailor-day corrections, as a fresh scan gets them.
+  const m = { ...raw };
+  for (const k of Object.keys(m) as (keyof Measurements)[]) {
+    const c = calib?.measurements[k];
+    if (c) m[k] = r1(raw[k] * c.scale + c.offset);
+  }
+  return { ...p, measurements: m, lastScan: { ...scan, shown: m, raw: { ...scan.raw, geometry: { ...geo, measurements: m, uncalibrated: raw, model: MODEL_VERSION } } } };
+}
+/** For tests and the tailor check: how much each girth leans on the photo. */
+export const photoShares = (calibrated = false) => ({ chest: photoShare('chest', calibrated), waist: photoShare('waist', calibrated), hips: photoShare('hips', calibrated) });
