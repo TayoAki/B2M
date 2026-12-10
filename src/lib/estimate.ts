@@ -1,3 +1,4 @@
+import { fromBasics } from './body-model.ts';
 import type { Measurements, Profile } from './types';
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -7,18 +8,9 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
  * no scan, and as an anchor that keeps a scan result inside a plausible range.
  */
 export function estimateFromBasics(heightCm: number, weightKg: number): Measurements {
-  const h = heightCm;
-  const w = weightKg;
-  const tall = h - 175;
-  return {
-    chest: r1(58 + 0.55 * w + 0.05 * tall),
-    waist: r1(38 + 0.62 * w - 0.12 * tall),
-    hips: r1(62 + 0.48 * w + 0.04 * tall),
-    shoulders: r1(0.26 * h + 0.02 * (w - 75)),
-    sleeve: r1(0.36 * h),
-    neck: r1(28 + 0.14 * w),
-    inseam: r1(0.45 * h),
-  };
+  // Fitted on the ANSUR II survey of 4,082 men (see body-model.ts): about 1 to 3.5 cm from a
+  // tape measure on average, depending on the measurement.
+  return fromBasics(heightCm, weightKg);
 }
 
 /**

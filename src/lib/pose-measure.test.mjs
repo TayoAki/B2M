@@ -2,6 +2,7 @@
 // geometry/test_measure.py for the server version.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { fromBasics, fromReadings } from './body-model.ts';
 import { checkPhoto, ellipsePerimeter, frameAdvice, frameReport, measure, personHeightPx, toView, Unusable } from './pose-measure.ts';
 
 // A 180 cm person drawn at 2 px per cm in a 500 x 420 image. Top of head at row 20.
@@ -76,17 +77,43 @@ test('the scale comes from the height', () => {
   assert.ok(Math.abs(personHeightPx(front()) - 180 * PX) <= 3);
 });
 
-test('girths match the drawn body', () => {
-  const out = measure(front(), side(), 180, FLAT).measurements;
+test('the photos are read in cm: widths from the front, depths from the side', () => {
+  const r = measure(front(), side(), 180, FLAT).readings;
   for (const k of ['chest', 'waist', 'hips']) {
-    const want = ellipsePerimeter(WIDTH[k] / 2, DEPTH[k] / 2);
-    assert.ok(Math.abs(out[k] - want) <= want * 0.04, `${k}: ${out[k]} vs ${want}`);
+    assert.ok(Math.abs(r[`${k}W`] - WIDTH[k]) <= 1.2, `${k} width: ${r[`${k}W`]} vs ${WIDTH[k]}`);
+    assert.ok(Math.abs(r[`${k}D`] - DEPTH[k]) <= 1.2, `${k} depth: ${r[`${k}D`]} vs ${DEPTH[k]}`);
   }
+});
+
+test('girths come from the ANSUR II model, steadied by height and weight', () => {
+  // An average man in a T-shirt (ANSUR II mean widths and depths, plus 1 cm for clothes) gives
+  // about the survey's mean girths: chest 105.9, waist 94.1, hips 102.0.
+  const read = { chestW: 29.9, chestD: 26.4, waistW: 33.6, waistD: 24.8, hipsW: 35.6, hipsD: 25.6, armJoints: 51, shoulderJoints: 33, inseam: 61 };
+  const avg = fromReadings(read, 175.6, 85.5);
+  assert.ok(Math.abs(avg.chest - 105.9) < 2, `chest ${avg.chest}`);
+  assert.ok(Math.abs(avg.waist - 94.1) < 2, `waist ${avg.waist}`);
+  assert.ok(Math.abs(avg.hips - 102.0) < 2, `hips ${avg.hips}`);
+  // Lengths come from height and weight: short photo joint lengths don't shorten the sleeve.
+  assert.deepEqual([avg.sleeve, avg.inseam, avg.shoulders], [fromBasics(175.6, 85.5).sleeve, fromBasics(175.6, 85.5).inseam, fromBasics(175.6, 85.5).shoulders]);
+  // A reading that can't be a real body (an arm in the outline) is held near the typical value.
+  const basics = fromBasics(175.6, 85.5);
+  const wild = fromReadings({ ...read, chestW: 70, chestD: 60 }, 175.6, 85.5);
+  assert.ok(wild.chest <= basics.chest * 1.12 + 0.1, `chest held: ${wild.chest} vs ${basics.chest}`);
+  // Wider in the photo means a bigger girth.
+  const wider = fromReadings({ ...read, chestW: read.chestW + 2 }, 175.6, 85.5);
+  assert.ok(wider.chest > avg.chest + 1, 'chest follows the photo');
+});
+
+test('several frames per pose are combined by their median', () => {
+  const one = measure(front(), side(), 180, FLAT, 80);
+  const three = measure([front(), front(), front()], [side(), side()], 180, FLAT, 80);
+  assert.deepEqual(three.measurements, one.measurements);
+  assert.deepEqual(three.frames, { front: 3, side: 2 });
 });
 
 test('inseam runs from crotch to ankle; outseam from the trouser waist to the floor', () => {
   const r = measure(front(), side(), 180, FLAT);
-  assert.ok(Math.abs(r.measurements.inseam - (172 - 100)) <= 2);
+  assert.ok(Math.abs(r.readings.inseam - (172 - 100)) <= 2, `inseam read ${r.readings.inseam}`);
   assert.ok(r.lengths.outseam > 95 && r.lengths.outseam < 110, String(r.lengths.outseam));
   assert.ok(!r.observations.some((o) => /inseam is estimated/.test(o)), 'legs were apart');
 });

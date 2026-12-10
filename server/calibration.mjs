@@ -35,6 +35,18 @@ function measurements(m, required) {
 }
 
 /** Checks and normalises a tailor-check record. Throws on anything unexpected. */
+/** The photo readings (cm) saved with a scan: numbers only, known names only. */
+const READING_KEYS = ['chestW', 'chestD', 'waistW', 'waistD', 'hipsW', 'hipsD', 'armJoints', 'shoulderJoints', 'inseam'];
+function readings(r) {
+  if (!r || typeof r !== 'object') return null;
+  const out = {};
+  for (const k of READING_KEYS) {
+    const v = Number(r[k]);
+    out[k] = r[k] != null && Number.isFinite(v) && v > 0 && v < 250 ? Math.round(v * 10) / 10 : null;
+  }
+  return out;
+}
+
 export function cleanRecord(b) {
   const tape = measurements(b?.tape, false);
   if (!tape || Object.keys(tape).length < 3) throw new Error('bad');
@@ -57,7 +69,7 @@ export function cleanRecord(b) {
     method: ['ai', 'geometry', 'combined'].includes(b.method) ? b.method : 'ai',
     shown: measurements(b.shown, true),
     ai: measurements(b.raw?.ai, true),
-    geometry: geo ? { measurements: measurements(geo.measurements, true), uncalibrated: measurements(geo.uncalibrated, true), calibration: String(geo.calibration ?? '').slice(0, 60) } : null,
+    geometry: geo ? { measurements: measurements(geo.measurements, true), uncalibrated: measurements(geo.uncalibrated, true), calibration: String(geo.calibration ?? '').slice(0, 60), readings: readings(geo.readings) } : null,
     config: String(b.raw?.config ?? '').slice(0, 60),
     tape,
     bestJacket: jacket,

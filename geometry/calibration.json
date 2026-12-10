@@ -1,14 +1,14 @@
 {
-  "version": "default-uncalibrated",
-  "note": "Starting values from anatomy, not yet fitted to tape measurements. Run scripts/calibrate.mjs once tailors have logged scans.",
+  "version": "ansur-ii-model-v1",
+  "note": "Corrections applied on top of the ANSUR II body model (src/lib/body-model.ts), for what the survey can't know: clothing, the phone's camera, how Nyoni's tailors measure. Neutral until fitted from tailor checks: run scripts/calibrate.mjs once tailors have logged scans.",
   "fitted_on": 0,
   "measurements": {
     "chest": { "scale": 1.0, "offset": 0 },
     "waist": { "scale": 1.0, "offset": 0 },
     "hips": { "scale": 1.0, "offset": 0 },
-    "neck": { "scale": 1.0, "offset": 1.0 },
-    "shoulders": { "scale": 1.2, "offset": 0 },
-    "sleeve": { "scale": 1.0, "offset": 2.5 },
+    "neck": { "scale": 1.0, "offset": 0 },
+    "shoulders": { "scale": 1.0, "offset": 0 },
+    "sleeve": { "scale": 1.0, "offset": 0 },
     "inseam": { "scale": 1.0, "offset": 0 }
   }
 }

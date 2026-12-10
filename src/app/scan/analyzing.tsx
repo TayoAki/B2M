@@ -4,7 +4,7 @@ import { ActivityIndicator, Image, View } from 'react-native';
 import { ScanGlow } from '../../components/scan-glow';
 import { Body, Button, Display, Screen } from '../../components/ui';
 import { analyzeScan, clearScanSession, ISSUE_TEXT, type FrameIssue, type ScanResult } from '../../lib/scan';
-import { blendScan, estimateFromBasics } from '../../lib/estimate';
+import { estimateFromBasics } from '../../lib/estimate';
 import { goHome } from '../../lib/nav';
 import { remindRemeasure } from '../../lib/notifications';
 import { useStore } from '../../lib/store';
@@ -22,11 +22,11 @@ export default function Analyzing() {
     // A short pause lets the screen show before it runs.
     const t = setTimeout(() => {
       if (issue && ISSUE_TEXT[issue]) return setFailed({ ok: false, reason: 'unusable_photos', message: ISSUE_TEXT[issue] });
-      const r = analyzeScan(profile.heightCm);
+      const r = analyzeScan(profile.heightCm, profile.weightKg);
       if (!r.ok) return setFailed(r);
-      // Until the scan is calibrated against tailors' tape measurements, its readings are
-      // steadied with the height-and-weight estimate; calibrated readings are used as measured.
-      const shown = r.calibrated ? r.measurements : blendScan(r.measurements, profile.heightCm, profile.weightKg);
+      // The body model already weighs the photo readings against height and weight (and
+      // falls back to them for a reading that is clearly wrong), so its result is shown as is.
+      const shown = r.measurements;
       setMeasurements(shown, 'scan', r.observations, {
         at: Date.now(),
         method: r.method,

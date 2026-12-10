@@ -9,8 +9,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PoseOverlay } from '../../components/figures';
 import { lux } from '../../components/lux';
 import { detectOnDevice, PoseEngine } from '../../components/pose-engine';
-import { FILL, frameReport, type FrameReport } from '../../lib/pose-measure';
-import { checkOnDevice, clearScanSession, ISSUE_TEXT, scanSession } from '../../lib/scan';
+import { FILL, frameReport, type FrameReport, type View as BodyView } from '../../lib/pose-measure';
+import { checkOnDevice, clearScanSession, ISSUE_TEXT, scanSession, type FrameIssue } from '../../lib/scan';
 import { hush, lastLine, say, sayNext, speaking } from '../../lib/voice';
 import { ADVICE, VOICE } from '../../lib/voice-lines';
 import { useLevel } from '../../lib/level';
@@ -23,6 +23,8 @@ type Phase = 'setup' | 'framing' | 'countdown' | 'shooting' | 'checking';
 const FIRST_DELAY = 8;
 const NEXT_DELAY = 6;
 const MAX_TRIES = 3;
+// Photos per pose; their measurements are combined by the median.
+const BURST = 3;
 
 const guide = require('../../../assets/pose-guide.webp');
 const GUIDE_RATIO = 568 / 1300;
@@ -222,18 +224,18 @@ export default function Capture() {
 
   const shoot = useCallback(async () => {
     setPhase('shooting');
-    let small: string | undefined;
-    try {
-      const photo = await cam.current!.takePictureAsync({ quality: 0.7 });
-      const out = await manipulateAsync(photo.uri, [{ resize: { height: 1100 } }], {
-        compress: 0.6,
-        format: SaveFormat.JPEG,
-        base64: true,
-      });
-      small = out.base64 ?? undefined;
-    } catch {}
-    if (!alive.current) return;
-    if (!small) {
+    // A short burst: a few photos a moment apart, so one blurred or mid-blink frame can't
+    // move the result (the measurements use the median of the good ones).
+    let shots: string[] = [];
+    for (let i = 0; i < BURST; i++) {
+      try {
+        const photo = await cam.current!.takePictureAsync({ quality: 0.7, shutterSound: i === 0 });
+        const out = await manipulateAsync(photo.uri, [{ resize: { height: 1100 } }], { compress: 0.6, format: SaveFormat.JPEG, base64: true });
+        if (out.base64) shots.push(out.base64);
+      } catch {}
+      if (!alive.current) return;
+    }
+    if (!shots.length) {
       setMessage(VOICE.didNotSave);
       return startCountdown(NEXT_DELAY, VOICE.didNotSave);
     }
@@ -242,27 +244,31 @@ export default function Capture() {
     setPhase('checking');
     setMessage('Checking the photo…');
     tries.current += 1;
-    // Read on this phone; the photo itself is dropped as soon as this returns.
-    const verdict = await checkOnDevice(small, pose);
-    small = undefined;
-    if (!alive.current) return;
-    if (!verdict) {
-      // The measuring engine could not run on this phone: the next screen offers an estimate.
-      clearScanSession();
-      return router.replace('/scan/analyzing');
+    // Read on this phone; each photo is dropped as soon as it has been read.
+    const views: BodyView[] = [];
+    let issue: FrameIssue | null = null;
+    for (const shot of shots) {
+      const verdict = await checkOnDevice(shot, pose);
+      if (!alive.current) return;
+      if (!verdict) {
+        // The measuring engine could not run on this phone: the next screen offers an estimate.
+        clearScanSession();
+        return router.replace('/scan/analyzing');
+      }
+      if (verdict.pass) views.push(verdict.view);
+      else issue ??= verdict.issue;
     }
-    if (!verdict.pass) {
-      const why = ISSUE_TEXT[verdict.issue];
-      // After the last try, a photo that can still be measured goes ahead; the results screen
-      // asks for a retake if it can't be.
+    shots = [];
+    if (!views.length) {
+      const why = ISSUE_TEXT[issue ?? 'no_person'];
       setMessage(why);
       if (tries.current >= MAX_TRIES) {
         clearScanSession();
-        return router.replace({ pathname: '/scan/analyzing', params: { issue: verdict.issue } });
+        return router.replace({ pathname: '/scan/analyzing', params: { issue: issue ?? 'no_person' } });
       }
       return beginFraming([why, VOICE.again]);
     }
-    scanSession[pose] = verdict.view;
+    scanSession[pose] = views;
     tries.current = 0;
     setMessage(null);
     if (pose === 'front') {

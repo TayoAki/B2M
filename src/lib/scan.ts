@@ -11,8 +11,8 @@ export type FrameIssue = Issue;
 
 export { ISSUE_TEXT };
 
-/** The two body outlines between the camera and the results screen. Never photos. */
-export const scanSession: { front: View | null; side: View | null } = { front: null, side: null };
+/** The body outlines (a few frames per pose) between the camera and the results screen. Never photos. */
+export const scanSession: { front: View[] | null; side: View[] | null } = { front: null, side: null };
 
 export function clearScanSession() {
   scanSession.front = null;
@@ -53,17 +53,17 @@ export type ScanResult =
   | { ok: false; reason: 'unusable_photos'; message: string }
   | { ok: false; reason: 'unavailable' };
 
-export function analyzeScan(heightCm: number): ScanResult {
+export function analyzeScan(heightCm: number, weightKg: number): ScanResult {
   const { front, side } = scanSession;
-  if (!front || !side) return { ok: false, reason: 'unavailable' };
+  if (!front?.length || !side?.length) return { ok: false, reason: 'unavailable' };
   try {
-    const r = measure(front, side, heightCm, calibration as Calibration);
+    const r = measure(front, side, heightCm, calibration as Calibration, weightKg);
     return {
       ok: true,
       measurements: r.measurements,
       method: 'geometry',
       calibrated: r.calibrated,
-      raw: { ai: null, geometry: { measurements: r.measurements, uncalibrated: r.uncalibrated, calibration: r.calibration }, config: 'on-device' },
+      raw: { ai: null, geometry: { measurements: r.measurements, uncalibrated: r.uncalibrated, calibration: r.calibration, readings: r.readings }, config: 'on-device' },
       observations: r.observations,
       confidence: r.confidence,
       lengths: r.lengths,

@@ -5,17 +5,20 @@
 // MediaPipe (public/pose/detect.mjs) supplies 33 body points and a person mask per photo;
 // everything here is plain maths on those, with no photo involved.
 //
-// Lengths (shoulders, sleeve, inseam, outseam) come from distances between body points.
-// Girths come from the body's width in the front photo and its depth in the side photo at the
-// same height, treated as an ellipse. The person's height is the scale.
+// The photos give the body's width (front) and depth (side) at the chest, waist and hips, and
+// joint-to-joint lengths, scaled by the person's height. body-model.ts turns those into tape
+// measurements with formulas fitted on the ANSUR II survey (they replaced treating the body
+// as an ellipse, which was off by up to 20 cm). Several frames per pose are combined by their
+// median.
 //
 // Posture and the trouser outseam are additions the server never measured; their thresholds
 // are starting values from tailoring norms, to be adjusted once tailor checks come in.
 
+import { fromReadings, type Readings } from './body-model.ts';
 import type { Measurements, Posture } from './types';
 
 // MediaPipe pose landmark indices.
-const NOSE = 0, L_EAR = 7, R_EAR = 8, MOUTH_L = 9, MOUTH_R = 10;
+const NOSE = 0, L_EAR = 7, R_EAR = 8;
 const L_SH = 11, R_SH = 12, L_EL = 13, R_EL = 14, L_WR = 15, R_WR = 16;
 const L_HIP = 23, R_HIP = 24, L_ANK = 27, R_ANK = 28;
 const L_HEEL = 29, R_HEEL = 30, L_FOOT = 31, R_FOOT = 32;
@@ -344,113 +347,159 @@ function shoulderSlope(v: View): number | null {
 
 export type DeviceScan = {
   measurements: Measurements;
+  /** Before the tailor-day calibration: what scripts/calibrate.mjs fits against the tape. */
   uncalibrated: Measurements;
+  /** What the photos measured, in cm (medians over the frames). */
+  readings: Readings;
   lengths: { outseam: number };
   posture: Posture;
   observations: string[];
   confidence: 'low' | 'medium' | 'high';
   calibration: string;
   calibrated: boolean;
+  frames: { front: number; side: number };
 };
 
 const r1 = (x: number) => Math.round(x * 10) / 10;
-const r2 = (x: number) => Math.round(x * 100) / 100;
+const median = (xs: number[]) => percentile(xs, 50);
 
-export function measure(front: View, side: View, heightCm: number, calib: Calibration): DeviceScan {
-  checkFrame(front, 'front');
-  checkFrame(side, 'side');
+type FrontRead = {
+  chestW: number;
+  waistW: number;
+  hipsW: number;
+  armJoints: number;
+  shoulderJoints: number;
+  inseam: number | null;
+  outseam: number;
+  slope: number | null;
+  vis: number;
+};
 
-  const fScale = heightCm / personHeightPx(front);
-  const sScale = heightCm / personHeightPx(side);
-  const P = front.pts, Q = side.pts;
-
-  // Front photo: torso landmarks.
+/** Widths and lengths from one front photo, in cm. */
+function readFront(v: View, heightCm: number): FrontRead {
+  checkFrame(v, 'front');
+  const scale = heightCm / personHeightPx(v);
+  const P = v.pts;
   const shY = mean(P[L_SH][1], P[R_SH][1]);
   const hipY = mean(P[L_HIP][1], P[R_HIP][1]);
   const T = hipY - shY;
   const cx = mean(P[L_SH][0], P[R_SH][0], P[L_HIP][0], P[R_HIP][0]);
   // Hands hang beside the hips; keep them out of the hip width.
-  const hand = 0.022 * personHeightPx(front);
+  const hand = 0.022 * personHeightPx(v);
   const wr = [P[L_WR][0], P[R_WR][0]].sort((a, b) => a - b);
   const hipClip: [number, number] = [wr[0] + hand, wr[1] - hand];
+  const [chestW, waistW] = frontWidths(v);
+  const hipsW = percentile(band(v.mask, shY + 0.92 * T, shY + 1.18 * T, cx, hipClip), 90);
 
-  const [chestW, waistW] = frontWidths(front);
-  const hipsW = percentile(band(front.mask, shY + 0.92 * T, shY + 1.18 * T, cx, hipClip), 90);
-  const mouthY = mean(P[MOUTH_L][1], P[MOUTH_R][1]);
-  const neckW = percentile(band(front.mask, mouthY + 0.25 * (shY - mouthY), shY - 0.06 * T, cx), 10);
-
-  // Side photo: the same heights, as fractions of that photo's torso.
-  const sShY = mean(Q[L_SH][1], Q[R_SH][1]);
-  const sHipY = mean(Q[L_HIP][1], Q[R_HIP][1]);
-  const sT = sHipY - sShY;
-  const scx = mean(Q[L_SH][0], Q[R_SH][0], Q[L_HIP][0], Q[R_HIP][0]);
-  const chestD = percentile(band(side.mask, sShY + 0.22 * sT, sShY + 0.36 * sT, scx), 50);
-  const waistD = percentile(band(side.mask, sShY + 0.6 * sT, sShY + 0.86 * sT, scx), 10);
-  const hipsD = percentile(band(side.mask, sShY + 0.92 * sT, sShY + 1.18 * sT, scx), 90);
-  const ear = side.vis[L_EAR] >= side.vis[R_EAR] ? Q[L_EAR] : Q[R_EAR];
-  const ncx = mean(ear[0], Q[L_SH][0], Q[R_SH][0]);
-  const sMouthY = mean(Q[MOUTH_L][1], Q[MOUTH_R][1]);
-  const neckD = percentile(band(side.mask, sMouthY + 0.25 * (sShY - sMouthY), sShY - 0.06 * sT, ncx), 10);
-
-  const girth = (wPx: number, dPx: number) => ellipsePerimeter((wPx * fScale) / 2, (dPx * sScale) / 2);
-
-  // Lengths from the front photo.
   const dist = (a: number, b: number) => Math.hypot(P[a][0] - P[b][0], P[a][1] - P[b][1]);
-  const shoulders = Math.abs(P[L_SH][0] - P[R_SH][0]) * fScale;
-  const sleeve = mean(dist(L_SH, L_EL) + dist(L_EL, L_WR), dist(R_SH, R_EL) + dist(R_EL, R_WR)) * fScale;
+  const armJoints = mean(dist(L_SH, L_EL) + dist(L_EL, L_WR), dist(R_SH, R_EL) + dist(R_EL, R_WR)) * scale;
+  const shoulderJoints = Math.abs(P[L_SH][0] - P[R_SH][0]) * scale;
 
   // Crotch: walk down the centre line from the hips until it leaves the body.
   const midX = mean(P[L_HIP][0], P[R_HIP][0]);
   const ankY = mean(P[L_ANK][1], P[R_ANK][1]);
   let crotchY: number | null = null;
   for (let y = hipY; y < ankY; y += 1) {
-    if (!on(front.mask, pyRound(midX), Math.trunc(y))) {
+    if (!on(v.mask, pyRound(midX), Math.trunc(y))) {
       crotchY = y;
       break;
     }
   }
-  const legsApart = crotchY != null;
-  if (crotchY == null) crotchY = hipY + 0.14 * T; // legs together: the usual crotch height
-  const inseam = (ankY - crotchY) * fScale;
-
-  const raw: Measurements = {
-    chest: girth(chestW, chestD),
-    waist: girth(waistW, waistD),
-    hips: girth(hipsW, hipsD),
-    neck: girth(neckW, neckD),
-    shoulders,
-    sleeve,
-    inseam,
+  // Trouser outseam: from where trousers sit (a quarter-torso above the hip joints) to the floor.
+  const floorY = topOfMask(v.mask) + personHeightPx(v);
+  return {
+    chestW: chestW * scale,
+    waistW: waistW * scale,
+    hipsW: hipsW * scale,
+    armJoints,
+    shoulderJoints,
+    inseam: crotchY == null ? null : (ankY - crotchY) * scale,
+    outseam: (floorY - (hipY - 0.25 * T)) * scale,
+    slope: shoulderSlope(v),
+    vis: Math.min(...[L_SH, R_SH, L_HIP, R_HIP, L_ANK, R_ANK].map((i) => v.vis[i])),
   };
+}
+
+type SideRead = { chestD: number; waistD: number; hipsD: number; lean: number; headAhead: number; seatOut: number };
+
+/** Depths and posture from one side photo, in cm. */
+function readSide(v: View, heightCm: number): SideRead {
+  checkFrame(v, 'side');
+  const scale = heightCm / personHeightPx(v);
+  const Q = v.pts;
+  const shY = mean(Q[L_SH][1], Q[R_SH][1]);
+  const hipY = mean(Q[L_HIP][1], Q[R_HIP][1]);
+  const T = hipY - shY;
+  const cx = mean(Q[L_SH][0], Q[R_SH][0], Q[L_HIP][0], Q[R_HIP][0]);
+  const chestD = percentile(band(v.mask, shY + 0.22 * T, shY + 0.36 * T, cx), 50);
+  const waistD = percentile(band(v.mask, shY + 0.6 * T, shY + 0.86 * T, cx), 10);
+  const hipsD = percentile(band(v.mask, shY + 0.92 * T, shY + 1.18 * T, cx), 90);
+
+  const ear = v.vis[L_EAR] >= v.vis[R_EAR] ? Q[L_EAR] : Q[R_EAR];
+  const ahead = Math.sign(Q[NOSE][0] - ear[0]) || 1; // which way they face in the photo
+  const sh: Pt = [mean(Q[L_SH][0], Q[R_SH][0]), shY];
+  const ank: Pt = [mean(Q[L_ANK][0], Q[R_ANK][0]), mean(Q[L_ANK][1], Q[R_ANK][1])];
+  const lean = (Math.atan2((sh[0] - ank[0]) * ahead, ank[1] - sh[1]) * 180) / Math.PI;
+  const rear = (y: number) => {
+    const e = runEdges(v.mask, y, cx);
+    return e ? (ahead > 0 ? e[0] : e[1]) : null;
+  };
+  const waistRear = rear(shY + 0.75 * T);
+  const seatRear = rear(shY + 1.05 * T);
+  return {
+    chestD: chestD * scale,
+    waistD: waistD * scale,
+    hipsD: hipsD * scale,
+    lean,
+    headAhead: (ear[0] - sh[0]) * ahead * scale,
+    seatOut: waistRear != null && seatRear != null ? (waistRear - seatRear) * ahead * scale : 0,
+  };
+}
+
+/**
+ * Measurements from one or more front photos and one or more side photos of the same person.
+ * Each photo is read in cm, the readings are combined by their median (so one blurred frame
+ * doesn't move the result), and the ANSUR II model turns them into girths and lengths. The
+ * tailor-day calibration, once fitted, is applied last.
+ */
+export function measure(front: View | View[], side: View | View[], heightCm: number, calib: Calibration, weightKg?: number): DeviceScan {
+  const fronts = (Array.isArray(front) ? front : [front]).map((v) => readFront(v, heightCm));
+  const sides = (Array.isArray(side) ? side : [side]).map((v) => readSide(v, heightCm));
+  const fm = (k: keyof FrontRead) => median(fronts.map((f) => f[k] as number));
+  const sm = (k: keyof SideRead) => median(sides.map((s) => s[k]));
+  const insFrames = fronts.map((f) => f.inseam).filter((x): x is number => x != null);
+  const legsApart = insFrames.length * 2 > fronts.length;
+  const slopes = fronts.map((f) => f.slope).filter((x): x is number => x != null);
+
+  const readings: Readings = {
+    chestW: fm('chestW'),
+    chestD: sm('chestD'),
+    waistW: fm('waistW'),
+    waistD: sm('waistD'),
+    hipsW: fm('hipsW'),
+    hipsD: sm('hipsD'),
+    armJoints: fm('armJoints'),
+    shoulderJoints: fm('shoulderJoints'),
+    inseam: legsApart ? median(insFrames) : null,
+  };
+  // Weight isn't known (older callers): use a typical weight for the height, so the model
+  // leans on the photos.
+  const weight = weightKg ?? 22.5 * (heightCm / 100) ** 2;
+  const raw = fromReadings(readings, heightCm, weight, (calib.fitted_on ?? 0) > 0);
   const out = {} as Measurements;
   for (const k of KEYS) {
     const c = calib.measurements[k] ?? { scale: 1, offset: 0 };
     out[k] = r1(raw[k] * c.scale + c.offset);
   }
-
-  // Trouser outseam: from where trousers sit (a quarter-torso above the hip joints) to the floor.
-  const floorY = topOfMask(front.mask) + personHeightPx(front);
   const oc = calib.measurements.outseam ?? { scale: 1, offset: -1.5 };
-  const outseam = r1((floorY - (hipY - 0.25 * T)) * fScale * oc.scale + oc.offset);
+  const outseam = r1(fm('outseam') * oc.scale + oc.offset);
 
-  // Posture, from the side photo (and the front for the shoulders).
   const R = POSTURE_RULES;
-  const nose = Q[NOSE];
-  const ahead = Math.sign(nose[0] - ear[0]) || 1; // which way they face in the photo
-  const sSh: Pt = [mean(Q[L_SH][0], Q[R_SH][0]), sShY];
-  const sAnk: Pt = [mean(Q[L_ANK][0], Q[R_ANK][0]), mean(Q[L_ANK][1], Q[R_ANK][1])];
-  const lean = (Math.atan2((sSh[0] - sAnk[0]) * ahead, sAnk[1] - sSh[1]) * 180) / Math.PI;
-  const headAhead = (ear[0] - sSh[0]) * ahead * sScale;
-  const belly = (waistD - chestD) * sScale;
-  const rear = (y: number) => {
-    const e = runEdges(side.mask, y, scx);
-    return e ? (ahead > 0 ? e[0] : e[1]) : null;
-  };
-  const waistRear = rear(sShY + 0.75 * sT);
-  const seatRear = rear(sShY + 1.05 * sT);
-  const seatOut = waistRear != null && seatRear != null ? (waistRear - seatRear) * ahead * sScale : 0;
-  const slope = shoulderSlope(front);
-
+  const slope = slopes.length ? median(slopes) : null;
+  const lean = sm('lean');
+  const headAhead = sm('headAhead');
+  const belly = readings.waistD - readings.chestD;
+  const seatOut = sm('seatOut');
   const posture: Posture = {
     shoulders: slope == null ? 'normal' : slope > R.slopedAbove ? 'sloped' : slope < R.squareBelow ? 'square' : 'normal',
     stance: lean > R.forwardAbove ? 'forward' : lean < R.backwardBelow ? 'backward' : 'normal',
@@ -459,18 +508,21 @@ export function measure(front: View, side: View, heightCm: number, calib: Calibr
     seat: seatOut > R.seatProminent ? 'prominent' : 'normal',
   };
 
-  const vis = Math.min(...[L_SH, R_SH, L_HIP, R_HIP, L_ANK, R_ANK].map((i) => front.vis[i]));
-  const confidence: DeviceScan['confidence'] = vis > 0.8 && legsApart ? 'high' : vis > 0.6 ? 'medium' : 'low';
+  const vis = fm('vis');
+  const many = fronts.length > 1 && sides.length > 1;
+  const confidence: DeviceScan['confidence'] = vis > 0.8 && legsApart && many ? 'high' : vis > 0.6 ? 'medium' : 'low';
 
   return {
     measurements: out,
-    uncalibrated: Object.fromEntries(KEYS.map((k) => [k, r2(raw[k])])) as Measurements,
+    uncalibrated: raw,
+    readings: Object.fromEntries(Object.entries(readings).map(([k, v]) => [k, v == null ? null : r1(v)])) as Readings,
     lengths: { outseam },
     posture,
     observations: notes(posture, legsApart),
     confidence,
     calibration: calib.version ?? 'default',
     calibrated: (calib.fitted_on ?? 0) > 0,
+    frames: { front: fronts.length, side: sides.length },
   };
 }
 

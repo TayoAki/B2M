@@ -38,7 +38,7 @@ export const MEASUREMENT_HELP: Record<keyof Measurements, string> = {
   hips: 'Around the widest part of the seat.',
   shoulders: 'Across the back, shoulder point to shoulder point.',
   sleeve: 'Shoulder point down to the wrist bone.',
-  neck: 'Around the base of the neck.',
+  neck: 'Around the neck, where a shirt collar sits.',
   inseam: 'Crotch seam down to the ankle bone.',
 };
 
@@ -54,7 +54,8 @@ export type ScanRecord = {
   raw: {
     /** Older scans used an AI model; on-device scans have none. */
     ai: Measurements | null;
-    geometry: { measurements: Measurements; uncalibrated: Measurements; calibration: string } | null;
+    /** readings: what the photos measured (widths, depths, joint lengths, cm), for calibration. */
+    geometry: { measurements: Measurements; uncalibrated: Measurements; calibration: string; readings?: Record<string, number | null> } | null;
     config: string;
   };
   heightCm: number;
