@@ -1,8 +1,8 @@
 import { useCameraPermissions } from 'expo-camera';
 import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
-import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Path, Rect } from 'react-native-svg';
+import { Image, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { GlassCard, GoldButton, lux, LuxLink, LuxScreen, LuxSteps, LuxText, LuxTitle } from '../../components/lux';
 import { lidarSupported } from '../../../modules/nyoni-lidar';
 import { config } from '../../lib/config';
@@ -28,27 +28,19 @@ const ROOM: [string, string][] = [
 ];
 
 
-/** Side view: phone at hip height on a stand, the person a few steps back. */
+/** Side view: phone at hip height on a table, the person 6–9 ft back, whole body in view (owner's illustration, 2026-12-10). */
+const distanceArt = require('../../../assets/scan-distance.webp'); // 1200 × 400
+
 function DistanceDiagram() {
-  const gold = lux.gold;
   return (
-    <View style={s.diagram} accessibilityLabel="Diagram: phone propped at hip height, you standing 6 to 9 feet away, whole body in view">
-      <Svg width="100%" height={150} viewBox="0 0 320 150">
-        <Line x1={10} y1={132} x2={310} y2={132} stroke={lux.line} strokeWidth={1.5} />
-        {/* stand and phone */}
-        <Rect x={36} y={86} width={34} height={46} fill="none" stroke={lux.muted} strokeWidth={1.2} />
-        <Rect x={46} y={56} width={14} height={30} rx={3} fill="none" stroke={gold} strokeWidth={2} />
-        <Circle cx={53} cy={61} r={1.6} fill={gold} />
-        {/* view cone */}
-        <Path d="M60 64 L268 16 M60 64 L268 132" stroke={gold} strokeWidth={1} strokeDasharray="3 4" opacity={0.6} />
-        {/* person */}
-        <Circle cx={262} cy={28} r={9} fill="none" stroke={lux.text} strokeWidth={1.8} />
-        <Path d="M262 38 L262 88 M262 88 L254 130 M262 88 L270 130 M262 48 L246 78 M262 48 L278 78" stroke={lux.text} strokeWidth={1.8} fill="none" strokeLinecap="round" />
-        {/* distance */}
-        <Path d="M60 142 L262 142 M60 138 L60 146 M262 138 L262 146" stroke={gold} strokeWidth={1.2} />
-        <SvgText x={161} y={140} fill={gold} fontSize={12} fontWeight="600" fontFamily="Helvetica, Arial, sans-serif" textAnchor="middle">6–9 ft (2–3 m)</SvgText>
-        <SvgText x={53} y={48} fill={lux.muted} fontSize={10} fontFamily="Helvetica, Arial, sans-serif" textAnchor="middle">hip height</SvgText>
-      </Svg>
+    <View style={s.diagram}>
+      <Image
+        source={distanceArt}
+        style={{ width: '100%', aspectRatio: 3, borderRadius: 12 }}
+        resizeMode="cover"
+        accessibilityLabel="Phone propped at hip height on a table, you standing 6 to 9 feet (2 to 3 metres) away, whole body in view"
+        accessibilityIgnoresInvertColors
+      />
     </View>
   );
 }
@@ -159,6 +151,6 @@ const s = StyleSheet.create({
   section: { color: lux.gold, fontSize: 13, letterSpacing: 1, textTransform: 'uppercase', marginTop: 26, marginBottom: 12 },
   listen: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: lux.gold, marginTop: 16 },
   listenText: { color: lux.ink, fontSize: 15, fontWeight: '700' },
-  diagram: { marginTop: 20, borderRadius: 16, borderWidth: 1, borderColor: lux.line, backgroundColor: 'rgba(255,255,255,0.03)', padding: 10 },
+  diagram: { marginTop: 20, borderRadius: 16, borderWidth: 1, borderColor: lux.line, backgroundColor: '#0b0b0b', padding: 4, overflow: 'hidden' },
   step: { color: lux.gold, fontSize: 13, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 6 },
 });
