@@ -39,6 +39,18 @@ import * as factory from './factory.mjs';
 import * as catalog from './catalog.mjs';
 import * as looks from './looks.mjs';
 import { buildOrder } from './factory-order.mjs';
+import { quote as chargeQuote } from './charges.mjs';
+
+// Custom suit price and the tax/shipping rules (the app reads the same files).
+const readCatalogJson = (f) => JSON.parse(fs.readFileSync(new URL(`./catalog/${f}`, import.meta.url), 'utf8'));
+const PRICING = readCatalogJson('pricing.json');
+const CHARGES = readCatalogJson('charges.json');
+/** Pickup at a store or shipping to a US state, from what the app sent; null if unusable. */
+function cleanFulfilment(f) {
+  if (f?.type === 'pickup' && typeof f.store === 'string') return { type: 'pickup', store: f.store.slice(0, 60) };
+  if (f?.type === 'ship' && typeof f.state === 'string') return { type: 'ship', state: f.state.toUpperCase().slice(0, 2), zip: String(f.zip || '').slice(0, 10) };
+  return null;
+}
 
 const PORT = Number(process.env.PORT || 8787);
 const MAX_BODY = 6 * 1024 * 1024;
@@ -337,8 +349,15 @@ const routes = {
     if (!db.getDevice(installId)) db.upsertDevice(installId, { token: null, prefs: { reminders: false, orders: false, offers: false } });
     const account = auth.accountFromRequest(req);
     const what = lines.map((l) => `${l.quantity > 1 ? `${l.quantity} × ` : ''}${l.item.name} (${l.v.name})`).join('; ');
-    const note = `Ordered in the Nyoni Couture app. ${delivery ? 'Ship to the customer.' : `Pickup at ${loc.name}.`} ${what}.${shipFrom}`;
+    const note = `Ordered in the Nyoni Couture app. ${delivery ? `Ship to the customer (${String(input.shipTo?.state || '').toUpperCase()}).` : `Pickup at ${loc.name}.`} ${what}.${shipFrom}`;
+    const subtotal = lines.reduce((a, l) => a + l.v.price * l.quantity, 0);
+    const charges = chargeQuote(CHARGES, subtotal, delivery ? { type: 'ship', state: String(input.shipTo?.state || ''), zip: String(input.shipTo?.zip || '') } : { type: 'pickup', store: loc.name });
+    if (charges.problem) return [400, { ok: false, reason: 'need_state', message: charges.problem }];
     const link = await square.createCheckout({
+      taxPercent: charges.taxRate,
+      taxName: charges.taxLabel,
+      shipping: charges.shipping,
+      taxShipping: CHARGES.tax.taxShipping,
       lines: lines.map((l) => ({ variationId: l.variationId, quantity: l.quantity })),
       locationId: loc.id,
       delivery,
@@ -354,7 +373,10 @@ const routes = {
       variationId: first.variationId,
       itemName: lines.length > 1 ? `${first.item.name} and ${count - first.quantity} more` : first.item.name,
       variationName: lines.length > 1 ? `${count} items` : first.v.name,
-      price: lines.reduce((a, l) => a + l.v.price * l.quantity, 0),
+      price: subtotal,
+      shipping: charges.shipping,
+      tax: charges.tax,
+      total: charges.total,
       image: first.item.images[0] || null,
       locationId: loc.id,
       locationName: loc.name,
@@ -442,8 +464,17 @@ const routes = {
     };
     let customerId, booking;
     let sheetToken = null;
+    // The custom suit's total, worked out here from the flat price and the customer's
+    // pickup-or-shipping choice (never taken from the app).
+    const fulfilment = design ? cleanFulfilment(input.fulfilment) : null;
+    const suitQuote = design && fulfilment ? chargeQuote(CHARGES, PRICING.flat, fulfilment) : null;
+    const priced = suitQuote && !suitQuote.problem ? suitQuote : null;
+    const priceText = priced
+      ? `Suit ${formatUsd(priced.subtotal)}, ${priced.shippingLabel}${priced.shipping ? ` ${formatUsd(priced.shipping)}` : ' (free)'}, ${priced.taxLabel} ${formatUsd(priced.tax)}, total ${formatUsd(priced.total)}${fulfilment.type === 'ship' && fulfilment.zip ? ` (ZIP ${fulfilment.zip})` : ''}.`
+      : '';
     if (design) {
       sheetToken = sheets.saveSheet(design, input.design.photo, {
+        price: priced ? { ...priced, fulfilment } : null,
         customer: [givenName, familyName].filter(Boolean).join(' '),
         when: whenText(slot.startAt, loc?.timezone),
         store: loc?.name,
@@ -460,6 +491,7 @@ const routes = {
         note: [
           'Booked in the Nyoni Couture app.',
           design ? `Design: ${design.title}. Sheet with photo, choices and sizes: ${sheetUrl}` : '',
+          priceText,
           deposit ? `Deposit ${formatUsd(deposit)} paid in the app (Square order in My orders); if unpaid after an hour the app releases this time.` : '',
           note,
         ].filter(Boolean).join(' '),
@@ -529,6 +561,8 @@ const routes = {
       deposit: depositInfo,
       designTitle: design?.title || null,
       sheetToken,
+      fulfilment,
+      price: priced,
       // What the factory order is built from, once a tailor has checked it (see /admin).
       factoryInput: design && input.factory && JSON.stringify(input.factory).length < 20000
         ? { design: input.factory.design, profile: input.factory.profile, customer: [givenName, familyName].filter(Boolean).join(' ') }

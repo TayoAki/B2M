@@ -88,6 +88,8 @@ export async function bookFitting(body: {
   design?: DesignSheet | null;
   /** The design and measurements, for the factory order a tailor sends after checking them. */
   factory?: { design: unknown; profile: unknown };
+  /** Pickup or shipping for a custom suit; the server works out tax and shipping from it. */
+  fulfilment?: import('./charges').Fulfilment | null;
 }): Promise<BookResult> {
   const r = await post('/v1/bookings', body);
   if (r.data?.ok) return { ok: true, fitting: r.data.booking, checkoutUrl: r.data.checkoutUrl ?? null };

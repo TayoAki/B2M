@@ -100,15 +100,15 @@ test('a bag of items checks out as one Square order from a store that has everyt
   const clt = await call('POST', '/v1/shop/checkout', { installId: ME, delivery: false, locationId: 'CLT', lines: [{ variationId: 'V40' }, { variationId: 'VT' }] });
   assert.equal(clt.status, 409);
   assert.deepEqual(clt.body.variationIds, ['V40']);
-  const ship = await call('POST', '/v1/shop/checkout', { installId: ME, delivery: true, lines: [{ variationId: 'V40' }, { variationId: 'VT' }] });
+  const ship = await call('POST', '/v1/shop/checkout', { installId: ME, delivery: true, lines: [{ variationId: 'V40' }, { variationId: 'VT' }], shipTo: { state: 'GA' } });
   assert.equal(ship.body.ok, true, 'Atlanta can ship both');
   assert.equal(db.getOrder(ship.body.orderId).locationId, 'ATL');
   posted.length = 0;
-  const split = await call('POST', '/v1/shop/checkout', { installId: ME, delivery: true, lines: [{ variationId: 'V40' }, { variationId: 'VT', quantity: 3 }] });
+  const split = await call('POST', '/v1/shop/checkout', { installId: ME, delivery: true, lines: [{ variationId: 'V40' }, { variationId: 'VT', quantity: 3 }], shipTo: { state: 'GA' } });
   assert.equal(split.body.ok, true, 'delivery works when pieces are in different stores');
   assert.equal(db.getOrder(split.body.orderId).locationId, 'CLT', 'the store with the most of the bag');
   assert.match(posted.find((x) => x.p === '/v2/online-checkout/payment-links').body.payment_note, /Navy Suit \(40us - 50eu\) is at Atlanta GA/);
-  const none = await call('POST', '/v1/shop/checkout', { installId: ME, delivery: true, lines: [{ variationId: 'V40', quantity: 3 }] });
+  const none = await call('POST', '/v1/shop/checkout', { installId: ME, delivery: true, lines: [{ variationId: 'V40', quantity: 3 }], shipTo: { state: 'GA' } });
   assert.deepEqual([none.status, none.body.variationIds], [409, ['V40']], 'only 2 suits anywhere');
   const single = await call('POST', '/v1/shop/checkout', { installId: ME, delivery: false, locationId: 'CLT', variationId: 'VT' });
   assert.equal(single.body.ok, true, 'one item still works the old way');
@@ -224,9 +224,13 @@ const bespoke = (extra = {}) => call('POST', '/v1/bookings', { installId: ME, se
 test('a bespoke booking from the builder takes the deposit in the app and sends staff the design', async () => {
   await call('POST', '/v1/devices', { installId: ME, token: 'ExponentPushToken[me-xxxxxxxxxxxx]', platform: 'ios', prefs: { orders: true, offers: false, reminders: true } });
   posted.length = 0;
-  const r = await bespoke();
+  // The app sends the choice; the server works out the total (a made-up total is ignored).
+  const r = await bespoke({ fulfilment: { type: 'ship', state: 'ga', zip: '30303' }, total: 1 });
   assert.equal(r.body.ok, true);
   assert.match(r.body.checkoutUrl, /^https:\/\/square\.link/);
+  const saved = db.getBooking(r.body.booking.id);
+  assert.deepEqual(saved.fulfilment, { type: 'ship', state: 'GA', zip: '30303' });
+  assert.deepEqual([saved.price.subtotal, saved.price.shipping, saved.price.tax, saved.price.total], [129500, 2500, 9768, 141768]);
   assert.equal(r.body.booking.deposit.amount, 15000);
   assert.equal(r.body.booking.deposit.paid, false);
   assert.equal(r.body.booking.designTitle, 'Navy pinstripe three-piece');
@@ -235,11 +239,14 @@ test('a bespoke booking from the builder takes the deposit in the app and sends 
   const note = posted.find((x) => x.p === '/v2/bookings').body.booking.customer_note;
   const sheetUrl = /(http\S+\/v1\/designs\/sheet\?t=[\w-]+)/.exec(note)[1];
   assert.match(note, /Deposit \$150/);
+  assert.match(note, /Shipping to GA \$25, Sales tax \(GA, 7\.4%\) \$97\.68, total \$1417\.68 \(ZIP 30303\)/);
   const page = await fetch(sheetUrl.replace(/^http:\/\/localhost:\d+/, base));
   assert.equal(page.status, 200);
   const html = await page.text();
   assert.match(html, /Navy pinstripe three-piece/);
   assert.match(html, /Jacket 40R/);
+  assert.match(html, /Price and delivery/);
+  assert.match(html, /\$1,417\.68/);
   assert.match(html, /&lt;script&gt;/, 'text is escaped');
   const photo = await fetch(base + '/v1/designs/photo?t=' + new URL(sheetUrl).searchParams.get('t'));
   assert.equal(photo.headers.get('content-type'), 'image/jpeg');

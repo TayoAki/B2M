@@ -4,6 +4,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton, Body, Button, Display, H2, Segmented, Small } from '../components/ui';
+import { QuoteLines, ShipToFields } from '../components/fulfilment';
+import { quoteFor } from '../lib/charges';
 import { formatPrice, loadCatalog, startCheckout, type Catalog } from '../lib/shop';
 import { useStore } from '../lib/store';
 import { c, radius, space } from '../theme';
@@ -15,6 +17,7 @@ export default function Bag() {
   const [loaded, setLoaded] = useState(false);
   const [how, setHow] = useState<'pickup' | 'delivery'>('pickup');
   const [store, setStore] = useState<string | null>(null);
+  const [shipTo, setShipTo] = useState({ state: '', zip: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [short, setShort] = useState<string[]>([]);
@@ -52,7 +55,9 @@ export default function Bag() {
       : [];
   const storeId = stores.find((x) => x.id === store)?.id ?? stores.find((x) => x.id === preferredStore)?.id ?? stores[0]?.id ?? null;
   const anywhere = known.every((l) => !l.v!.tracked || Object.values(l.v!.stock).reduce((a, b) => a + b, 0) >= l.quantity);
-  const canPay = known.length > 0 && !gone.length && (how === 'pickup' ? !!storeId : anywhere);
+  const storeName = catalog?.locations.find((l) => l.id === storeId)?.name ?? '';
+  const q = quoteFor(total, how === 'pickup' ? (storeId ? { type: 'pickup', store: storeName } : null) : { type: 'ship', ...shipTo });
+  const canPay = known.length > 0 && !gone.length && (how === 'pickup' ? !!storeId : anywhere) && !q.problem;
 
   const pay = async () => {
     setBusy(true);
@@ -63,10 +68,12 @@ export default function Bag() {
       lines: known.map((l) => ({ variationId: l.variationId, quantity: l.quantity })),
       locationId: how === 'pickup' ? storeId ?? undefined : undefined,
       delivery: how === 'delivery',
+      shipTo: how === 'delivery' ? shipTo : undefined,
     });
     setBusy(false);
     if (!r.ok) {
       if (r.reason === 'failed') return setError('Checkout could not start. Check your connection and try again.');
+      if (r.reason === 'need_state') return setError('Enter the state to ship to.');
       if (r.reason === 'split') return setError('No single store can send all of these together. Pick up in store, or check out the pieces separately.');
       setShort(r.variationIds ?? []);
       setError('Something in your bag just sold out at that store. Change the quantity or choose another store.');
@@ -122,11 +129,6 @@ export default function Bag() {
               </View>
             ))}
 
-            <View style={s.totalRow}>
-              <Text style={s.totalLabel}>Total</Text>
-              <Text style={s.total}>{formatPrice(total)}</Text>
-            </View>
-            <Small>Tax and any delivery cost are added on Square&apos;s checkout page.</Small>
 
             <H2 style={{ marginTop: space.lg, marginBottom: space.sm }}>How to get it</H2>
             <Segmented
@@ -154,15 +156,23 @@ export default function Bag() {
                 <Small style={{ marginTop: space.sm }}>No one store has everything in your bag. Choose delivery, or check out the pieces separately.</Small>
               )
             ) : (
-              <Small style={{ marginTop: space.sm }}>{anywhere ? "You'll enter your address at checkout." : 'Something in your bag is sold out everywhere. Lower the quantity or remove it.'}</Small>
+              anywhere ? (
+                <>
+                  <ShipToFields value={shipTo} onChange={setShipTo} />
+                  <Small style={{ marginTop: space.sm }}>You&apos;ll enter the full address at checkout.</Small>
+                </>
+              ) : (
+                <Small style={{ marginTop: space.sm }}>Something in your bag is sold out everywhere. Lower the quantity or remove it.</Small>
+              )
             )}
+            <QuoteLines quote={q} />
           </>
         )}
       </ScrollView>
       {bag.length > 0 && loaded ? (
         <View style={[s.footer, { paddingBottom: Math.max(insets.bottom, space.md) }]}>
           {error ? <Small style={{ color: c.warn, textAlign: 'center' }}>{error}</Small> : null}
-          <Button label={busy ? 'Opening checkout…' : `Check out · ${formatPrice(total)}`} onPress={pay} disabled={!canPay || busy} />
+          <Button label={busy ? 'Opening checkout…' : `Check out · ${formatPrice(q.problem ? total : q.total)}`} onPress={pay} disabled={!canPay || busy} />
           <Small style={{ textAlign: 'center' }}>You pay securely on Square&apos;s checkout page.</Small>
         </View>
       ) : null}

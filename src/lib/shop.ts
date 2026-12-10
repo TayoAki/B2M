@@ -63,7 +63,7 @@ export async function loadCatalog(force = false): Promise<Catalog | null> {
 
 export const cachedItem = (id: string) => cache?.data.items.find((i) => i.id === id) ?? null;
 
-export type CheckoutResult = { ok: true; url: string } | { ok: false; reason: 'out_of_stock' | 'bad_store' | 'split' | 'failed'; variationIds?: string[] };
+export type CheckoutResult = { ok: true; url: string } | { ok: false; reason: 'out_of_stock' | 'bad_store' | 'split' | 'need_state' | 'failed'; variationIds?: string[] };
 
 export async function startCheckout(body: {
   installId: string;
@@ -71,6 +71,8 @@ export async function startCheckout(body: {
   lines?: { variationId: string; quantity: number }[];
   locationId?: string;
   delivery: boolean;
+  /** For delivery: the state (and ZIP) that set shipping and tax. */
+  shipTo?: { state: string; zip?: string };
 }): Promise<CheckoutResult> {
   if (!config.apiUrl) return { ok: false, reason: 'failed' };
   try {
@@ -81,6 +83,7 @@ export async function startCheckout(body: {
     });
     const data = await res.json();
     if (res.ok && data.ok) return { ok: true, url: data.url };
+    if (data.reason === 'need_state') return { ok: false, reason: 'need_state' };
     if (data.reason === 'out_of_stock' || data.reason === 'bad_store' || data.reason === 'split') {
       cache = null; // stock changed; refetch next time
       return { ok: false, reason: data.reason, variationIds: data.variationIds };

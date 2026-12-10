@@ -14,6 +14,9 @@ import { choices, housePhoto, isHouseLook, lookPhoto, normalize } from '../lib/l
 import { fmtLen, suitSize } from '../lib/sizing';
 import { cancel as cancelReminder, remindFinishDesign } from '../lib/notifications';
 import { dropPhoto, keepPhoto, photoSource } from '../lib/photos';
+import { FulfilmentPicker } from '../components/fulfilment';
+import { quoteFor } from '../lib/charges';
+import { loadCatalog } from '../lib/shop';
 import { clothExtra, DEPOSIT, deltaFor, money, plus, priceLines, priceOf, pricesConfirmed } from '../lib/pricing';
 import { useStore } from '../lib/store';
 import { MEASUREMENT_KEYS, MEASUREMENT_LABELS, type SuitDesign } from '../lib/types';
@@ -218,6 +221,15 @@ export default function Builder() {
   const { designs, saveDesign, deleteDesign, profile, units, notify, setBasics } = useStore();
   const { height: screenH } = useWindowDimensions();
   const [fitOpen, setFitOpen] = useState(false);
+  // Stores for pickup: the same list the shop uses.
+  const [stores, setStores] = useState<string[]>([]);
+  useEffect(() => {
+    let live = true;
+    loadCatalog().then((cat) => live && cat && setStores(cat.locations.map((l) => l.name)));
+    return () => {
+      live = false;
+    };
+  }, []);
   const [agreeOpen, setAgreeOpen] = useState(false);
   const existing = useMemo(() => designs.find((x) => x.id === id), [designs, id]);
   const [d, setD] = useState<SuitDesign>(() => existing ?? newDesign());
@@ -281,8 +293,9 @@ export default function Builder() {
     await persist();
     router.replace({ pathname: '/fittings/book', params: { design: d.id, agreed: '1' } });
   };
-  const price = priceOf(d);
   const lines = priceLines(d);
+  const q = quoteFor(priceOf(d), d.fulfilment);
+  const price = q.problem ? priceOf(d) : q.total;
   // The photo stays large on every step: about two fifths of the screen.
   const heroH = Math.round(Math.min(Math.max(screenH * 0.36, 230), 380));
   const remove = () => {
@@ -546,7 +559,9 @@ export default function Builder() {
                 </Text>
               )}
             </ReviewSection>
-            <PriceSummary lines={lines} confirmed={pricesConfirmed} />
+            <Small style={[s.optLabel, { marginTop: space.md }]}>How you’ll get it</Small>
+            <FulfilmentPicker value={d.fulfilment} onChange={(f) => set('fulfilment', f)} stores={stores} />
+            <PriceSummary lines={lines} confirmed={pricesConfirmed} quote={q} />
             <Small style={{ marginTop: space.md }}>
               Ordering books a bespoke appointment at a Nyoni store. Your tailor gets this design, its photo and your measurements before you arrive.
             </Small>
@@ -562,7 +577,7 @@ export default function Builder() {
           <>
             <Button kind="secondary" label="Share" onPress={share} style={{ flex: 0.8 }} />
             <Button kind="secondary" label={saving ? 'Saving…' : 'Save'} onPress={save} disabled={saving} style={{ flex: 0.8 }} />
-            <Button label={`Order · ${money(price)}`} onPress={() => setAgreeOpen(true)} disabled={saving} style={{ flex: 1.8 }} />
+            <Button label={q.problem ? 'Order' : `Order · ${money(price)}`} onPress={() => setAgreeOpen(true)} disabled={saving || !!q.problem} style={{ flex: 1.8 }} />
           </>
         ) : (
           <>

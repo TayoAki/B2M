@@ -120,12 +120,27 @@ test('checkout checks the store and stock, turns tipping off, and remembers whos
   assert.equal(req.checkout_options.ask_for_shipping_address, false);
   assert.equal(req.checkout_options.redirect_url, 'https://api.test/v1/shop/thanks');
   assert.match(req.payment_note, /Pickup at Charlotte NC/);
+  // Pickup: the store's own sales tax, set on the order; Square's item taxes are not added too.
+  assert.deepEqual(req.order.pricing_options, { auto_apply_taxes: false });
+  assert.deepEqual(req.order.taxes, [{ uid: 'sales-tax', name: 'Sales tax (7.25%)', percentage: '7.25', scope: 'ORDER' }]);
+  assert.equal(req.order.service_charges, undefined, 'no shipping on pickup');
   assert.equal(db.getOrder('ORDER1').installId, PHONE);
 
-  const ship = await call('POST', '/v1/shop/checkout', { installId: PHONE, variationId: 'V40', delivery: true });
+  const noState = await call('POST', '/v1/shop/checkout', { installId: PHONE, variationId: 'V40', delivery: true });
+  assert.deepEqual([noState.status, noState.body.reason], [400, 'need_state']);
+  const ship = await call('POST', '/v1/shop/checkout', { installId: PHONE, variationId: 'V40', delivery: true, shipTo: { state: 'NC', zip: '28202' } });
   assert.equal(ship.status, 200);
   const shipReq = calls.filter((c) => c.url.endsWith('/payment-links')).at(-1).body;
   assert.equal(shipReq.checkout_options.ask_for_shipping_address, true);
+  // Shipping to NC: the near-zone fee, taxed along with the suit at NC's rate.
+  assert.deepEqual(shipReq.order.service_charges, [{ uid: 'shipping', name: 'Shipping', amount_money: { amount: 2500, currency: 'USD' }, calculation_phase: 'SUBTOTAL_PHASE', taxable: true }]);
+  assert.equal(shipReq.order.taxes[0].percentage, '7');
+  const tx = await call('POST', '/v1/shop/checkout', { installId: PHONE, variationId: 'V40', delivery: true, shipTo: { state: 'TX' } });
+  const txReq = calls.filter((c) => c.url.endsWith('/payment-links')).at(-1).body;
+  assert.equal(tx.status, 200);
+  assert.equal(txReq.order.taxes, undefined, 'no tax collected in Texas');
+  assert.equal(txReq.order.service_charges[0].amount_money.amount, 3500);
+  assert.equal(txReq.order.service_charges[0].taxable, false);
   assert.equal(shipReq.order.location_id, CLT, 'ships from the store that has it');
 });
 

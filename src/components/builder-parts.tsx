@@ -5,6 +5,7 @@ import React, { useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { config } from '../lib/config';
+import type { Quote } from '../lib/charges';
 import { money, plus } from '../lib/pricing';
 import { patternLengths } from '../lib/estimate';
 import { fmtLen, suitSize } from '../lib/sizing';
@@ -223,8 +224,9 @@ export function ReviewSection({ title, lines, extra, onEdit, children }: { title
 }
 
 /** The price, line by line, with the total. */
-export function PriceSummary({ lines, confirmed }: { lines: { label: string; amount: number }[]; confirmed: boolean }) {
-  const total = lines.reduce((a, l) => a + l.amount, 0);
+export function PriceSummary({ lines, confirmed, quote }: { lines: { label: string; amount: number }[]; confirmed: boolean; quote?: Quote | null }) {
+  const subtotal = lines.reduce((a, l) => a + l.amount, 0);
+  const total = quote && !quote.problem ? quote.total : subtotal;
   return (
     <View style={s.review}>
       {lines.map((l, i) => (
@@ -233,6 +235,20 @@ export function PriceSummary({ lines, confirmed }: { lines: { label: string; amo
           <Text style={s.priceValue}>{i === 0 ? money(l.amount) : plus(l.amount)}</Text>
         </View>
       ))}
+      {quote && !quote.problem ? (
+        <>
+          <View style={s.priceRow}>
+            <Text style={s.priceLabel}>{quote.shippingLabel}</Text>
+            <Text style={s.priceValue}>{quote.shipping ? money(quote.shipping) : 'Free'}</Text>
+          </View>
+          <View style={s.priceRow}>
+            <Text style={s.priceLabel}>{quote.taxLabel}</Text>
+            <Text style={s.priceValue}>{money(quote.tax)}</Text>
+          </View>
+        </>
+      ) : quote?.problem ? (
+        <Small style={{ marginTop: 4 }}>{quote.problem} Shipping and tax are added then.</Small>
+      ) : null}
       <View style={[s.priceRow, s.totalRow]}>
         <Text style={s.totalLabel}>{confirmed ? 'Total' : 'Estimated total'}</Text>
         <Text style={s.totalValue}>{money(total)}</Text>

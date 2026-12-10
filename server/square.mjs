@@ -218,13 +218,20 @@ export async function shop() {
  * Creates a Square-hosted checkout for one or more items. Pickup orders go to the chosen store;
  * delivery asks for a shipping address at checkout. Tipping is off (Square's US default is 15%).
  */
-export async function createCheckout({ lines, variationId, quantity, locationId, delivery, redirectUrl, note, idempotencyKey, buyerEmail }) {
+export async function createCheckout({ lines, variationId, quantity, locationId, delivery, redirectUrl, note, idempotencyKey, buyerEmail, taxPercent = 0, taxName = 'Sales tax', shipping = 0, taxShipping = false }) {
   const d = await sq('/v2/online-checkout/payment-links', {
     idempotency_key: idempotencyKey,
     order: {
       location_id: locationId,
       reference_id: 'nyoni-app',
       line_items: (lines || [{ variationId, quantity }]).map((l) => ({ catalog_object_id: l.variationId, quantity: String(l.quantity) })),
+      // Tax and shipping come from server/catalog/charges.json, the same rules the app shows,
+      // so Square's own item taxes are not added on top.
+      pricing_options: { auto_apply_taxes: false },
+      ...(taxPercent > 0 ? { taxes: [{ uid: 'sales-tax', name: taxName.slice(0, 60), percentage: String(taxPercent), scope: 'ORDER' }] } : {}),
+      ...(shipping > 0
+        ? { service_charges: [{ uid: 'shipping', name: 'Shipping', amount_money: { amount: shipping, currency: 'USD' }, calculation_phase: 'SUBTOTAL_PHASE', taxable: !!taxShipping && taxPercent > 0 }] }
+        : {}),
     },
     checkout_options: {
       allow_tipping: false,

@@ -1,0 +1,15 @@
+{
+  "about": "Sales tax and shipping, used by the app to show totals and by the server for what Square charges. STARTING VALUES: have Nyoni's accountant confirm the tax rates and where Nyoni must collect tax before launch. Rates are percent; fees are cents.",
+  "tax": {
+    "pickup": { "Atlanta": 8.9, "Charlotte": 7.25 },
+    "pickupDefault": 8.9,
+    "ship": { "GA": 7.4, "NC": 7.0 },
+    "shipNote": "Nyoni has stores, so collects tax, in GA and NC. Shipped orders are taxed at each state's average combined rate (state plus typical local). Other states: no tax collected until Nyoni registers there.",
+    "taxShipping": true
+  },
+  "shipping": {
+    "near": { "fee": 2500, "states": ["GA", "NC", "SC", "TN", "AL", "FL", "VA"] },
+    "standard": { "fee": 3500 },
+    "far": { "fee": 7500, "states": ["AK", "HI", "PR"] }
+  }
+}

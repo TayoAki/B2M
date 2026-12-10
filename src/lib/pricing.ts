@@ -24,6 +24,8 @@ export const priceOf = (d: SuitDesign) => priceLines(d).reduce((a, l) => a + l.a
 export const deltaFor = (_d: SuitDesign, _change: Partial<SuitDesign>) => 0;
 export const clothExtra = (_kind: string) => 0;
 
-const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
-export const money = (cents: number) => usd.format(cents / 100);
+const whole = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+const exact = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** Whole dollars when there are no cents ($1,295), else exact ($97.68). */
+export const money = (cents: number) => (Math.round(cents) % 100 ? exact : whole).format(cents / 100);
 export const plus = (cents: number) => (cents > 0 ? `+${money(cents)}` : cents < 0 ? `−${money(-cents)}` : '');

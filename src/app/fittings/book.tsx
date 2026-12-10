@@ -7,6 +7,7 @@ import { BackButton, Body, Button, Display, H2, Small } from '../../components/u
 import { designSpec, designTitle } from '../../lib/designs';
 import { bespokeService, bookFitting, fittingTime, loadFittingOptions, loadFittings, loadSlots, slotsByDay, type DesignSheet, type Fitting, type FittingOptions, type Slot } from '../../lib/fittings';
 import { photoForUpload, photoSource } from '../../lib/photos';
+import { quoteFor } from '../../lib/charges';
 import { money, priceOf, pricesConfirmed } from '../../lib/pricing';
 import { config } from '../../lib/config';
 import { fmtLen, suitSize } from '../../lib/sizing';
@@ -85,6 +86,7 @@ export default function BookFitting() {
     setError(null);
   };
 
+  const designQuote = design ? quoteFor(priceOf(design), design.fulfilment) : null;
   const emailOk = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(details.email.trim());
   const ready = !!service && !!store && !!slot && details.givenName.trim().length > 0 && emailOk;
 
@@ -129,6 +131,7 @@ export default function BookFitting() {
       phone: details.phone.trim(),
       note: [agreed === '1' && design ? 'Customer accepted in the app that the suit is made to order and cannot be returned.' : '', note.trim()].filter(Boolean).join(' ').slice(0, 400),
       design: await sheet(),
+      fulfilment: design?.fulfilment ?? null,
       factory: design
         ? {
             design,
@@ -223,8 +226,16 @@ export default function BookFitting() {
             </View>
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={s.optionName}>{designTitle(design)}</Text>
-              <Text style={s.designPrice}>{pricesConfirmed ? '' : 'Est. '}{money(priceOf(design))}</Text>
-              <Small>{pricesConfirmed ? `${money(priceOf(design))}, everything included. ` : ''}Book a bespoke appointment. A Nyoni tailor measures you and goes through this design with you, cloth in hand.</Small>
+              <Text style={s.designPrice}>
+                {pricesConfirmed ? '' : 'Est. '}
+                {money(designQuote && !designQuote.problem ? designQuote.total : priceOf(design))}
+              </Text>
+              <Small>
+                {designQuote && !designQuote.problem
+                  ? `${money(designQuote.subtotal)} suit, ${designQuote.shippingLabel.toLowerCase()}${designQuote.shipping ? ` ${money(designQuote.shipping)}` : ''}, tax ${money(designQuote.tax)}. `
+                  : ''}
+                Book a bespoke appointment. A Nyoni tailor measures you and goes through this design with you, cloth in hand.
+              </Small>
             </View>
           </View>
         ) : null}

@@ -124,6 +124,8 @@ export type SuitDesign = {
   monogramColor?: number;
   monogramFont?: number;
   monogram: string;
+  /** How the customer gets the suit: pickup at a store, or shipped (state and ZIP). */
+  fulfilment?: import('./charges').Fulfilment | null;
   /** Saved AI photo (a file on the phone) and the look it was made for. */
   photo?: string;
   photoKey?: string;

@@ -6,6 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BagIcon, HeartIcon, IconButton } from '../../components/icons';
 import { BackButton, Body, Button, Display, H2, Segmented, Small } from '../../components/ui';
 import { askPermission, notificationsSupported, permission } from '../../lib/notifications';
+import { QuoteLines, ShipToFields } from '../../components/fulfilment';
+import { quoteFor } from '../../lib/charges';
 import { cachedItem, formatPrice, loadCatalog, loadWatches, setWatch, startCheckout, type Catalog, type Item } from '../../lib/shop';
 import { suitSize } from '../../lib/sizing';
 import { useStore } from '../../lib/store';
@@ -56,6 +58,7 @@ export default function Product() {
     return catalog.locations.filter((l) => item.soldAt.includes(l.id) && (!variation.tracked || (variation.stock[l.id] ?? 0) > 0));
   }, [item, variation, catalog]);
   const [store, setStore] = useState<string | null>(null);
+  const [shipTo, setShipTo] = useState({ state: '', zip: '' });
   const storeId = stores.find((l) => l.id === store)?.id ?? stores.find((l) => l.id === preferredStore)?.id ?? stores[0]?.id ?? null;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -68,7 +71,9 @@ export default function Product() {
     );
   }
 
-  const canBuy = !!variation?.available && (how === 'delivery' || !!storeId);
+  const storeName = catalog?.locations.find((l) => l.id === storeId)?.name ?? '';
+  const q = variation ? quoteFor(variation.price, how === 'pickup' ? (storeId ? { type: 'pickup', store: storeName } : null) : { type: 'ship', ...shipTo }) : null;
+  const canBuy = !!variation?.available && (how === 'delivery' || !!storeId) && !q?.problem;
   const isWatching = !!variation && watching.includes(variation.id);
   const toggleWatch = async () => {
     if (!variation) return;
@@ -87,9 +92,10 @@ export default function Product() {
     if (!variation) return;
     setBusy(true);
     setError(null);
-    const r = await startCheckout({ installId, variationId: variation.id, locationId: how === 'pickup' ? storeId ?? undefined : undefined, delivery: how === 'delivery' });
+    const r = await startCheckout({ installId, variationId: variation.id, locationId: how === 'pickup' ? storeId ?? undefined : undefined, delivery: how === 'delivery', shipTo: how === 'delivery' ? shipTo : undefined });
     setBusy(false);
     if (!r.ok) {
+      if (r.reason === 'need_state') return setError('Enter the state to ship to.');
       setError(r.reason === 'failed' ? 'Checkout could not start. Check your connection and try again.' : 'That just sold out. Pick another size or store.');
       if (r.reason !== 'failed') loadCatalog(true).then((d) => d && (setCatalog(d), setItem(d.items.find((i) => i.id === id) ?? null)));
       return;
@@ -190,8 +196,12 @@ export default function Product() {
                   <Small style={{ marginTop: space.sm }}>No store has this size for pickup. Choose delivery instead.</Small>
                 )
               ) : (
-                <Small style={{ marginTop: space.sm }}>You&apos;ll enter your address at checkout.</Small>
+                <>
+                  <ShipToFields value={shipTo} onChange={setShipTo} />
+                  <Small style={{ marginTop: space.sm }}>You&apos;ll enter the full address at checkout.</Small>
+                </>
               )}
+              {q ? <QuoteLines quote={q} itemsLabel={variation ? `${item.name} (${variation.name})` : 'Item'} /> : null}
             </>
           )}
 
@@ -225,7 +235,7 @@ export default function Product() {
                   setTimeout(() => setAdded(false), 1800);
                 }}
               />
-              <Button label={busy ? 'Opening…' : variation ? `Buy · ${formatPrice(variation.price)}` : 'Buy'} onPress={buy} disabled={!canBuy || busy} style={{ flex: 1.3 }} />
+              <Button label={busy ? 'Opening…' : variation ? `Buy · ${formatPrice(q && !q.problem ? q.total : variation.price)}` : 'Buy'} onPress={buy} disabled={!canBuy || busy} style={{ flex: 1.3 }} />
             </View>
             {added ? (
               <Small style={{ textAlign: 'center' }} onPress={() => router.push('/bag')}>
