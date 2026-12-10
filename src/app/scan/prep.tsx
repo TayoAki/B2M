@@ -34,11 +34,11 @@ const distanceArt = require('../../../assets/scan-distance.webp'); // 1200 × 40
 function DistanceDiagram() {
   return (
     <View style={s.diagram}>
-      {/* The frame sets the 3:1 shape; the picture fills it (an Image alone can grow taller on the web). */}
+      {/* The frame sets the 3:1 shape; the picture fills it. On the web an Image otherwise takes the file's own size. */}
       <View style={{ width: '100%', aspectRatio: 3, borderRadius: 12, overflow: 'hidden' }}>
         <Image
           source={distanceArt}
-          style={StyleSheet.absoluteFillObject}
+          style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}
           resizeMode="contain"
           accessibilityLabel="Phone propped at hip height on a table, you standing 6 to 9 feet (2 to 3 metres) away, whole body in view"
           accessibilityIgnoresInvertColors
