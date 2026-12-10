@@ -12,7 +12,13 @@ const KEY = 'nyoni/v1';
 type State = {
   onboarded: boolean;
   units: Units;
+  /** The sizes of whoever the app is showing now (personId). */
   profile: Profile;
+  /** Who the app is showing: 'me' is the phone's owner (and the signed-in account). */
+  personId: string;
+  personName: string;
+  /** Everyone else measured on this phone, with their own sizes. */
+  others: Person[];
   designs: SuitDesign[];
   /** Code a Nyoni tailor enters once to log tailor checks from this phone. */
   tailorCode: string;
@@ -36,6 +42,8 @@ type State = {
 };
 
 export type BagLine = { variationId: string; itemId: string; quantity: number };
+export type Person = { id: string; name: string; profile: Profile };
+export const ME = 'me';
 export type Contact = { givenName: string; familyName: string; email: string; phone: string };
 
 const initial: State = {
@@ -50,6 +58,9 @@ const initial: State = {
     observations: [],
     updatedAt: null,
   },
+  personId: ME,
+  personName: 'You',
+  others: [],
   designs: [],
   tailorCode: '',
   installId: '',
@@ -65,6 +76,13 @@ const initial: State = {
 
 type Store = State & {
   ready: boolean;
+  /** The phone owner's own sizes, whoever is being shown: what the account backs up. */
+  ownProfile: Profile;
+  /** Measure someone else: keeps everyone's sizes and starts a fresh profile for them. */
+  addPerson: (name: string) => void;
+  switchPerson: (id: string) => void;
+  renamePerson: (id: string, name: string) => void;
+  removePerson: (id: string) => void;
   setUnits: (u: Units) => void;
   setBasics: (b: { heightCm: number; weightKg: number; fit: Fit }) => void;
   setMeasurements: (m: Measurements, source: Source, observations?: string[], scan?: ScanRecord | null, extra?: Pick<Profile, 'lengths' | 'posture'>) => void;
@@ -96,7 +114,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       .then((raw) => {
         if (raw) {
           const saved = JSON.parse(raw) as Partial<State>;
-          setState({ ...initial, ...saved, profile: { ...initial.profile, ...saved.profile }, contact: { ...initial.contact, ...saved.contact } });
+          setState({ ...initial, ...saved, profile: { ...initial.profile, ...saved.profile }, contact: { ...initial.contact, ...saved.contact }, others: saved.others ?? [] });
         }
       })
       .catch(() => {})
@@ -163,9 +181,51 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const setContact = useCallback((contact: Contact) => setState((s) => ({ ...s, contact })), []);
   const applySynced = useCallback(
     (synced: { units: Units; profile: Profile; designs: SuitDesign[]; saved?: string[] }) =>
-      setState((s) => ({ ...s, ...synced, onboarded: s.onboarded || !!synced.profile.measurements })),
+      setState((s) => {
+        const { profile, ...rest } = synced;
+        const mine = s.personId === ME ? { profile } : { others: s.others.map((o) => (o.id === ME ? { ...o, profile } : o)) };
+        return { ...s, ...rest, ...mine, onboarded: s.onboarded || !!profile.measurements };
+      }),
     [],
   );
+  const addPerson = useCallback(
+    (name: string) =>
+      setState((s) => ({
+        ...s,
+        others: [...s.others, { id: s.personId, name: s.personName, profile: s.profile }],
+        personId: randomUUID(),
+        personName: name.trim().slice(0, 40) || 'Guest',
+        profile: { ...initial.profile, fit: s.profile.fit },
+      })),
+    [],
+  );
+  const switchPerson = useCallback(
+    (id: string) =>
+      setState((s) => {
+        const to = s.others.find((o) => o.id === id);
+        if (!to) return s;
+        return {
+          ...s,
+          others: [...s.others.filter((o) => o.id !== id), { id: s.personId, name: s.personName, profile: s.profile }],
+          personId: to.id,
+          personName: to.name,
+          profile: { ...initial.profile, ...to.profile },
+        };
+      }),
+    [],
+  );
+  const renamePerson = useCallback(
+    (id: string, name: string) =>
+      setState((s) => {
+        const n = name.trim().slice(0, 40);
+        if (!n) return s;
+        return id === s.personId ? { ...s, personName: n } : { ...s, others: s.others.map((o) => (o.id === id ? { ...o, name: n } : o)) };
+      }),
+    [],
+  );
+  // The phone's owner can't be removed (only everyone's data, from Settings).
+  const removePerson = useCallback((id: string) => setState((s) => (id === ME || id === s.personId ? s : { ...s, others: s.others.filter((o) => o.id !== id) })), []);
+  const ownProfile = state.personId === ME ? state.profile : state.others.find((o) => o.id === ME)?.profile ?? state.profile;
   const saveDesign = useCallback(
     (d: SuitDesign) =>
       setState((s) => ({ ...s, designs: [d, ...s.designs.filter((x) => x.id !== d.id)] })),
@@ -187,8 +247,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [state.designs]);
 
   const value = useMemo(
-    () => ({ ...state, ready, setUnits, setBasics, setMeasurements, setTailorCode, setNotify, setAccount, setPreferredStore, addToBag, setBagQuantity, clearBag, toggleSaved, markInboxRead, setContact, applySynced, saveDesign, deleteDesign, eraseEverything }),
-    [state, ready, setUnits, setBasics, setMeasurements, setTailorCode, setNotify, setAccount, setPreferredStore, addToBag, setBagQuantity, clearBag, toggleSaved, markInboxRead, setContact, applySynced, saveDesign, deleteDesign, eraseEverything],
+    () => ({ ...state, ready, ownProfile, addPerson, switchPerson, renamePerson, removePerson, setUnits, setBasics, setMeasurements, setTailorCode, setNotify, setAccount, setPreferredStore, addToBag, setBagQuantity, clearBag, toggleSaved, markInboxRead, setContact, applySynced, saveDesign, deleteDesign, eraseEverything }),
+    [state, ready, ownProfile, addPerson, switchPerson, renamePerson, removePerson, setUnits, setBasics, setMeasurements, setTailorCode, setNotify, setAccount, setPreferredStore, addToBag, setBagQuantity, clearBag, toggleSaved, markInboxRead, setContact, applySynced, saveDesign, deleteDesign, eraseEverything],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

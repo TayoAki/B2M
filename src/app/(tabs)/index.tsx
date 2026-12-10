@@ -24,6 +24,32 @@ const SOURCE: Record<Source, { label: string; note: string }> = {
   manual: { label: 'From measurements you entered', note: '' },
 };
 
+/** Whose sizes these are, and a way to measure someone else. */
+function PersonSwitch() {
+  const { personName, others } = useStore();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={others.length ? `Sizes for ${personName}. Switch or add a person` : 'Measure someone else'}
+      onPress={() => router.push('/people')}
+      style={({ pressed }) => [s.person, pressed && { opacity: 0.7 }]}>
+      <View style={s.personDot}>
+        <Text style={s.personInitial}>{personName.slice(0, 1).toUpperCase()}</Text>
+      </View>
+      <Text style={s.personText}>
+        {others.length ? (
+          <>
+            Sizes for <Text style={{ color: c.ink, fontWeight: '700' }}>{personName}</Text> · Switch
+          </>
+        ) : (
+          'Measure someone else'
+        )}
+      </Text>
+      <Text style={s.personChevron}>›</Text>
+    </Pressable>
+  );
+}
+
 export default function Sizes() {
   const { profile, units, account } = useStore();
   const m = profile.measurements;
@@ -35,6 +61,7 @@ export default function Sizes() {
           <Logo />
           <InboxBell />
         </View>
+        <PersonSwitch />
         <Display style={{ marginTop: space.sm }}>No sizes yet</Display>
         <Body style={{ marginTop: space.sm }}>
           Take two photos and your jacket, trouser and shirt sizes will show up here.
@@ -72,6 +99,7 @@ export default function Sizes() {
         <Logo />
         <InboxBell />
       </View>
+      <PersonSwitch />
       <View style={s.heroRow}>
         <View style={{ flex: 1 }}>
           <Small>Jacket</Small>
@@ -172,6 +200,11 @@ function FittingCard() {
 }
 
 const s = StyleSheet.create({
+  person: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'flex-start', minHeight: 40, paddingLeft: 4, paddingRight: 14, borderRadius: 20, borderWidth: 1, borderColor: c.line, backgroundColor: c.card, marginTop: space.sm },
+  personDot: { width: 30, height: 30, borderRadius: 15, backgroundColor: c.gold, alignItems: 'center', justifyContent: 'center' },
+  personInitial: { color: c.night, fontSize: 14, fontWeight: '700' },
+  personText: { color: c.body, fontSize: 14 },
+  personChevron: { color: c.chalk, fontSize: 16, fontWeight: '700' },
   headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: -10, marginRight: -10 },
   backup: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: c.card, borderRadius: 16, padding: space.md, marginTop: space.md, borderWidth: StyleSheet.hairlineWidth, borderColor: c.line },
   backupTitle: { fontSize: 15, fontWeight: '600', color: c.ink },

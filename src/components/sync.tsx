@@ -8,7 +8,9 @@ import { useStore } from '../lib/store';
  * sizes or designs change.
  */
 export function AccountSync() {
-  const { ready, account, setAccount, applySynced, units, profile, designs, saved } = useStore();
+  // Always the phone owner's sizes: someone else measured on this phone is never backed up
+  // to the owner's account.
+  const { ready, account, setAccount, applySynced, units, ownProfile: profile, designs, saved } = useStore();
   const checked = useRef(false);
   const latest = useRef({ units, profile, designs, saved });
   useEffect(() => {

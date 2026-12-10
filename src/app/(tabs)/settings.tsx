@@ -8,7 +8,7 @@ import { askPermission, cancel, cancelAll, notificationsSupported, permission, r
 import { deleteAccount, signOut } from '../../lib/account';
 import { forgetDevice, loadCatalog, type Location, type NotifyPrefs } from '../../lib/shop';
 import { fmtHeight, fmtWeight } from '../../lib/sizing';
-import { useStore } from '../../lib/store';
+import { ME, useStore } from '../../lib/store';
 import { c, space } from '../../theme';
 
 function Row({ label, value, onPress, first }: { label: string; value?: string; onPress: () => void; first?: boolean }) {
@@ -36,7 +36,7 @@ function Toggle({ label, help, value, onChange, first }: { label: string; help: 
 }
 
 export default function Settings() {
-  const { units, setUnits, profile, eraseEverything, notify, setNotify, installId, account, setAccount, preferredStore, setPreferredStore } = useStore();
+  const { units, setUnits, profile, eraseEverything, notify, setNotify, installId, account, setAccount, preferredStore, setPreferredStore, personId, personName, others } = useStore();
   const [stores, setStores] = useState<Location[]>([]);
   useEffect(() => {
     let live = true;
@@ -212,10 +212,10 @@ export default function Settings() {
         </Small>
       )}
 
-      <H2 style={s.head}>About you</H2>
+      <H2 style={s.head}>{personId === ME ? 'About you' : `About ${personName}`}</H2>
       <Card style={s.card}>
+        <Row first label="People on this phone" value={others.length ? `${others.length + 1} people` : 'Just you'} onPress={() => router.push('/people')} />
         <Row
-          first
           label="Height, weight, fit"
           value={`${fmtHeight(profile.heightCm, units)} · ${fmtWeight(profile.weightKg, units)}`}
           onPress={() => router.push({ pathname: '/basics', params: { edit: '1' } })}

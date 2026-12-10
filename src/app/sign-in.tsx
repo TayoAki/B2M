@@ -22,7 +22,7 @@ const ERRORS: Record<string, string> = {
 const message = (reason?: string) => ERRORS[reason || ''] || 'Something went wrong. Try again.';
 
 export default function SignIn() {
-  const { installId, units, profile, designs, saved, setAccount, applySynced, onboarded } = useStore();
+  const { installId, units, ownProfile: profile, designs, saved, setAccount, applySynced, onboarded } = useStore();
   const [step, setStep] = useState<'email' | 'code' | 'done'>('email');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
