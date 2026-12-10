@@ -230,7 +230,7 @@ test('a bespoke booking from the builder takes the deposit in the app and sends 
   assert.match(r.body.checkoutUrl, /^https:\/\/square\.link/);
   const saved = db.getBooking(r.body.booking.id);
   assert.deepEqual(saved.fulfilment, { type: 'ship', state: 'GA', zip: '30303' });
-  assert.deepEqual([saved.price.subtotal, saved.price.shipping, saved.price.tax, saved.price.total], [129500, 2500, 9768, 141768]);
+  assert.deepEqual([saved.price.subtotal, saved.price.shipping, saved.price.tax, saved.price.total], [140000, 2500, 10545, 153045]);
   assert.equal(r.body.booking.deposit.amount, 15000);
   assert.equal(r.body.booking.deposit.paid, false);
   assert.equal(r.body.booking.designTitle, 'Navy pinstripe three-piece');
@@ -239,14 +239,14 @@ test('a bespoke booking from the builder takes the deposit in the app and sends 
   const note = posted.find((x) => x.p === '/v2/bookings').body.booking.customer_note;
   const sheetUrl = /(http\S+\/v1\/designs\/sheet\?t=[\w-]+)/.exec(note)[1];
   assert.match(note, /Deposit \$150/);
-  assert.match(note, /Shipping to GA \$25, Sales tax \(GA, 7\.4%\) \$97\.68, total \$1417\.68 \(ZIP 30303\)/);
+  assert.match(note, /Shipping to GA \$25, Sales tax \(GA, 7\.4%\) \$105\.45, total \$1530\.45 \(ZIP 30303\)/);
   const page = await fetch(sheetUrl.replace(/^http:\/\/localhost:\d+/, base));
   assert.equal(page.status, 200);
   const html = await page.text();
   assert.match(html, /Navy pinstripe three-piece/);
   assert.match(html, /Jacket 40R/);
   assert.match(html, /Price and delivery/);
-  assert.match(html, /\$1,417\.68/);
+  assert.match(html, /\$1,530\.45/);
   assert.match(html, /&lt;script&gt;/, 'text is escaped');
   const photo = await fetch(base + '/v1/designs/photo?t=' + new URL(sheetUrl).searchParams.get('t'));
   assert.equal(photo.headers.get('content-type'), 'image/jpeg');

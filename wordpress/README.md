@@ -17,7 +17,7 @@ Paste a shortcode into any page or post (in the block editor, use a **Shortcode*
 | Shortcode | What it shows |
 |---|---|
 | `[nyoni_button to="size"]` | Gold **Get your suit size** button: new visitors start the scan, returning ones see their sizes |
-| `[nyoni_button to="builder"]` | **Build your suit** (the custom suit builder, $1,295) |
+| `[nyoni_button to="builder"]` | **Build your suit** (the custom suit builder, $1,400) |
 | `[nyoni_button to="scan"]` | **Scan with your phone** |
 | `[nyoni_button to="fitting"]` | **Book a fitting** |
 | `[nyoni_button to="shop"]` | **Shop in your size** |

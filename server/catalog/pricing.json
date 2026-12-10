@@ -2,6 +2,6 @@
   "confirmed": true,
   "about": "Custom suits are one flat price, in cents, whatever the customer builds: any cloth, two- or three-piece, any style option, monogram. Change \"flat\" and redeploy to change it.",
   "currency": "USD",
-  "flat": 129500,
+  "flat": 140000,
   "deposit": 15000
 }
