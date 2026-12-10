@@ -237,7 +237,9 @@ export function PriceSummary({ lines, confirmed }: { lines: { label: string; amo
         <Text style={s.totalLabel}>{confirmed ? 'Total' : 'Estimated total'}</Text>
         <Text style={s.totalValue}>{money(total)}</Text>
       </View>
-      {!confirmed ? <Small style={{ marginTop: 4 }}>Final price confirmed by Nyoni Couture at your appointment.</Small> : null}
+      {!confirmed ? <Small style={{ marginTop: 4 }}>Final price confirmed by Nyoni Couture at your appointment.</Small> : (
+        <Small style={{ marginTop: 4 }}>One price for every custom suit: your choice of cloth, two- or three-piece, every style option, lining, buttons and monogram.</Small>
+      )}
     </View>
   );
 }
@@ -258,7 +260,7 @@ export function MadeForYouSheet({ open, onClose, onAgree, total, deposit }: { op
         <View style={{ gap: space.sm, marginTop: space.sm }}>
           <Body style={s.point}>• Your suit is cut to your measurements and your design, so it can&apos;t be returned or exchanged.</Body>
           <Body style={s.point}>• Next you book a bespoke appointment and pay a {deposit} deposit. Your tailor checks every measurement with a tape before anything is cut.</Body>
-          <Body style={s.point}>• The suit is {total}; the rest is paid once your tailor confirms the order.</Body>
+          <Body style={s.point}>• The suit is {total}, everything included. The deposit counts towards it; the rest is paid once your tailor confirms the order.</Body>
         </View>
         <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: ok }} onPress={() => setOk((v) => !v)} style={s.agree}>
           <View style={[s.box, ok && s.boxOn]}>{ok ? <Text style={s.boxTick}>✓</Text> : null}</View>

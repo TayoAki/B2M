@@ -14,7 +14,7 @@ import { choices, housePhoto, isHouseLook, lookPhoto, normalize } from '../lib/l
 import { fmtLen, suitSize } from '../lib/sizing';
 import { cancel as cancelReminder, remindFinishDesign } from '../lib/notifications';
 import { dropPhoto, keepPhoto, photoSource } from '../lib/photos';
-import { clothExtra, deltaFor, money, plus, priceLines, priceOf, pricesConfirmed } from '../lib/pricing';
+import { clothExtra, DEPOSIT, deltaFor, money, plus, priceLines, priceOf, pricesConfirmed } from '../lib/pricing';
 import { useStore } from '../lib/store';
 import { MEASUREMENT_KEYS, MEASUREMENT_LABELS, type SuitDesign } from '../lib/types';
 import { c, radius, space } from '../theme';
@@ -338,7 +338,7 @@ export default function Builder() {
           <View style={s.pricePill} accessibilityLabel={`${pricesConfirmed ? 'Price' : 'Estimated price'} ${money(price)}`}>
             <Text style={s.pricePillText}>
               {pricesConfirmed ? '' : 'Est. '}
-              {money(price)}
+              {money(price)} · all included
             </Text>
           </View>
         </View>
@@ -466,7 +466,7 @@ export default function Builder() {
         {step === 3 && (
           <>
             {allowed.vest.length > 1 || !d.fabric ? <Option label="Waistcoat" value={d.vest ? 'yes' : 'no'} onChange={(v) => set('vest', v === 'yes')}
-              options={[['no', 'Two-piece'], ['yes', `Three-piece ${plus(deltaFor({ ...d, vest: false }, { vest: true }))}`]]} /> : null}
+              options={[['no', 'Two-piece'], ['yes', 'Three-piece']]} /> : null}
             {d.vest ? (
               <MoreOptions title={`Waistcoat options (${countChoices('waistcoat')})`}>
                 <AllOptions garment="waistcoat" design={d} onChange={(extras) => set('extras', extras)} />
@@ -495,7 +495,7 @@ export default function Builder() {
                 <TrimGrid label="Patterned lining" items={LININGS.filter((l) => l.kind === 'pattern')} value={x.liningId} onChange={(id) => set('liningId', id)} shape="square" size={52} imageOf={trimImage} />
               </>
             ) : null}
-            <Small style={[s.optLabel, { marginTop: space.md }]}>Monogram inside the jacket (optional, {plus(deltaFor({ ...d, monogram: '' }, { monogram: 'A' }))})</Small>
+            <Small style={[s.optLabel, { marginTop: space.md }]}>Monogram inside the jacket (optional, included)</Small>
             <TextInput
               accessibilityLabel="Monogram"
               value={d.monogram}
@@ -567,12 +567,12 @@ export default function Builder() {
         ) : (
           <>
             {step > 0 ? <Button kind="secondary" label="Back" onPress={() => setStep(step - 1)} style={{ flex: 1 }} /> : null}
-            <Button label={`Next: ${STEPS[step + 1]} · ${money(price)}`} onPress={() => setStep(step + 1)} style={{ flex: 1.8 }} />
+            <Button label={`Next: ${STEPS[step + 1]}`} onPress={() => setStep(step + 1)} style={{ flex: 1.8 }} />
           </>
         )}
       </View>
       <FitSheet open={fitOpen} onClose={() => setFitOpen(false)} profile={profile} units={units} onFit={(fit) => setBasics({ heightCm: profile.heightCm, weightKg: profile.weightKg, fit })} />
-      <MadeForYouSheet open={agreeOpen} onClose={() => setAgreeOpen(false)} onAgree={order} total={money(price)} deposit={money(15000)} />
+      <MadeForYouSheet open={agreeOpen} onClose={() => setAgreeOpen(false)} onAgree={order} total={money(price)} deposit={money(DEPOSIT)} />
     </View>
   );
 }

@@ -224,7 +224,7 @@ export default function BookFitting() {
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={s.optionName}>{designTitle(design)}</Text>
               <Text style={s.designPrice}>{pricesConfirmed ? '' : 'Est. '}{money(priceOf(design))}</Text>
-              <Small>Book a bespoke appointment. A Nyoni tailor measures you, goes through this design with you, cloth in hand, and gives you the price.</Small>
+              <Small>{pricesConfirmed ? `${money(priceOf(design))}, everything included. ` : ''}Book a bespoke appointment. A Nyoni tailor measures you and goes through this design with you, cloth in hand.</Small>
             </View>
           </View>
         ) : null}

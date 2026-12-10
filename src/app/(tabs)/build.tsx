@@ -5,6 +5,7 @@ import { Body, Button, Display, Logo, Screen, Small } from '../../components/ui'
 import { designSpec, designTitle } from '../../lib/designs';
 import { config } from '../../lib/config';
 import { photoSource } from '../../lib/photos';
+import { FLAT_PRICE, money } from '../../lib/pricing';
 import { useStore } from '../../lib/store';
 import { c, radius, space } from '../../theme';
 
@@ -21,6 +22,10 @@ export default function Build() {
           you go. Then order it: book a bespoke appointment and a Nyoni tailor makes it to your
           measurements.
         </Body>
+        <View style={s.flat}>
+          <Text style={s.flatPrice}>{money(FLAT_PRICE)}</Text>
+          <Small style={{ flex: 1 }}>One price for any suit you build: any cloth, two- or three-piece, every style option and a monogram.</Small>
+        </View>
         <View style={s.empty}>
           <Image
             source={require('../../../assets/sample-suit.jpg')}
@@ -68,6 +73,8 @@ export default function Build() {
 }
 
 const s = StyleSheet.create({
+  flat: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.md, padding: space.md, borderRadius: radius.md, borderWidth: 1, borderColor: c.gold },
+  flatPrice: { color: c.gold, fontSize: 26, fontWeight: '700' },
   empty: { alignItems: 'center', marginTop: space.lg, backgroundColor: c.stage, borderRadius: radius.md, paddingVertical: space.md },
   item: {
     flexDirection: 'row',
