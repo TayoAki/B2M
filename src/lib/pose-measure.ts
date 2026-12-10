@@ -48,7 +48,39 @@ export class Unusable extends Error {
 
 type Pt = [number, number];
 type Mask = { data: Uint8Array; w: number; h: number };
-export type View = { pts: Pt[]; vis: number[]; inframe: boolean[]; mask: Mask; width: number; height: number };
+export type View = { pts: Pt[]; vis: number[]; inframe: boolean[]; mask: Mask; width: number; height: number; metric?: Metric };
+
+/**
+ * Real size from a LiDAR depth map: centimetres per pixel across a row of the photo, from the
+ * measured distance to the body there. Null where the depth can't be trusted.
+ */
+export type Metric = { cmPerPx: (y: number, x0: number, x1: number) => number | null };
+
+/**
+ * A Metric from a LiDAR frame. `depth` is metres per depth pixel (dw × dh, upright like the
+ * photo), `confidence` 0-2 per depth pixel, `fx` the camera's focal length in the photo's
+ * pixels, imgW × imgH the photo's size. A row's distance is the median depth of the body's
+ * pixels on it (medium or high confidence, 0.3 to 6 m), so the floor or wall behind doesn't count.
+ */
+export function lidarMetric(depth: Float32Array, dw: number, dh: number, confidence: Uint8Array | null, fx: number, imgW: number, imgH: number): Metric {
+  return {
+    cmPerPx(y, x0, x1) {
+      const yd = Math.min(dh - 1, Math.max(0, Math.round((y * dh) / imgH)));
+      const a = Math.max(0, Math.floor((Math.min(x0, x1) * dw) / imgW));
+      const b = Math.min(dw - 1, Math.ceil((Math.max(x0, x1) * dw) / imgW));
+      const zs: number[] = [];
+      // The middle half of the body's run: its edges mix with the background behind.
+      const q = Math.floor((b - a) / 4);
+      for (let x = a + q; x <= b - q; x++) {
+        const z = depth[yd * dw + x];
+        const c = confidence ? confidence[yd * dw + x] : 2;
+        if (c >= 1 && z > 0.3 && z < 6) zs.push(z);
+      }
+      if (zs.length < 2) return null;
+      return (percentile(zs, 50) * 100) / fx;
+    },
+  };
+}
 
 export type Calibration = { version?: string; fitted_on?: number; measurements: Record<string, { scale: number; offset: number }> };
 
@@ -358,12 +390,18 @@ export type DeviceScan = {
   calibration: string;
   calibrated: boolean;
   frames: { front: number; side: number };
+  /** How sizes were read: LiDAR depth (real distances) or the photo scaled by height. */
+  method: 'lidar' | 'photo';
+  /** The person's height as LiDAR measured it, to compare with what they entered. */
+  lidarHeight: number | null;
 };
 
 const r1 = (x: number) => Math.round(x * 10) / 10;
 const median = (xs: number[]) => percentile(xs, 50);
 
 type FrontRead = {
+  /** Height measured by LiDAR (top of the head to the floor), when there's depth. */
+  lidarHeight: number | null;
   chestW: number;
   waistW: number;
   hipsW: number;
@@ -390,10 +428,14 @@ function readFront(v: View, heightCm: number): FrontRead {
   const hipClip: [number, number] = [wr[0] + hand, wr[1] - hand];
   const [chestW, waistW] = frontWidths(v);
   const hipsW = percentile(band(v.mask, shY + 0.92 * T, shY + 1.18 * T, cx, hipClip), 90);
+  // With LiDAR: each width in cm from the real distance to the body at that height. Without:
+  // the person's height in the photo sets one scale for everything.
+  const at = (y: number, w: number) => v.metric?.cmPerPx(y, cx - w / 2, cx + w / 2) ?? scale;
+  const chestS = at(shY + 0.35 * T, chestW);
 
   const dist = (a: number, b: number) => Math.hypot(P[a][0] - P[b][0], P[a][1] - P[b][1]);
-  const armJoints = mean(dist(L_SH, L_EL) + dist(L_EL, L_WR), dist(R_SH, R_EL) + dist(R_EL, R_WR)) * scale;
-  const shoulderJoints = Math.abs(P[L_SH][0] - P[R_SH][0]) * scale;
+  const armJoints = mean(dist(L_SH, L_EL) + dist(L_EL, L_WR), dist(R_SH, R_EL) + dist(R_EL, R_WR)) * chestS;
+  const shoulderJoints = Math.abs(P[L_SH][0] - P[R_SH][0]) * chestS;
 
   // Crotch: walk down the centre line from the hips until it leaves the body.
   const midX = mean(P[L_HIP][0], P[R_HIP][0]);
@@ -407,10 +449,12 @@ function readFront(v: View, heightCm: number): FrontRead {
   }
   // Trouser outseam: from where trousers sit (a quarter-torso above the hip joints) to the floor.
   const floorY = topOfMask(v.mask) + personHeightPx(v);
+  const hipS = at(shY + 1.05 * T, hipsW);
   return {
-    chestW: chestW * scale,
-    waistW: waistW * scale,
-    hipsW: hipsW * scale,
+    lidarHeight: v.metric ? personHeightPx(v) * hipS : null,
+    chestW: chestW * chestS,
+    waistW: waistW * at(shY + 0.73 * T, waistW),
+    hipsW: hipsW * hipS,
     armJoints,
     shoulderJoints,
     inseam: crotchY == null ? null : (ankY - crotchY) * scale,
@@ -434,6 +478,7 @@ function readSide(v: View, heightCm: number): SideRead {
   const chestD = percentile(band(v.mask, shY + 0.22 * T, shY + 0.36 * T, cx), 50);
   const waistD = percentile(band(v.mask, shY + 0.6 * T, shY + 0.86 * T, cx), 10);
   const hipsD = percentile(band(v.mask, shY + 0.92 * T, shY + 1.18 * T, cx), 90);
+  const at = (y: number, w: number) => v.metric?.cmPerPx(y, cx - w / 2, cx + w / 2) ?? scale;
 
   const ear = v.vis[L_EAR] >= v.vis[R_EAR] ? Q[L_EAR] : Q[R_EAR];
   const ahead = Math.sign(Q[NOSE][0] - ear[0]) || 1; // which way they face in the photo
@@ -447,9 +492,9 @@ function readSide(v: View, heightCm: number): SideRead {
   const waistRear = rear(shY + 0.75 * T);
   const seatRear = rear(shY + 1.05 * T);
   return {
-    chestD: chestD * scale,
-    waistD: waistD * scale,
-    hipsD: hipsD * scale,
+    chestD: chestD * at(shY + 0.29 * T, chestD),
+    waistD: waistD * at(shY + 0.73 * T, waistD),
+    hipsD: hipsD * at(shY + 1.05 * T, hipsD),
     lean,
     headAhead: (ear[0] - sh[0]) * ahead * scale,
     seatOut: waistRear != null && seatRear != null ? (waistRear - seatRear) * ahead * scale : 0,
@@ -485,7 +530,10 @@ export function measure(front: View | View[], side: View | View[], heightCm: num
   // Weight isn't known (older callers): use a typical weight for the height, so the model
   // leans on the photos.
   const weight = weightKg ?? 22.5 * (heightCm / 100) ** 2;
-  const raw = fromReadings(readings, heightCm, weight, (calib.fitted_on ?? 0) > 0, usualJacket);
+  // LiDAR only when every frame had trusted depth.
+  const lidar = [...(Array.isArray(front) ? front : [front]), ...(Array.isArray(side) ? side : [side])].every((v) => !!v.metric);
+  const raw = fromReadings(readings, heightCm, weight, (calib.fitted_on ?? 0) > 0, usualJacket, lidar ? 'lidar' : 'photo');
+  const heights = fronts.map((f) => f.lidarHeight).filter((x): x is number => x != null);
   const out = {} as Measurements;
   for (const k of KEYS) {
     const c = calib.measurements[k] ?? { scale: 1, offset: 0 };
@@ -523,6 +571,8 @@ export function measure(front: View | View[], side: View | View[], heightCm: num
     calibration: calib.version ?? 'default',
     calibrated: (calib.fitted_on ?? 0) > 0,
     frames: { front: fronts.length, side: sides.length },
+    method: lidar ? 'lidar' : 'photo',
+    lidarHeight: heights.length ? r1(median(heights)) : null,
   };
 }
 
@@ -650,13 +700,15 @@ export function frameReport(d: Detection, pose: 'front' | 'side', mirrored: bool
   } else if (span > 0.12 * fill) {
     return r('turn', fill);
   }
-  // Same test the real photo gets, so "Perfect" is never followed by a retake.
+  // Same test the real photo gets, so "Perfect" is rarely followed by a retake. One exception:
+  // in a small preview frame the gap between an arm and the waist can blur shut in the outline,
+  // so the arms are judged by the body points above; the full-size photo checks the outline.
   if (d.mask) {
     try {
       checkPhoto(d, pose);
     } catch (e) {
-      if (e instanceof Unusable) return r(MEASURE_ISSUE[e.issue] ?? 'no_person', fill);
-      throw e;
+      if (!(e instanceof Unusable)) throw e;
+      if (e.issue !== 'arms_too_close') return r(MEASURE_ISSUE[e.issue] ?? 'no_person', fill);
     }
   }
   return r('ok', fill);

@@ -66,7 +66,7 @@ export function cleanRecord(b) {
     heightCm,
     weightKg,
     fit: b.fit,
-    method: ['ai', 'geometry', 'combined'].includes(b.method) ? b.method : 'ai',
+    method: ['ai', 'geometry', 'combined', 'lidar'].includes(b.method) ? b.method : 'ai',
     shown: measurements(b.shown, true),
     ai: measurements(b.raw?.ai, true),
     geometry: geo ? { measurements: measurements(geo.measurements, true), uncalibrated: measurements(geo.uncalibrated, true), calibration: String(geo.calibration ?? '').slice(0, 60), readings: readings(geo.readings) } : null,

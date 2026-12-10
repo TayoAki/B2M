@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fromBasics, fromReadings, photoShares } from './body-model.ts';
 import { suitSize } from './sizing.ts';
-import { checkPhoto, ellipsePerimeter, frameAdvice, frameReport, measure, personHeightPx, toView, Unusable } from './pose-measure.ts';
+import { checkPhoto, ellipsePerimeter, frameAdvice, frameReport, lidarMetric, measure, personHeightPx, toView, Unusable } from './pose-measure.ts';
 
 // A 180 cm person drawn at 2 px per cm in a 500 x 420 image. Top of head at row 20.
 const PX = 2, H = 420, W = 500, TOP = 20;
@@ -225,4 +225,26 @@ test('the usual jacket size pulls the chest towards it, weighed against how sure
   assert.equal(suitSize(fromReadings(r, 185.4, 96.2, false, 44), 185.4, 'regular').jacketLabel, '44L');
   // Nonsense sizes are ignored.
   assert.deepEqual(fromBasics(H, W, 7), fromBasics(H, W));
+});
+
+test('LiDAR: real distances give real widths, even when the entered height is wrong', () => {
+  // The drawn body at 2.5 m from a camera with a 500 px focal length: 0.5 cm per pixel,
+  // exactly the drawing's 2 px per cm.
+  const depth = new Float32Array(W * H).fill(2.5);
+  const conf = new Uint8Array(W * H).fill(2);
+  const withDepth = (v) => ({ ...v, metric: lidarMetric(depth, W, H, conf, 500, W, H) });
+  // They typed 170 cm; they're really 180.
+  const photo = measure(front(), side(), 170, FLAT, 80);
+  const lidar = measure(withDepth(front()), withDepth(side()), 170, FLAT, 80);
+  assert.equal(photo.method, 'photo');
+  assert.equal(lidar.method, 'lidar');
+  assert.ok(Math.abs(lidar.readings.chestW - WIDTH.chest) <= 1.2, `lidar chest width ${lidar.readings.chestW}`);
+  assert.ok(Math.abs(lidar.readings.waistD - DEPTH.waist) <= 1.2, `lidar waist depth ${lidar.readings.waistD}`);
+  assert.ok(photo.readings.chestW < WIDTH.chest - 1, `photo scaled by the wrong height: ${photo.readings.chestW}`);
+  assert.ok(Math.abs(lidar.lidarHeight - 180) <= 3, `measured height ${lidar.lidarHeight}`);
+  // Low-confidence depth (glass, a dark coat at the edge) isn't trusted: back to the photo scale.
+  const unsure = lidarMetric(depth, W, H, new Uint8Array(W * H), 500, W, H);
+  assert.equal(unsure.cmPerPx(200, 200, 300), null);
+  // LiDAR readings get more say than a photo's.
+  assert.ok(photoShares(false, 'lidar').chest > photoShares(false, 'photo').chest);
 });

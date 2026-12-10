@@ -78,11 +78,14 @@ const CLOTHING_CM = 1.0;
 // survey's calipers until tailor checks have calibrated it: assumed 5 cm typical error before,
 // and the survey's own (with 1 cm of photo noise) after.
 const PHOTO_ERROR_CM = { uncalibrated: 5, calibrated: 0 };
+// With LiDAR the size comes from measured distances, not the entered height: only clothing
+// and the outline's edges are left, so about half the error.
+const LIDAR_ERROR_CM = 2.5;
 const typical = (mae: number) => mae * 1.25; // mean absolute error to standard deviation
-function photoShare(k: 'chest' | 'waist' | 'hips', calibrated: boolean) {
+function photoShare(k: 'chest' | 'waist' | 'hips', calibrated: boolean, source: 'photo' | 'lidar' = 'photo') {
   const acc = M.accuracy_cm[k];
   const b = typical(acc.basics);
-  const p = calibrated ? typical(acc.photoNoisy1cm) : PHOTO_ERROR_CM.uncalibrated;
+  const p = calibrated ? typical(acc.photoNoisy1cm) : source === 'lidar' ? LIDAR_ERROR_CM : PHOTO_ERROR_CM.uncalibrated;
   return 1 / p ** 2 / (1 / p ** 2 + 1 / b ** 2);
 }
 
@@ -96,12 +99,12 @@ function photoShare(k: 'chest' | 'waist' | 'hips', calibrated: boolean) {
  * and the gap between the legs starts below the crotch). The neck follows the chest. The photo
  * lengths are still kept with the scan, so tailor checks can teach the model to use them.
  */
-export function fromReadings(r: Readings, heightCm: number, weightKg: number, calibrated = false, usualJacket?: number | null): Measurements {
+export function fromReadings(r: Readings, heightCm: number, weightKg: number, calibrated = false, usualJacket?: number | null, source: 'photo' | 'lidar' = 'photo'): Measurements {
   const H = heightCm;
   const W = weightKg;
   const base = fromBasics(H, W);
   const girth = (k: 'chest' | 'waist' | 'hips', w: number, d: number) => {
-    const share = photoShare(k, calibrated);
+    const share = photoShare(k, calibrated, source);
     const photo = lin(M.photo[k], [w - CLOTHING_CM, d - CLOTHING_CM, H, W]);
     const lo = base[k] * (1 - TRUST);
     const hi = base[k] * (1 + TRUST);
@@ -119,7 +122,7 @@ export function fromReadings(r: Readings, heightCm: number, weightKg: number, ca
   };
   // The chest's typical error so far: photo and height-and-weight combined.
   const b = typical(M.accuracy_cm.chest.basics);
-  const p = calibrated ? typical(M.accuracy_cm.chest.photoNoisy1cm) : PHOTO_ERROR_CM.uncalibrated;
+  const p = calibrated ? typical(M.accuracy_cm.chest.photoNoisy1cm) : source === 'lidar' ? LIDAR_ERROR_CM : PHOTO_ERROR_CM.uncalibrated;
   return withUsualJacket(m, usualJacket, 1 / Math.sqrt(1 / b ** 2 + 1 / p ** 2), H, W);
 }
 
@@ -138,7 +141,7 @@ export function refreshScan(p: Profile, calib?: { fitted_on?: number; measuremen
   if (p.source !== 'scan' || !scan || !geo || !r || (geo.model === MODEL_VERSION && !force)) return null;
   if (!['chestW', 'chestD', 'waistW', 'waistD', 'hipsW', 'hipsD'].every((k) => typeof r[k as keyof Readings] === 'number')) return null;
   const calibrated = (calib?.fitted_on ?? 0) > 0;
-  const raw = fromReadings(r, p.heightCm, p.weightKg, calibrated, p.usualJacket);
+  const raw = fromReadings(r, p.heightCm, p.weightKg, calibrated, p.usualJacket, geo.source === 'lidar' ? 'lidar' : 'photo');
   // The tailor-day corrections, as a fresh scan gets them.
   const m = { ...raw };
   for (const k of Object.keys(m) as (keyof Measurements)[]) {
@@ -148,4 +151,4 @@ export function refreshScan(p: Profile, calib?: { fitted_on?: number; measuremen
   return { ...p, measurements: m, lastScan: { ...scan, shown: m, raw: { ...scan.raw, geometry: { ...geo, measurements: m, uncalibrated: raw, model: MODEL_VERSION } } } };
 }
 /** For tests and the tailor check: how much each girth leans on the photo. */
-export const photoShares = (calibrated = false) => ({ chest: photoShare('chest', calibrated), waist: photoShare('waist', calibrated), hips: photoShare('hips', calibrated) });
+export const photoShares = (calibrated = false, source: 'photo' | 'lidar' = 'photo') => ({ chest: photoShare('chest', calibrated, source), waist: photoShare('waist', calibrated, source), hips: photoShare('hips', calibrated, source) });

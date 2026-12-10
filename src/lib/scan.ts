@@ -3,7 +3,9 @@
 // Only the finished measurements are kept (and saved to the account if the person signs in).
 import calibration from '../../geometry/calibration.json';
 import { detectOnDevice } from '../components/pose-engine';
-import { checkPhoto, measure, Unusable, type Calibration, type Issue, type View } from './pose-measure';
+import type { LidarShot } from '../../modules/nyoni-lidar';
+import { b64ToBytes, b64ToFloat32 } from './b64';
+import { checkPhoto, lidarMetric, measure, Unusable, type Calibration, type Issue, type View } from './pose-measure';
 import type { Measurements, Profile, ScanMethod, ScanRecord } from './types';
 import { MODEL_VERSION } from './body-model';
 import { ISSUE_TEXT } from './voice-lines';
@@ -39,6 +41,22 @@ export async function checkOnDevice(base64: string, pose: 'front' | 'side'): Pro
   }
 }
 
+/**
+ * Check one LiDAR frame: the body is read from its photo exactly as above, and its real size
+ * comes from the depth map (lidarMetric). If the depth is missing, it's a regular photo.
+ */
+export async function checkLidarOnDevice(shot: LidarShot, pose: 'front' | 'side'): Promise<{ pass: true; view: View } | { pass: false; issue: FrameIssue } | null> {
+  const verdict = await checkOnDevice(shot.jpeg, pose);
+  if (!verdict || !verdict.pass || !shot.depth || !shot.depthWidth || !shot.depthHeight) return verdict;
+  const v = verdict.view;
+  // The outline's pixels may be a different size from the JPEG's: put the focal length in them.
+  const fx = shot.fx * (v.width / shot.width);
+  const depth = b64ToFloat32(shot.depth);
+  if (depth.length !== shot.depthWidth * shot.depthHeight) return verdict;
+  const conf = shot.confidence ? b64ToBytes(shot.confidence) : null;
+  return { pass: true, view: { ...v, metric: lidarMetric(depth, shot.depthWidth, shot.depthHeight, conf, fx, v.width, v.height) } };
+}
+
 export type ScanResult =
   | {
       ok: true;
@@ -62,9 +80,9 @@ export function analyzeScan(heightCm: number, weightKg: number, usualJacket?: nu
     return {
       ok: true,
       measurements: r.measurements,
-      method: 'geometry',
+      method: r.method === 'lidar' ? 'lidar' : 'geometry',
       calibrated: r.calibrated,
-      raw: { ai: null, geometry: { measurements: r.measurements, uncalibrated: r.uncalibrated, calibration: r.calibration, readings: r.readings, model: MODEL_VERSION }, config: 'on-device' },
+      raw: { ai: null, geometry: { measurements: r.measurements, uncalibrated: r.uncalibrated, calibration: r.calibration, readings: r.readings, model: MODEL_VERSION, source: r.method, lidarHeight: r.lidarHeight }, config: 'on-device' },
       observations: r.observations,
       confidence: r.confidence,
       lengths: r.lengths,

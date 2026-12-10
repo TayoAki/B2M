@@ -3,6 +3,7 @@
 export const CLIPS: Record<string, number> = {
   "Opening the camera. I’ll talk you through each step.": require('../../assets/voice/64aa6de33c7b.mp3'),
   "Prop your phone upright at hip height, screen facing you. I’ll start once it’s steady.": require('../../assets/voice/09c311f8023a.mp3'),
+  "This is the LiDAR scan. Prop your phone upright at hip height, with the back camera facing you. I’ll start once it’s steady, and talk you through it.": require('../../assets/voice/1442736ca17c.mp3'),
   "Stand the phone up straighter.": require('../../assets/voice/a09af4685fde.mp3'),
   "Prop your phone upright, about hip height, screen facing you.": require('../../assets/voice/4f6880848fc0.mp3'),
   "That’s it. Hold it there.": require('../../assets/voice/5e5cab2c3c89.mp3'),

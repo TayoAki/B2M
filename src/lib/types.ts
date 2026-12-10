@@ -44,7 +44,7 @@ export const MEASUREMENT_HELP: Record<keyof Measurements, string> = {
 
 export type Source = 'scan' | 'estimate' | 'manual';
 
-export type ScanMethod = 'ai' | 'geometry' | 'combined';
+export type ScanMethod = 'ai' | 'geometry' | 'combined' | 'lidar';
 
 /** Both readings from the last photo scan, kept so a tailor can compare them with a tape. No photos. */
 export type ScanRecord = {
@@ -55,7 +55,7 @@ export type ScanRecord = {
     /** Older scans used an AI model; on-device scans have none. */
     ai: Measurements | null;
     /** readings: what the photos measured (widths, depths, joint lengths, cm), for calibration. */
-    geometry: { measurements: Measurements; uncalibrated: Measurements; calibration: string; readings?: Record<string, number | null>; model?: string } | null;
+    geometry: { measurements: Measurements; uncalibrated: Measurements; calibration: string; readings?: Record<string, number | null>; model?: string; source?: 'photo' | 'lidar'; lidarHeight?: number | null } | null;
     config: string;
   };
   heightCm: number;

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { GlassCard, GoldButton, lux, LuxLink, LuxScreen, LuxSteps, LuxText, LuxTitle } from '../../components/lux';
+import { lidarSupported } from '../../../modules/nyoni-lidar';
 import { config } from '../../lib/config';
 import { estimateFromBasics } from '../../lib/estimate';
 import { requestLevelPermission } from '../../lib/level';
@@ -74,14 +75,16 @@ export default function Prep() {
     say(SCRIPT, true);
   };
 
-  const openCamera = async () => {
+  // iPhone and iPad Pro have a LiDAR depth sensor: offer the more accurate scan there.
+  const [hasLidar] = useState(() => lidarSupported());
+  const openCamera = async (withLidar = false) => {
     // Speak from this tap, before anything else: phone browsers only allow speech that starts
     // from a tap, and once it has, the camera screen can talk you through the scan.
     unlockVoice(VOICE.opening);
     // Ask for motion access on this tap too: mobile browsers only allow it from a tap.
     requestLevelPermission();
     const p = permission?.granted ? permission : await requestPermission();
-    if (p.granted) router.push('/scan/capture');
+    if (p.granted) router.push(withLidar ? { pathname: '/scan/capture', params: { lidar: '1' } } : '/scan/capture');
   };
 
   const useEstimate = () => {
@@ -96,8 +99,9 @@ export default function Prep() {
           {blocked ? (
             <GoldButton label="Allow the camera in Settings" icon="none" onPress={() => (Platform.OS === 'web' ? undefined : Linking.openSettings())} />
           ) : (
-            <GoldButton label="Agree and open camera" icon="camera" onPress={openCamera} />
+            <GoldButton label={hasLidar ? 'Agree and start the LiDAR scan' : 'Agree and open camera'} icon="camera" onPress={() => openCamera(hasLidar)} />
           )}
+          {hasLidar && !blocked ? <LuxLink label="Use the regular photo scan instead" onPress={() => openCamera(false)} /> : null}
           <LuxLink label="Skip photos, estimate from height and weight" onPress={useEstimate} />
         </>
       }>
@@ -115,6 +119,14 @@ export default function Prep() {
         </Svg>
         <Text style={s.listenText}>{playing ? 'Stop' : 'Listen to the instructions'}</Text>
       </Pressable>
+
+      {hasLidar ? (
+        <GlassCard title="This iPhone can do a LiDAR scan" style={{ marginTop: 20 }}>
+          Its depth sensor measures the real distance to your body, so sizes come out more accurate. It
+          uses the back camera: prop the phone with the back facing you. You won&apos;t see the screen,
+          so the voice guides you the whole way.
+        </GlassCard>
+      ) : null}
 
       <DistanceDiagram />
 

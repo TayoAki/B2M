@@ -7,6 +7,7 @@ import type { Advice, Issue } from './pose-measure';
 export const VOICE = {
   opening: 'Opening the camera. I’ll talk you through each step.',
   setup: 'Prop your phone upright at hip height, screen facing you. I’ll start once it’s steady.',
+  setupLidar: 'This is the LiDAR scan. Prop your phone upright at hip height, with the back camera facing you. I’ll start once it’s steady, and talk you through it.',
   straighter: 'Stand the phone up straighter.',
   propUp: 'Prop your phone upright, about hip height, screen facing you.',
   holdItThere: 'That’s it. Hold it there.',

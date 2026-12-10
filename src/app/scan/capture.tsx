@@ -1,7 +1,8 @@
 import { CameraView } from 'expo-camera';
+import { captureLidar, lidarSupported, NyoniLidarView, type LidarShot } from '../../../modules/nyoni-lidar';
 import * as Haptics from 'expo-haptics';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
@@ -10,7 +11,7 @@ import { PoseOverlay } from '../../components/figures';
 import { lux } from '../../components/lux';
 import { detectOnDevice, PoseEngine } from '../../components/pose-engine';
 import { FILL, frameReport, type FrameReport, type View as BodyView } from '../../lib/pose-measure';
-import { checkOnDevice, clearScanSession, ISSUE_TEXT, scanSession, type FrameIssue } from '../../lib/scan';
+import { checkLidarOnDevice, checkOnDevice, clearScanSession, ISSUE_TEXT, scanSession, type FrameIssue } from '../../lib/scan';
 import { hush, lastLine, say, sayNext, speaking } from '../../lib/voice';
 import { ADVICE, VOICE } from '../../lib/voice-lines';
 import { useLevel } from '../../lib/level';
@@ -58,13 +59,16 @@ const buzz = () => {
 export default function Capture() {
   const insets = useSafeAreaInsets();
   const cam = useRef<CameraView>(null);
+  // LiDAR mode (iPhone Pro, in the app): the back camera with depth, chosen on the Prep screen.
+  const params = useLocalSearchParams<{ lidar?: string }>();
+  const [lidar] = useState(() => params.lidar === '1' && lidarSupported());
   const level = useLevel();
   const [pose, setPose] = useState<Pose>('front');
   const [phase, setPhase] = useState<Phase>('setup');
   const [count, setCount] = useState(FIRST_DELAY);
   const [countFrom, setCountFrom] = useState(FIRST_DELAY);
   const [message, setMessage] = useState<string | null>(null);
-  const [facing, setFacing] = useState<'front' | 'back'>('front');
+  const [facing, setFacing] = useState<'front' | 'back'>(() => (params.lidar === '1' && lidarSupported() ? 'back' : 'front'));
   const [ready, setReady] = useState(false);
   const [paused, setPaused] = useState(false);
   const tries = useRef(0);
@@ -78,13 +82,14 @@ export default function Capture() {
   useEffect(() => {
     clearScanSession();
     // Spoken once the Prep screen's "Opening the camera" line has finished.
-    sayNext(VOICE.setup);
+    sayNext(lidar ? VOICE.setupLidar : VOICE.setup);
     return () => {
       alive.current = false;
       // Let the closing "All done" finish; anything else stops with the screen.
       if (!finished.current) hush();
     };
-  }, []);
+    // lidar is fixed for the screen's life, so this still runs once.
+  }, [lidar]);
 
   // Live coaching: read a quick preview shot on the phone, say what to do, repeat until in place.
   const beginFraming = useCallback((line: string | string[]) => {
@@ -137,6 +142,12 @@ export default function Capture() {
     return () => clearTimeout(t);
   }, [phase, paused, ready, level.settled, pose, beginFraming]);
 
+  useEffect(() => {
+    if (!lidar) return;
+    const t = setTimeout(() => setReady(true), 1200);
+    return () => clearTimeout(t);
+  }, [lidar]);
+
   const levelRef = useRef(level);
   const poseRef = useRef(pose);
   const facingRef = useRef(facing);
@@ -148,6 +159,7 @@ export default function Capture() {
 
   /** A small silent preview shot for the coach, as base64. Never kept. */
   const grabFrame = useCallback(async () => {
+    if (lidar) return (await captureLidar(480, false))?.jpeg ?? null;
     try {
       const photo = await cam.current!.takePictureAsync({ quality: 0.4, shutterSound: false, isImageMirror: webMirror(facingRef.current) });
       const out = await manipulateAsync(photo.uri, [{ resize: { height: 480 } }], { compress: 0.5, format: SaveFormat.JPEG, base64: true });
@@ -155,7 +167,7 @@ export default function Capture() {
     } catch {
       return null;
     }
-  }, []);
+  }, [lidar]);
 
   useEffect(() => {
     if (phase !== 'framing') return;
@@ -237,7 +249,17 @@ export default function Capture() {
     // A short burst: a few photos a moment apart, so one blurred or mid-blink frame can't
     // move the result (the measurements use the median of the good ones).
     let shots: string[] = [];
+    let depthShots: LidarShot[] = [];
     for (let i = 0; i < BURST; i++) {
+      if (lidar) {
+        const shot = await captureLidar(1100, true);
+        if (shot) {
+          depthShots.push(shot);
+          shots.push(shot.jpeg);
+        }
+        if (!alive.current) return;
+        continue;
+      }
       try {
         const photo = await cam.current!.takePictureAsync({ quality: 0.7, shutterSound: i === 0, isImageMirror: webMirror(facingRef.current) });
         const out = await manipulateAsync(photo.uri, [{ resize: { height: 1100 } }], { compress: 0.6, format: SaveFormat.JPEG, base64: true });
@@ -257,8 +279,8 @@ export default function Capture() {
     // Read on this phone; each photo is dropped as soon as it has been read.
     const views: BodyView[] = [];
     let issue: FrameIssue | null = null;
-    for (const shot of shots) {
-      const verdict = await checkOnDevice(shot, pose);
+    for (let i = 0; i < shots.length; i++) {
+      const verdict = lidar ? await checkLidarOnDevice(depthShots[i], pose) : await checkOnDevice(shots[i], pose);
       if (!alive.current) return;
       if (!verdict) {
         // The measuring engine could not run on this phone: the next screen offers an estimate.
@@ -289,7 +311,7 @@ export default function Capture() {
       sayNext(VOICE.done);
       router.replace('/scan/analyzing');
     }
-  }, [pose, startCountdown, beginFraming]);
+  }, [pose, startCountdown, beginFraming, lidar]);
 
   useEffect(() => {
     if (phase !== 'countdown') return;
@@ -336,13 +358,11 @@ export default function Capture() {
   return (
     <View style={s.root}>
       <PoseEngine />
-      <CameraView
-        ref={cam}
-        style={StyleSheet.absoluteFill}
-        facing={facing}
-        mirror={facing === 'front'}
-        onCameraReady={() => setReady(true)}
-      />
+      {lidar ? (
+        <NyoniLidarView style={StyleSheet.absoluteFill} />
+      ) : (
+        <CameraView ref={cam} style={StyleSheet.absoluteFill} facing={facing} mirror={facing === 'front'} onCameraReady={() => setReady(true)} />
+      )}
       <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.28)' }]} pointerEvents="none" />
       <Frame />
       {/* The outline shows the pose to strike until the camera finds you; then the live stick
@@ -369,13 +389,19 @@ export default function Capture() {
             style={s.pill}>
             <Text style={s.pillText}>🔊 Repeat</Text>
           </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Switch camera"
-            onPress={() => setFacing((f) => (f === 'front' ? 'back' : 'front'))}
-            style={s.pill}>
-            <Text style={s.pillText}>{facing === 'front' ? 'Front cam' : 'Back cam'}</Text>
-          </Pressable>
+          {lidar ? (
+            <View style={s.pill} accessibilityLabel="LiDAR scan">
+              <Text style={s.pillText}>LiDAR</Text>
+            </View>
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Switch camera"
+              onPress={() => setFacing((f) => (f === 'front' ? 'back' : 'front'))}
+              style={s.pill}>
+              <Text style={s.pillText}>{facing === 'front' ? 'Front cam' : 'Back cam'}</Text>
+            </Pressable>
+          )}
         </View>
         <View style={s.banner}>
           <Text style={s.title}>
