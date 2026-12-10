@@ -89,6 +89,8 @@ export default function Capture() {
   // Live coaching: read a quick preview shot on the phone, say what to do, repeat until in place.
   const beginFraming = useCallback((line: string | string[]) => {
     setMessage(null);
+    setJoints(null);
+    setInPlace(false);
     setPhase('framing');
     sayNext(line);
   }, []);
@@ -327,6 +329,8 @@ export default function Capture() {
             : 'Checking the photo…';
 
   const total = countFrom;
+  // The camera has found you (live stick figure) while it guides you in and counts down.
+  const tracking = !!joints && (phase === 'framing' || phase === 'countdown');
   const [title, step] = POSE[pose].title.split(': ');
 
   return (
@@ -341,11 +345,13 @@ export default function Capture() {
       />
       <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.28)' }]} pointerEvents="none" />
       <Frame />
-      <View style={[StyleSheet.absoluteFill, s.guideWrap, { paddingTop: insets.top + 120, paddingBottom: insets.bottom + 150 }]} pointerEvents="none">
+      {/* The outline shows the pose to strike until the camera finds you; then the live stick
+          figure takes over and the outline fades right down. */}
+      <View style={[StyleSheet.absoluteFill, s.guideWrap, { paddingTop: insets.top + 120, paddingBottom: insets.bottom + 150, opacity: tracking ? 0.15 : 1 }]} pointerEvents="none">
         {pose === 'front' ? (
-          <Image source={guide} style={[s.guide, (phase === 'countdown' || (phase === 'framing' && inPlace)) && { opacity: 1 }]} resizeMode="contain" accessibilityIgnoresInvertColors />
+          <Image source={guide} style={s.guide} resizeMode="contain" accessibilityIgnoresInvertColors />
         ) : (
-          <PoseOverlay pose="side" ok={phase === 'countdown' || (phase === 'framing' && inPlace)} />
+          <PoseOverlay pose="side" />
         )}
       </View>
 
@@ -379,7 +385,7 @@ export default function Capture() {
         </View>
       </View>
 
-      {phase === 'framing' && joints ? <Skeleton joints={joints} ok={inPlace} /> : null}
+      {tracking && joints ? <Skeleton joints={joints} ok={inPlace || phase === 'countdown'} /> : null}
       {phase === 'framing' ? <DistanceMeter fill={fill} top={insets.top + 150} /> : null}
 
       {phase === 'framing' && message ? (
