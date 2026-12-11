@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton, Body, Button, Display, H2, Small } from '../../components/ui';
 import * as WebBrowser from 'expo-web-browser';
 import { cancelFitting, fittingTime, loadFittings, type Fitting } from '../../lib/fittings';
-import { formatPrice } from '../../lib/shop';
+import { money as formatPrice } from '../../lib/pricing'; // exact cents for a suit paid in full ($1,524.60), whole dollars otherwise
 import { useStore } from '../../lib/store';
 import { c, radius, space } from '../../theme';
 
