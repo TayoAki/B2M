@@ -44,19 +44,28 @@ export default function Fittings() {
     const r = await cancelFitting(installId, f.id, keep);
     setBusy(null);
     if (r.result === 'ok') {
-      if (r.refunded) setNotice(`Cancelled. Your ${formatPrice(f.deposit!.amount)} deposit is on its way back to your card (usually 5 to 10 business days).`);
-      else if (r.refundPending) setNotice('Cancelled. We will refund your deposit shortly.');
+      if (r.refunded) setNotice(f.deposit?.full
+        ? `Cancelled. ${formatPrice(r.refundedAmount || f.deposit.amount)} is on its way back to your card (usually 5 to 10 business days).`
+        : `Cancelled. Your ${formatPrice(f.deposit!.amount)} deposit is on its way back to your card (usually 5 to 10 business days).`);
+      else if (r.refundPending) setNotice(f.deposit?.full ? 'Cancelled. We will refund you shortly.' : 'Cancelled. We will refund your deposit shortly.');
       load();
-    } else if (r.result === 'deposit_kept') setError('This is now within 24 hours, so the deposit is kept. Tap Cancel again to confirm.');
+    } else if (r.result === 'deposit_kept') setError(r.refund > 0
+      ? `This is now within 24 hours, so the ${formatPrice(r.amount)} deposit is kept and ${formatPrice(r.refund)} refunded. Tap Cancel again to confirm.`
+      : 'This is now within 24 hours, so the deposit is kept. Tap Cancel again to confirm.');
     else setError(r.result === 'call_store' ? `This can't be cancelled in the app. Please call ${f.store?.name ?? 'the store'}.` : 'That did not go through. Check your connection and try again.');
   };
   const askCancel = (f: Fitting) => {
     const when = fittingTime(f.startAt, f.store?.timezone).both;
     const dep = f.deposit?.paid && !f.deposit.refunded ? f.deposit : null;
+    const kept = dep?.full ? Math.min(dep.keep ?? 15000, dep.amount) : dep?.amount ?? 0;
     const msg = dep
       ? dep.refundable
-        ? `Cancel your ${f.serviceName} on ${when}? Your ${formatPrice(dep.amount)} deposit will be refunded.`
-        : `Cancel your ${f.serviceName} on ${when}? It's less than 24 hours away, so the ${formatPrice(dep.amount)} deposit is kept.`
+        ? dep.full
+          ? `Cancel your ${f.serviceName} on ${when} and your suit order? Your ${formatPrice(dep.amount)} will be refunded.`
+          : `Cancel your ${f.serviceName} on ${when}? Your ${formatPrice(dep.amount)} deposit will be refunded.`
+        : dep.full
+          ? `Cancel your ${f.serviceName} on ${when} and your suit order? It's less than 24 hours away, so the ${formatPrice(kept)} deposit is kept and ${formatPrice(dep.amount - kept)} refunded.`
+          : `Cancel your ${f.serviceName} on ${when}? It's less than 24 hours away, so the ${formatPrice(dep.amount)} deposit is kept.`
       : `Cancel your ${f.serviceName} on ${when}?`;
     if (Platform.OS === 'web') {
       if (globalThis.confirm?.(msg)) doCancel(f);
@@ -125,14 +134,18 @@ function FittingCard({ f, muted, children }: { f: Fitting; muted?: boolean; chil
         {f.designTitle ? <Small>Design: {f.designTitle}</Small> : null}
         {f.deposit && f.status !== 'cancelled' ? (
           f.deposit.paid ? (
-            <Small style={{ color: c.good }}>{f.deposit.refunded ? 'Deposit refunded' : `${formatPrice(f.deposit.amount)} deposit paid`}</Small>
+            <Small style={{ color: c.good }}>
+              {f.deposit.full
+                ? f.deposit.refunded ? `${formatPrice(f.deposit.refundedAmount ?? f.deposit.amount)} refunded` : `Suit paid in full (${formatPrice(f.deposit.amount)})`
+                : f.deposit.refunded ? 'Deposit refunded' : `${formatPrice(f.deposit.amount)} deposit paid`}
+            </Small>
           ) : f.deposit.payUrl ? (
             <Text accessibilityRole="button" style={s.payLink} onPress={() => WebBrowser.openBrowserAsync(f.deposit!.payUrl!).catch(() => {})}>
-              Pay the {formatPrice(f.deposit.amount)} deposit to hold this time ›
+              {f.deposit.full ? `Pay ${formatPrice(f.deposit.amount)} for your suit to hold this time ›` : `Pay the ${formatPrice(f.deposit.amount)} deposit to hold this time ›`}
             </Text>
           ) : null
         ) : f.deposit?.refunded ? (
-          <Small>Deposit refunded</Small>
+          <Small>{f.deposit.full ? `${formatPrice(f.deposit.refundedAmount ?? f.deposit.amount)} refunded` : 'Deposit refunded'}</Small>
         ) : null}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 }}>
           <View style={[s.pill, f.status === 'cancelled' ? { backgroundColor: c.warnBg } : f.status === 'pending' ? { backgroundColor: '#1F2233' } : { backgroundColor: c.goodBg }]}>

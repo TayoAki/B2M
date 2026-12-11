@@ -203,10 +203,10 @@ async function depositPaid(orderId, order, payment) {
   if (!b) return 'not_ours';
   if (!b.deposit?.paid) db.saveBooking(order.bookingId, { deposit: { ...b.deposit, paid: true, paymentId: payment.id, paidAt: new Date().toISOString() } });
   const loc = (await square.locations().catch(() => [])).find((l) => l.id === b.locationId);
-  const sent = await tellOwner(orderId, 'paid', {
-    title: 'Deposit received',
-    body: `Your ${b.serviceName} on ${whenText(b.startAt, loc?.timezone)}${loc ? ` at ${loc.name}` : ''} is held. Cancel 24 hours ahead and we refund it.`,
-  });
+  const at = `${whenText(b.startAt, loc?.timezone)}${loc ? ` at ${loc.name}` : ''}`;
+  const sent = await tellOwner(orderId, 'paid', b.deposit?.full
+    ? { title: 'Payment received', body: `Your suit is paid in full. Your ${b.serviceName} on ${at} is booked: your tailor checks every measurement there before anything is cut.` }
+    : { title: 'Deposit received', body: `Your ${b.serviceName} on ${at} is held. Cancel 24 hours ahead and we refund it.` });
   return sent ? 'deposit:paid' : 'already';
 }
 

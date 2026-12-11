@@ -209,6 +209,9 @@ function bookingView(x, id, loc, allowCancel) {
           amount: x.deposit.amount,
           paid: !!x.deposit.paid,
           refunded: !!x.deposit.refunded,
+          full: !!x.deposit.full,
+          keep: x.deposit.full ? x.deposit.keep ?? null : null,
+          refundedAmount: x.deposit.refundedAmount ?? null,
           payUrl: !x.deposit.paid && !cancelled ? x.deposit.url : null,
           dueBy: x.deposit.dueBy,
           refundable: Date.parse(x.startAt) - Date.now() >= 24 * 3600e3,
@@ -469,6 +472,12 @@ const routes = {
     const fulfilment = design ? cleanFulfilment(input.fulfilment) : null;
     const suitQuote = design && fulfilment ? chargeQuote(CHARGES, PRICING.flat, fulfilment) : null;
     const priced = suitQuote && !suitQuote.problem ? suitQuote : null;
+    // The customer chose to pay for the whole suit now instead of the deposit (owner, 2026-12-10:
+    // "both pay in full and deposit"). Only for a custom suit the server could price.
+    const payFull = input.payment === 'full';
+    if (payFull && !priced) return [400, { ok: false, reason: 'cannot_pay_full' }];
+    const keepCents = deposit || Number(process.env.DEFAULT_DEPOSIT_CENTS || 15000);
+    const charge = payFull ? priced.total : deposit;
     const priceText = priced
       ? `Suit ${formatUsd(priced.subtotal)}, ${priced.shippingLabel}${priced.shipping ? ` ${formatUsd(priced.shipping)}` : ' (free)'}, ${priced.taxLabel} ${formatUsd(priced.tax)}, total ${formatUsd(priced.total)}${fulfilment.type === 'ship' && fulfilment.zip ? ` (ZIP ${fulfilment.zip})` : ''}.`
       : '';
@@ -492,7 +501,9 @@ const routes = {
           'Booked in the Nyoni Couture app.',
           design ? `Design: ${design.title}. Sheet with photo, choices and sizes: ${sheetUrl}` : '',
           priceText,
-          deposit ? `Deposit ${formatUsd(deposit)} paid in the app (Square order in My orders); if unpaid after an hour the app releases this time.` : '',
+          payFull
+            ? `PAID IN FULL in the app: ${formatUsd(priced.total)} (Square order in My orders); if unpaid after an hour the app releases this time.`
+            : deposit ? `Deposit ${formatUsd(deposit)} paid in the app (Square order in My orders); if unpaid after an hour the app releases this time.` : '',
           note,
         ].filter(Boolean).join(' '),
         segments: slot.segments,
@@ -511,36 +522,40 @@ const routes = {
     db.linkCustomer(installId, customerId);
     const seg = slot.segments[0] || {};
     let depositInfo = null;
-    if (deposit) {
+    if (charge) {
       try {
         const link = await square.createDepositLink({
           locationId,
-          amount: deposit,
-          name: `Deposit: ${service.name}${design ? ` (${design.title})` : ''}`,
-          note: `No-show deposit for a ${service.name} appointment, ${whenText(slot.startAt, loc?.timezone)} at ${loc?.name}. Booking ${booking.id}.`,
+          amount: charge,
+          name: payFull ? `Custom suit, paid in full: ${design.title}` : `Deposit: ${service.name}${design ? ` (${design.title})` : ''}`,
+          note: payFull
+            ? `Custom suit paid in full in the app. ${priceText} With a ${service.name} appointment, ${whenText(slot.startAt, loc?.timezone)} at ${loc?.name}. Booking ${booking.id}.`
+            : `No-show deposit for a ${service.name} appointment, ${whenText(slot.startAt, loc?.timezone)} at ${loc?.name}. Booking ${booking.id}.`,
           redirectUrl: `${PUBLIC_URL()}/v1/shop/thanks`,
           buyerEmail: email,
           idempotencyKey: crypto.randomUUID(),
         });
-        depositInfo = { amount: deposit, orderId: link.orderId, url: link.url, dueBy: new Date(Date.now() + DEPOSIT_MINUTES * 60e3).toISOString(), paid: false };
+        // A full payment uses the deposit's hold, confirm and refund rules; within 24 hours only the
+        // deposit amount (keep) is kept and the rest is refunded.
+        depositInfo = { amount: charge, orderId: link.orderId, url: link.url, dueBy: new Date(Date.now() + DEPOSIT_MINUTES * 60e3).toISOString(), paid: false, ...(payFull ? { full: true, keep: Math.min(keepCents, charge) } : {}) };
         db.addOrder(link.orderId, {
           installId,
-          kind: 'deposit',
+          kind: 'deposit', // payment events for both are matched to the booking this way
           bookingId: booking.id,
-          itemName: `Deposit: ${service.name}`,
+          itemName: payFull ? `Custom suit: ${design.title}` : `Deposit: ${service.name}`,
           variationName: whenText(slot.startAt, loc?.timezone),
-          price: deposit,
+          price: charge,
           image: null,
           locationId,
           locationName: loc?.name,
           delivery: false,
           checkoutUrl: link.url,
           accountId: account?.id ?? null,
-          category: 'Deposit',
+          category: payFull ? 'Custom suit' : 'Deposit',
         });
       } catch (e) {
         // No way to take the deposit: don't hold a time nobody paid for.
-        log('deposit link failed', e.message);
+        log(payFull ? 'full payment link failed' : 'deposit link failed', e.message);
         await square.cancelBooking(booking.id, booking.version).catch(() => {});
         if (sheetToken) sheets.removeSheet(sheetToken);
         return [502, { ok: false, reason: 'failed' }];
@@ -568,7 +583,7 @@ const routes = {
         ? { design: input.factory.design, profile: input.factory.profile, customer: [givenName, familyName].filter(Boolean).join(' ') }
         : null,
     });
-    log('booking', service.name, deposit ? 'deposit' : '', design ? 'design' : '');
+    log('booking', service.name, payFull ? 'paid in full' : deposit ? 'deposit' : '', design ? 'design' : '');
     return [200, { ok: true, booking: bookingView(db.getBooking(booking.id), booking.id, loc, b.allowCancel), checkoutUrl: depositInfo?.url || null }];
   },
 
@@ -609,9 +624,11 @@ const routes = {
     const b = await square.bookingSetup();
     if (!b.allowCancel) return [403, { ok: false, reason: 'call_store' }];
     // The deposit policy: cancel 24 hours or more ahead and it comes back; later, it is kept.
+    // A suit paid in full: everything back 24+ hours ahead; later, the deposit amount is kept and the rest refunded.
     const dep = mine.deposit;
     const early = Date.parse(mine.startAt) - Date.now() >= 24 * 3600e3;
-    if (dep?.paid && !dep.refunded && !early && input.keepDeposit !== true) return [409, { ok: false, reason: 'deposit_kept', amount: dep.amount }];
+    const kept = dep ? (dep.full ? Math.min(dep.keep ?? 15000, dep.amount) : dep.amount) : 0;
+    if (dep?.paid && !dep.refunded && !early && input.keepDeposit !== true) return [409, { ok: false, reason: 'deposit_kept', amount: kept, refund: dep.amount - kept }];
     try {
       const live = await square.getBooking(bookingId);
       const done = await square.cancelBooking(bookingId, live.version);
@@ -621,11 +638,16 @@ const routes = {
       return [502, { ok: false, reason: 'call_store' }];
     }
     let refunded = false;
-    if (dep?.paid && !dep.refunded && early) {
+    const refundCents = dep?.paid && !dep.refunded ? (early ? dep.amount : dep.amount - kept) : 0;
+    if (refundCents > 0) {
       try {
         const paymentId = dep.paymentId || (await square.paymentForOrder(dep.orderId))?.paymentId;
-        await square.refundPayment({ paymentId, amount: dep.amount, reason: 'Appointment cancelled 24+ hours ahead in the Nyoni Couture app' });
-        db.saveBooking(bookingId, { deposit: { ...dep, refunded: true, refundedAt: new Date().toISOString() } });
+        await square.refundPayment({
+          paymentId,
+          amount: refundCents,
+          reason: early ? 'Appointment cancelled 24+ hours ahead in the Nyoni Couture app' : `Custom suit cancelled within 24 hours in the Nyoni Couture app: ${formatUsd(kept)} deposit kept`,
+        });
+        db.saveBooking(bookingId, { deposit: { ...dep, refunded: true, refundedAmount: refundCents, refundedAt: new Date().toISOString() } });
         refunded = true;
       } catch (e) {
         // The time is cancelled either way; staff refund it by hand.
@@ -634,7 +656,7 @@ const routes = {
       }
     }
     if (mine.sheetToken) sheets.removeSheet(mine.sheetToken);
-    return [200, { ok: true, refunded, refundPending: !!dep?.paid && early && !refunded }];
+    return [200, { ok: true, refunded, refundedAmount: refunded ? refundCents : 0, refundPending: refundCents > 0 && !refunded }];
   },
 
   'GET /v1/inbox': async (req) => {

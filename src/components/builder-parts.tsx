@@ -264,25 +264,41 @@ export function PriceSummary({ lines, confirmed, quote }: { lines: { label: stri
  * Shown before ordering: a made-to-measure suit is cut for one person, so it can't be returned,
  * and the customer says they understand before going on.
  */
-export function MadeForYouSheet({ open, onClose, onAgree, total, deposit }: { open: boolean; onClose: () => void; onAgree: () => void; total: string; deposit: string }) {
+export function MadeForYouSheet({ open, onClose, onAgree, total, deposit, balance }: { open: boolean; onClose: () => void; onAgree: (pay: 'full' | 'deposit') => void; total: string; deposit: string; balance: string }) {
   const insets = useSafeAreaInsets();
   const [ok, setOk] = useState(false);
+  // Owner, 2026-12-10: customers choose to pay for the suit in full now, or reserve it with the deposit.
+  const [pay, setPay] = useState<'full' | 'deposit' | null>(null);
+  const choice = (key: 'full' | 'deposit', title: string, detail: string) => (
+    <Pressable accessibilityRole="radio" accessibilityState={{ checked: pay === key }} onPress={() => setPay(key)} style={[s.payOpt, pay === key && s.payOptOn]}>
+      <View style={[s.radio, pay === key && s.radioOn]}>{pay === key ? <View style={s.radioDot} /> : null}</View>
+      <View style={{ flex: 1 }}>
+        <Text style={s.payTitle}>{title}</Text>
+        <Text style={s.payDetail}>{detail}</Text>
+      </View>
+    </Pressable>
+  );
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={s.scrim} onPress={onClose} accessibilityLabel="Close" />
       <View style={[s.sheet, { paddingBottom: Math.max(insets.bottom, space.md) }]}>
         <View style={s.grabber} />
         <H2>Made for you</H2>
-        <View style={{ gap: space.sm, marginTop: space.sm }}>
+        <Text style={[s.label, { marginTop: space.sm }]}>How would you like to pay?</Text>
+        <View style={{ gap: space.sm }}>
+          {choice('full', `Pay in full now · ${total}`, 'Pay today on Square’s secure page. Nothing more to pay at your appointment.')}
+          {choice('deposit', `Reserve with a ${deposit} deposit`, `Pay ${deposit} now and the rest (${balance}) once your tailor confirms the order.`)}
+        </View>
+        <View style={{ gap: space.sm, marginTop: space.md }}>
           <Body style={s.point}>• Your suit is cut to your measurements and your design, so it can&apos;t be returned or exchanged.</Body>
-          <Body style={s.point}>• Next you book a bespoke appointment and pay a {deposit} deposit. Your tailor checks every measurement with a tape before anything is cut.</Body>
-          <Body style={s.point}>• The suit is {total}, everything included. The deposit counts towards it; the rest is paid once your tailor confirms the order.</Body>
+          <Body style={s.point}>• Next you book a bespoke appointment. Your tailor checks every measurement with a tape before anything is cut.</Body>
+          <Body style={s.point}>• Cancel 24 hours or more before it and you get everything back. Later than that, the {deposit} deposit is kept{pay === 'full' ? ' and the rest refunded' : ''}.</Body>
         </View>
         <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: ok }} onPress={() => setOk((v) => !v)} style={s.agree}>
           <View style={[s.box, ok && s.boxOn]}>{ok ? <Text style={s.boxTick}>✓</Text> : null}</View>
           <Text style={s.agreeText}>I understand this suit is made to order and can&apos;t be returned.</Text>
         </Pressable>
-        <Button label="Continue to booking" onPress={onAgree} disabled={!ok} />
+        <Button label={pay ? 'Continue to booking' : 'Choose how to pay'} onPress={() => pay && onAgree(pay)} disabled={!ok || !pay} />
         <Button kind="ghost" label="Not yet" onPress={onClose} style={{ marginTop: 4 }} />
       </View>
     </Modal>
@@ -311,6 +327,13 @@ const s = StyleSheet.create({
   sizeBox: { flex: 1, backgroundColor: c.card, borderRadius: radius.sm, padding: 10, borderWidth: StyleSheet.hairlineWidth, borderColor: c.line },
   sizeBig: { fontSize: 22, fontWeight: '700', color: c.ink },
   scrim: { flex: 1, backgroundColor: 'rgba(11,11,12,0.4)' },
+  payOpt: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 14, borderRadius: radius.md, borderWidth: 1, borderColor: c.line, backgroundColor: c.card },
+  payOptOn: { borderColor: c.gold, borderWidth: 2, padding: 13 },
+  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: c.line, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
+  radioOn: { borderColor: c.gold },
+  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: c.gold },
+  payTitle: { fontSize: 16, fontWeight: '700', color: c.ink },
+  payDetail: { fontSize: 13, lineHeight: 18, color: c.body, marginTop: 2 },
   sheet: { backgroundColor: c.paper, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: space.lg, paddingTop: space.sm, width: '100%', maxWidth: 560, alignSelf: 'center' },
   grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: c.line, marginBottom: space.md },
   review: { backgroundColor: c.card, borderRadius: radius.md, padding: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: c.line, marginTop: space.sm },

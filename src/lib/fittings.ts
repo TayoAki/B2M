@@ -4,7 +4,8 @@ import { config } from './config';
 
 export type FittingStore = { id: string; name: string; address: string; timezone: string; bookingSite: string | null };
 export type FittingService = { id: string; name: string; description: string; minutes: number; price: number | null; deposit: boolean; stores: string[] };
-export type Deposit = { amount: number; paid: boolean; refunded: boolean; payUrl: string | null; dueBy: string; refundable: boolean };
+/** A deposit, or a custom suit paid in full (full: true; keep = what's kept on a late cancel). */
+export type Deposit = { amount: number; paid: boolean; refunded: boolean; payUrl: string | null; dueBy: string; refundable: boolean; full?: boolean; keep?: number | null; refundedAmount?: number | null };
 export type FittingOptions = { enabled: boolean; services: FittingService[]; stores: FittingStore[]; allowCancel: boolean; cancellationPolicy: string | null };
 export type Slot = { startAt: string; teamMemberId: string | null; staffName: string | null };
 export type Fitting = {
@@ -90,6 +91,8 @@ export async function bookFitting(body: {
   factory?: { design: unknown; profile: unknown };
   /** Pickup or shipping for a custom suit; the server works out tax and shipping from it. */
   fulfilment?: import('./charges').Fulfilment | null;
+  /** 'full': pay for the whole suit now (the server prices it); otherwise the service's deposit. */
+  payment?: 'full' | 'deposit';
 }): Promise<BookResult> {
   const r = await post('/v1/bookings', body);
   if (r.data?.ok) return { ok: true, fitting: r.data.booking, checkoutUrl: r.data.checkoutUrl ?? null };
@@ -100,14 +103,14 @@ export async function bookFitting(body: {
 export const loadFittings = async (installId: string) => (await get<{ bookings: Fitting[] }>('/v1/bookings', { 'x-install-id': installId }))?.bookings ?? null;
 
 export type CancelResult =
-  | { result: 'ok'; refunded: boolean; refundPending: boolean }
-  | { result: 'deposit_kept'; amount: number }
+  | { result: 'ok'; refunded: boolean; refundPending: boolean; refundedAmount: number }
+  | { result: 'deposit_kept'; amount: number; refund: number }
   | { result: 'call_store' | 'failed' };
 
 export async function cancelFitting(installId: string, bookingId: string, keepDeposit = false): Promise<CancelResult> {
   const r = await post('/v1/bookings/cancel', { installId, bookingId, keepDeposit });
-  if (r.data?.ok) return { result: 'ok', refunded: !!r.data.refunded, refundPending: !!r.data.refundPending };
-  if (r.data?.reason === 'deposit_kept') return { result: 'deposit_kept', amount: r.data.amount };
+  if (r.data?.ok) return { result: 'ok', refunded: !!r.data.refunded, refundPending: !!r.data.refundPending, refundedAmount: Number(r.data.refundedAmount) || 0 };
+  if (r.data?.reason === 'deposit_kept') return { result: 'deposit_kept', amount: r.data.amount, refund: Number(r.data.refund) || 0 };
   return { result: r.data?.reason === 'call_store' ? 'call_store' : 'failed' };
 }
 

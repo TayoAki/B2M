@@ -284,6 +284,43 @@ test('paying the deposit confirms the hold; cancelling a day ahead refunds it, l
   assert.equal(posted.some((x) => x.p === '/v2/refunds'), false);
 });
 
+test('paying for the whole suit: the server prices it, and a late cancel keeps only the deposit', async () => {
+  posted.length = 0;
+  // The app asks to pay in full; the server works out the amount (a made-up total is ignored).
+  const r = await bespoke({ fulfilment: { type: 'ship', state: 'ga', zip: '30303' }, payment: 'full', total: 1 });
+  assert.equal(r.body.ok, true);
+  const id = r.body.booking.id;
+  assert.deepEqual([r.body.booking.deposit.amount, r.body.booking.deposit.full, r.body.booking.deposit.keep], [153045, true, 15000]);
+  const link = posted.find((x) => x.p === '/v2/online-checkout/payment-links').body;
+  assert.deepEqual(link.order.line_items, [{ name: 'Custom suit, paid in full: Navy pinstripe three-piece', quantity: '1', base_price_money: { amount: 153045, currency: 'USD' } }]);
+  assert.match(posted.find((x) => x.p === '/v2/bookings').body.booking.customer_note, /PAID IN FULL in the app: \$1530\.45/);
+  // Paid: the phone hears the suit is paid in full.
+  pushed.length = 0;
+  const raw = JSON.stringify({ event_id: 'pay-full', type: 'payment.updated', data: { object: { payment: { id: 'PAYF', order_id: db.getBooking(id).deposit.orderId, status: 'COMPLETED', customer_id: 'CUST1' } } } });
+  const sig = crypto.createHmac('sha256', 'bridge').update(raw).digest('base64');
+  assert.equal((await (await fetch(base + '/v1/square/events', { method: 'POST', headers: { 'x-nyoni-signature': sig }, body: raw })).json()).result, 'deposit:paid');
+  assert.equal(pushed[0].title, 'Payment received');
+  // Within 24 hours: the app warns first; then $150 is kept and the rest refunded.
+  db.saveBooking(id, { startAt: new Date(Date.now() + 5 * 3600e3).toISOString() });
+  const warn = await call('POST', '/v1/bookings/cancel', { installId: ME, bookingId: id });
+  assert.deepEqual([warn.status, warn.body.reason, warn.body.amount, warn.body.refund], [409, 'deposit_kept', 15000, 138045]);
+  posted.length = 0;
+  const done = await call('POST', '/v1/bookings/cancel', { installId: ME, bookingId: id, keepDeposit: true });
+  assert.deepEqual([done.body.ok, done.body.refunded, done.body.refundedAmount], [true, true, 138045]);
+  const refund = posted.find((x) => x.p === '/v2/refunds').body;
+  assert.deepEqual([refund.payment_id, refund.amount_money.amount], ['PAYF', 138045]);
+  // A day or more ahead: everything comes back.
+  const r2 = await bespoke({ fulfilment: { type: 'pickup', store: 'Atlanta' }, payment: 'full' });
+  const id2 = r2.body.booking.id;
+  db.saveBooking(id2, { deposit: { ...db.getBooking(id2).deposit, paid: true, paymentId: 'PAYG' } });
+  posted.length = 0;
+  const early = await call('POST', '/v1/bookings/cancel', { installId: ME, bookingId: id2 });
+  assert.equal(early.body.refundedAmount, db.getBooking(id2).deposit.amount);
+  assert.equal(posted.find((x) => x.p === '/v2/refunds').body.amount_money.amount, db.getBooking(id2).deposit.amount);
+  // Without pickup or shipping there is no price, so it can't be paid in full.
+  assert.equal((await bespoke({ payment: 'full' })).body.reason, 'cannot_pay_full');
+});
+
 test('an unpaid deposit releases the time after the hour, unless Square shows it paid', async () => {
   await bespoke();
   const unpaid = Object.keys(others).at(-1);

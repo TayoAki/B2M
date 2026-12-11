@@ -288,10 +288,10 @@ export default function Builder() {
     leave();
   };
   // Order it: book a bespoke appointment at a store with this design attached.
-  const order = async () => {
+  const order = async (pay: 'full' | 'deposit') => {
     setAgreeOpen(false);
     await persist();
-    router.replace({ pathname: '/fittings/book', params: { design: d.id, agreed: '1' } });
+    router.replace({ pathname: '/fittings/book', params: { design: d.id, agreed: '1', pay } });
   };
   const lines = priceLines(d);
   const q = quoteFor(priceOf(d), d.fulfilment);
@@ -587,7 +587,7 @@ export default function Builder() {
         )}
       </View>
       <FitSheet open={fitOpen} onClose={() => setFitOpen(false)} profile={profile} units={units} onFit={(fit) => setBasics({ heightCm: profile.heightCm, weightKg: profile.weightKg, fit })} />
-      <MadeForYouSheet open={agreeOpen} onClose={() => setAgreeOpen(false)} onAgree={order} total={money(price)} deposit={money(DEPOSIT)} />
+      <MadeForYouSheet open={agreeOpen} onClose={() => setAgreeOpen(false)} onAgree={order} total={money(price)} deposit={money(DEPOSIT)} balance={money(Math.max(0, price - DEPOSIT))} />
     </View>
   );
 }

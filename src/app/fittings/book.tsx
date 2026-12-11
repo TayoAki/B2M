@@ -8,7 +8,7 @@ import { designSpec, designTitle } from '../../lib/designs';
 import { bespokeService, bookFitting, fittingTime, loadFittingOptions, loadFittings, loadSlots, slotsByDay, type DesignSheet, type Fitting, type FittingOptions, type Slot } from '../../lib/fittings';
 import { photoForUpload, photoSource } from '../../lib/photos';
 import { quoteFor } from '../../lib/charges';
-import { money, priceOf, pricesConfirmed } from '../../lib/pricing';
+import { DEPOSIT, money, priceOf, pricesConfirmed } from '../../lib/pricing';
 import { config } from '../../lib/config';
 import { fmtLen, suitSize } from '../../lib/sizing';
 import { MEASUREMENT_KEYS, MEASUREMENT_LABELS } from '../../lib/types';
@@ -21,7 +21,7 @@ export default function BookFitting() {
   const insets = useSafeAreaInsets();
   const { installId, account, contact, setContact, preferredStore, notify, setNotify, designs, profile, units } = useStore();
   // Opened from the suit builder: book the bespoke appointment with this design attached.
-  const { design: designId, agreed } = useLocalSearchParams<{ design?: string; agreed?: string }>();
+  const { design: designId, agreed, pay } = useLocalSearchParams<{ design?: string; agreed?: string; pay?: string }>();
   const design = designs.find((d) => d.id === designId) ?? null;
   const [options, setOptions] = useState<FittingOptions | null>(null);
   const [failed, setFailed] = useState(false);
@@ -87,6 +87,8 @@ export default function BookFitting() {
   };
 
   const designQuote = design ? quoteFor(priceOf(design), design.fulfilment) : null;
+  // Paying for the whole suit now (chosen in the builder); the server works out the same total.
+  const payFull = !!design && pay === 'full' && !!designQuote && !designQuote.problem;
   const emailOk = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(details.email.trim());
   const ready = !!service && !!store && !!slot && details.givenName.trim().length > 0 && emailOk;
 
@@ -132,6 +134,7 @@ export default function BookFitting() {
       note: [agreed === '1' && design ? 'Customer accepted in the app that the suit is made to order and cannot be returned.' : '', note.trim()].filter(Boolean).join(' ').slice(0, 400),
       design: await sheet(),
       fulfilment: design?.fulfilment ?? null,
+      payment: payFull ? 'full' : undefined,
       factory: design
         ? {
             design,
@@ -190,12 +193,16 @@ export default function BookFitting() {
           {booked.deposit && !booked.deposit.paid ? (
             <View style={[s.deposit, { alignSelf: 'stretch' }]}>
               <Body style={{ fontSize: 15, lineHeight: 21 }}>
-                Pay the {formatPrice(booked.deposit.amount)} deposit within the hour to hold this time. If it isn&apos;t paid, the time is released for someone else.
+                {booked.deposit.full
+                  ? `Pay ${formatPrice(booked.deposit.amount)} for your suit within the hour to hold this time. If it isn't paid, the time is released for someone else.`
+                  : `Pay the ${formatPrice(booked.deposit.amount)} deposit within the hour to hold this time. If it isn't paid, the time is released for someone else.`}
               </Body>
-              <Button label={`Pay ${formatPrice(booked.deposit.amount)} deposit`} onPress={() => payDeposit(booked.deposit!.payUrl, booked.id)} />
+              <Button label={booked.deposit.full ? `Pay ${formatPrice(booked.deposit.amount)}` : `Pay ${formatPrice(booked.deposit.amount)} deposit`} onPress={() => payDeposit(booked.deposit!.payUrl, booked.id)} />
             </View>
           ) : booked.deposit?.paid ? (
-            <Small style={{ textAlign: 'center', color: c.good }}>Deposit paid. Cancel 24 hours or more ahead and it&apos;s refunded.</Small>
+            <Small style={{ textAlign: 'center', color: c.good }}>
+              {booked.deposit.full ? 'Paid in full. Cancel 24 hours or more ahead and it’s all refunded.' : 'Deposit paid. Cancel 24 hours or more ahead and it’s refunded.'}
+            </Small>
           ) : null}
           {booked.designTitle ? <Small style={{ textAlign: 'center' }}>Your tailor gets &ldquo;{booked.designTitle}&rdquo;, with its photo, every choice and your sizes.</Small> : null}
           <Small style={{ textAlign: 'center' }}>Square emails your confirmation. Wear the shoes you plan to wear with the suit.</Small>
@@ -334,7 +341,13 @@ export default function BookFitting() {
                 />
                 <TextInput style={s.input} placeholder="Phone (optional)" placeholderTextColor={c.muted} accessibilityLabel="Phone, optional" value={details.phone} onChangeText={(t) => setDetails({ ...details, phone: t })} autoComplete="tel" keyboardType="phone-pad" textContentType="telephoneNumber" />
                 <TextInput style={[s.input, { minHeight: 80, paddingTop: 14, textAlignVertical: 'top' }]} placeholder="Anything we should know? A wedding date, the look you want…" placeholderTextColor={c.muted} accessibilityLabel="Note for the store" value={note} onChangeText={setNote} multiline maxLength={400} />
-                {service?.deposit && service.price ? (
+                {payFull && designQuote ? (
+                  <View style={s.deposit}>
+                    <Body style={{ fontSize: 15, lineHeight: 21 }}>
+                      You pay {formatPrice(designQuote.total)} for your suit ({designQuote.shipping ? 'tax and shipping' : 'tax'} included) on Square&apos;s secure page next. Cancel 24 hours or more before the appointment and it&apos;s all refunded automatically; later than that, the {formatPrice(DEPOSIT)} deposit is kept and the rest refunded.
+                    </Body>
+                  </View>
+                ) : service?.deposit && service.price ? (
                   <View style={s.deposit}>
                     <Body style={{ fontSize: 15, lineHeight: 21 }}>
                       A {formatPrice(service.price)} deposit holds this time. You pay it on Square&apos;s secure page next. Cancel 24 hours or more ahead and it&apos;s refunded automatically; later than that, it&apos;s kept.
@@ -354,7 +367,7 @@ export default function BookFitting() {
         <View style={[s.footer, { paddingBottom: Math.max(insets.bottom, space.md) }]}>
           {error ? <Small style={{ color: c.warn, textAlign: 'center' }}>{error}</Small> : null}
           <Button
-            label={busy ? 'Booking…' : service?.deposit && service.price ? `Book and pay ${formatPrice(service.price)} deposit` : `Book ${fittingTime(slot.startAt, store.timezone).both}`}
+            label={busy ? 'Booking…' : payFull && designQuote ? `Book and pay ${formatPrice(designQuote.total)}` : service?.deposit && service.price ? `Book and pay ${formatPrice(service.price)} deposit` : `Book ${fittingTime(slot.startAt, store.timezone).both}`}
             onPress={book}
             disabled={!ready || busy}
           />
